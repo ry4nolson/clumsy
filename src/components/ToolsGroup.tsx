@@ -36,6 +36,7 @@ export type ToolsProps = {
   onPlaceSignature: (uuid: string) => void;
   onForgetSignature: (uuid: string) => void;
   markup: MarkupParams;
+  volumeSelected: boolean;
   onShape: (kind: ShapeKind) => void;
   onMarkupParams: (patch: Partial<MarkupParams>) => void;
   onTextMode: (mode: TextMode) => void;

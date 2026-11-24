@@ -122,15 +122,15 @@ describe("markup rows", () => {
     expect(markupsCsv([rowFromAnnotation(annotation({ rect: [-305.4, -12, 0, 0], comment: "-1+1" }), null, null)]).split("\r\n")[1]).toBe("1,Highlight,Highlight,'-1+1,,,,,,,,#ffff00,-305,-12");
     const metricRun = run("m1", 0, [0, 0, 72, 0], "Mixed run");
     const mixed = [run("f1", 0, [0, 0, 72, 0], "Mixed run"), { ...metricRun, measure: { scale: eighth, format: { unit: "m" as const, precision: 2 } } }];
-    expect(summaryCsv(rowsOf(mixed)).split("\r\n")[1]).toBe("Mixed run,Path,2,16,ft,,");
+    expect(summaryCsv(rowsOf(mixed)).split("\r\n")[1]).toBe("Mixed run,Path,2,16,ft,,,,");
     const summary = summaryCsv(rows).split("\r\n");
     expect(summary).toEqual([
-      "Subject,Type,Count,Length,Length Unit,Area,Area Unit",
-      "Conduit run,Path,2,20,ft,,",
-      "Duplex Receptacle,Stamp,2,,,,",
-      "Highlight,Highlight,1,,,,",
-      "Recessed Downlight,Stamp,1,,,,",
-      "Type A fixture,Stamp,2,,,,",
+      "Subject,Type,Count,Length,Length Unit,Area,Area Unit,Volume,Volume Unit",
+      "Conduit run,Path,2,20,ft,,,,",
+      "Duplex Receptacle,Stamp,2,,,,,,",
+      "Highlight,Highlight,1,,,,,,",
+      "Recessed Downlight,Stamp,1,,,,,,",
+      "Type A fixture,Stamp,2,,,,,,",
       "",
     ]);
   });

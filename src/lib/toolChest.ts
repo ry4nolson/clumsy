@@ -1,5 +1,5 @@
 import { colorFromHex, hexColor, isMeasureKind, isTextKind, kindLabels, shapeKinds, type Markup, type MarkupPreset, type ShapeKind, type TextMarkupKind } from "./markup";
-import { decimalPrecisions, fractionPrecisions, isFractional, lengthUnits, type LengthUnit, type MeasureFormat, type MeasureKind } from "./measure";
+import { decimalPrecisions, defaultVolume, fractionPrecisions, isFractional, lengthUnits, volumeUnits, type LengthUnit, type MeasureFormat, type MeasureKind, type VolumeSettings, type VolumeUnit } from "./measure";
 import { isCustomStampId } from "./customStamps";
 import { isKnownStamp, stampColor, stampLabel } from "./stampSymbols";
 
@@ -19,11 +19,11 @@ export type ToolTarget =
 
 export type ToolStyle = { color: string; fill: boolean; width: number; opacity: number; dash: number[] | null };
 
-export type SavedTool = { id: string; name: string; group: string | null; tool: string; style: ToolStyle; measure?: MeasureFormat };
+export type SavedTool = { id: string; name: string; group: string | null; tool: string; style: ToolStyle; measure?: MeasureFormat; volume?: VolumeSettings };
 
 export type ToolChest = { version: number; tools: SavedTool[] };
 
-const measureNames: Record<MeasureKind, string> = { "measure-length": "length", "measure-path": "path", "measure-area": "area" };
+const measureNames: Record<MeasureKind, string> = { "measure-length": "length", "measure-path": "path", "measure-area": "area", "measure-angle": "angle", "measure-volume": "volume" };
 const editorKinds: EditorKind[] = ["highlight", "draw", "text"];
 const editorLabels: Record<EditorKind, string> = { highlight: "Highlight", draw: "Draw", text: "Text Note" };
 
@@ -76,7 +76,7 @@ export function widthRange(target: ToolTarget): Range | null {
 }
 
 export const canFill = (target: ToolTarget) =>
-  (target.kind === "shape" && (target.shape === "rectangle" || target.shape === "ellipse" || target.shape === "cloud")) || (target.kind === "measure" && target.measure === "measure-area");
+  (target.kind === "shape" && (target.shape === "rectangle" || target.shape === "ellipse" || target.shape === "cloud")) || (target.kind === "measure" && (target.measure === "measure-area" || target.measure === "measure-volume"));
 
 export const hasOpacity = (target: ToolTarget) => target.kind !== "editor" || target.editor === "draw";
 
@@ -125,6 +125,14 @@ export function cleanFormat(value: unknown): MeasureFormat {
   return { unit, precision: options.includes(raw.precision as number) ? (raw.precision as number) : isFractional(unit) ? 16 : 2 };
 }
 
+const MAX_DEPTH = 12 * 5280;
+
+export function cleanVolume(value: unknown): VolumeSettings {
+  const raw = (value && typeof value === "object" ? value : {}) as Partial<Record<keyof VolumeSettings, unknown>>;
+  const depth = typeof raw.depth === "number" && raw.depth > 0 && raw.depth <= MAX_DEPTH ? raw.depth : defaultVolume.depth;
+  return { depth, unit: volumeUnits.includes(raw.unit as VolumeUnit) ? (raw.unit as VolumeUnit) : defaultVolume.unit };
+}
+
 export function cleanTool(value: unknown): SavedTool | null {
   if (!value || typeof value !== "object") {
     return null;
@@ -138,7 +146,10 @@ export function cleanTool(value: unknown): SavedTool | null {
   }
   const group = cleanText(raw.group) || null;
   const tool: SavedTool = { id, name, group, tool: toolRef(target), style: cleanStyle(raw.style, target) };
-  return target.kind === "measure" && raw.measure ? { ...tool, measure: cleanFormat(raw.measure) } : tool;
+  if (target.kind !== "measure") {
+    return tool;
+  }
+  return { ...tool, ...(raw.measure ? { measure: cleanFormat(raw.measure) } : {}), ...(target.measure === "measure-volume" ? { volume: cleanVolume(raw.volume) } : {}) };
 }
 
 export function cleanToolChest(value: unknown): ToolChest {
@@ -249,12 +260,12 @@ export function toolOfMarkup(markup: Markup, id: string): SavedTool | null {
     return null;
   }
   const name = cleanText(markup.subject) || toolLabel(target);
-  const saved = { id, name, group: null, tool: toolRef(target), style: { color: hexColor(markup.color), fill: markup.fill !== null, width: markup.width, opacity: markup.opacity, dash: markup.dash }, measure: markup.measure?.format };
+  const saved = { id, name, group: null, tool: toolRef(target), style: { color: hexColor(markup.color), fill: markup.fill !== null, width: markup.width, opacity: markup.opacity, dash: markup.dash }, measure: markup.measure?.format, volume: markup.measure?.volume };
   return cleanTool(saved);
 }
 
-export function newTool(id: string, target: ToolTarget, fields: { name: string; group?: string | null; style: Partial<ToolStyle>; measure?: MeasureFormat }): SavedTool | null {
-  return cleanTool({ id, name: fields.name, group: fields.group ?? null, tool: toolRef(target), style: { ...style("#e5484d", { width: defaultWidth(target) }), ...fields.style }, measure: fields.measure });
+export function newTool(id: string, target: ToolTarget, fields: { name: string; group?: string | null; style: Partial<ToolStyle>; measure?: MeasureFormat; volume?: VolumeSettings }): SavedTool | null {
+  return cleanTool({ id, name: fields.name, group: fields.group ?? null, tool: toolRef(target), style: { ...style("#e5484d", { width: defaultWidth(target) }), ...fields.style }, measure: fields.measure, volume: fields.volume });
 }
 
 export function markupPreset(tool: SavedTool): MarkupPreset {
@@ -264,6 +275,7 @@ export function markupPreset(tool: SavedTool): MarkupPreset {
     style: { color: colorFromHex(tool.style.color), fill: tool.style.fill, width: tool.style.width, opacity: tool.style.opacity },
     dash: tool.style.dash,
     format: tool.measure ?? null,
+    volume: tool.volume ?? null,
   };
 }
 

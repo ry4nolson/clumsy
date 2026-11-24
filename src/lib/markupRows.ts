@@ -1,5 +1,5 @@
 import { hexColor, isMeasureKind, kindLabels, type Markup } from "./markup";
-import { areaQuantity, csvText, lengthQuantity, measureTypeNames, measurementRow, measurementTotals, tsvText, type MeasurementRow, type MeasurementTotal } from "./measurements";
+import { areaQuantity, csvText, lengthQuantity, volumeQuantity, measureTypeNames, measurementRow, measurementTotals, tsvText, type MeasurementRow, type MeasurementTotal } from "./measurements";
 import { pageLabelOf } from "./pageLabels";
 import { stampLabel } from "./stampSymbols";
 
@@ -201,7 +201,7 @@ const rowCells = (row: MarkupRow) => [
   String(Math.round(Math.min(row.rect[1], row.rect[3]))),
 ];
 
-const summaryHeadings = ["Subject", "Type", "Count", "Length", "Length Unit", "Area", "Area Unit"];
+const summaryHeadings = ["Subject", "Type", "Count", "Length", "Length Unit", "Area", "Area Unit", "Volume", "Volume Unit"];
 
 function sumIn(measures: MeasurementRow[], quantity: typeof lengthQuantity): [string, string] {
   if (!measures.length) {
@@ -217,9 +217,11 @@ function sumIn(measures: MeasurementRow[], quantity: typeof lengthQuantity): [st
 function summaryCells(group: RowGroup) {
   const types = new Set(group.rows.map((row) => row.type));
   const measures = measurementsOf(group.rows);
-  const [length, lengthUnit] = sumIn(measures.filter((measure) => measure.kind !== "measure-area"), lengthQuantity);
+  const [length, lengthUnit] = sumIn(measures.filter((measure) => measure.kind === "measure-length" || measure.kind === "measure-path"), lengthQuantity);
   const [area, areaUnit] = sumIn(measures.filter((measure) => measure.kind === "measure-area"), areaQuantity);
-  return [group.label, types.size === 1 ? [...types][0] : "Mixed", String(group.rows.length), length, lengthUnit, area, areaUnit];
+  const volumes = measures.filter((measure) => measure.kind === "measure-volume");
+  const [volume, volumeUnit] = sumIn(volumes, (inches, format) => volumeQuantity(inches, format, volumes[0].volumeUnit ?? "cu yd"));
+  return [group.label, types.size === 1 ? [...types][0] : "Mixed", String(group.rows.length), length, lengthUnit, area, areaUnit, volume, volumeUnit];
 }
 
 export const markupsCsv = (rows: MarkupRow[]) => csvText([rowHeadings, ...rows.map(rowCells)]);

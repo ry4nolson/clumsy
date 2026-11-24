@@ -4,9 +4,17 @@ export type MeasureScale = { label: string; inchesPerPoint: number };
 
 export type MeasureFormat = { unit: LengthUnit; precision: number };
 
-export type MeasureKind = "measure-length" | "measure-path" | "measure-area";
+export type MeasureKind = "measure-length" | "measure-path" | "measure-area" | "measure-angle" | "measure-volume";
 
-export const measureKinds: MeasureKind[] = ["measure-length", "measure-path", "measure-area"];
+export const measureKinds: MeasureKind[] = ["measure-length", "measure-path", "measure-area", "measure-angle", "measure-volume"];
+
+export type VolumeUnit = "cu ft" | "cu yd";
+
+export type VolumeSettings = { depth: number; unit: VolumeUnit };
+
+export const volumeUnits: VolumeUnit[] = ["cu ft", "cu yd"];
+
+export const defaultVolume: VolumeSettings = { depth: 4, unit: "cu yd" };
 
 export type ScaleGroup = "Architectural" | "Engineering" | "Metric";
 
@@ -174,6 +182,83 @@ export function formatArea(squarePoints: number, scale: MeasureScale, format: Me
   return `${decimal(squareInches * perInch ** 2, places)} ${unit}²`;
 }
 
+const CUBIC_INCHES: Record<VolumeUnit, number> = { "cu ft": 12 ** 3, "cu yd": 36 ** 3 };
+
+export function volumeAmount(cubicInches: number, { unit }: MeasureFormat, volumeUnit: VolumeUnit): [number, string] {
+  if (unitIsMetric(unit)) {
+    return [cubicInches * (MM_PER_INCH / 1000) ** 3, "m³"];
+  }
+  return [cubicInches / CUBIC_INCHES[volumeUnit], volumeUnit];
+}
+
+export function formatCubicInches(cubicInches: number, format: MeasureFormat, volumeUnit: VolumeUnit) {
+  const [amount, unit] = volumeAmount(cubicInches, format, volumeUnit);
+  return `${decimal(amount, Math.max(AREA_DECIMALS, areaPlaces(format)))} ${unit}`;
+}
+
+export const formatVolume = (squarePoints: number, scale: MeasureScale, format: MeasureFormat, { depth, unit }: VolumeSettings) =>
+  formatCubicInches(squarePoints * scale.inchesPerPoint ** 2 * depth, format, unit);
+
+export const parseDepth = (text: string) => parseLength(text, "in");
+
+const plain = (value: number, places: number) => String(Number(value.toFixed(places)));
+
+export function depthText(inches: number, format: MeasureFormat) {
+  if (unitIsMetric(format.unit)) {
+    return `${plain(inches * MM_PER_INCH, 1)} mm`;
+  }
+  if (format.unit === "ft") {
+    return `${plain(inches / 12, 3)} ft`;
+  }
+  return formatInches(inches, { unit: format.unit === "ft-in" && inches >= 12 ? "ft-in" : "in", precision: format.precision });
+}
+
+export function angleOf(points: number[]) {
+  if (points.length < 6) {
+    return null;
+  }
+  const [ax, ay, bx, by, cx, cy] = points;
+  const [ux, uy, vx, vy] = [ax - bx, ay - by, cx - bx, cy - by];
+  if (!(Math.hypot(ux, uy) > 0) || !(Math.hypot(vx, vy) > 0)) {
+    return null;
+  }
+  return (Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)) * 180) / Math.PI;
+}
+
+export const formatAngle = (degrees: number) => `${degrees.toFixed(1)}°`;
+
+export const ANGLE_ARC_RADIUS = 18;
+
+export type AngleArc = { x: number; y: number; radius: number; start: number; sweep: number };
+
+export function angleArc(points: number[]): AngleArc | null {
+  if (angleOf(points) === null) {
+    return null;
+  }
+  const [ax, ay, x, y, cx, cy] = points;
+  const [ux, uy, vx, vy] = [ax - x, ay - y, cx - x, cy - y];
+  if (Math.abs(ux * vy - uy * vx) < 1e-9 && ux * vx + uy * vy > 0) {
+    return null;
+  }
+  const radius = Math.min(ANGLE_ARC_RADIUS, 0.4 * Math.min(Math.hypot(ux, uy), Math.hypot(vx, vy)));
+  return { x, y, radius, start: Math.atan2(uy, ux), sweep: Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) };
+}
+
+export function arcCurves({ x, y, radius, start, sweep }: AngleArc) {
+  const pieces = Math.max(1, Math.ceil(Math.abs(sweep) / (Math.PI / 2)));
+  const step = sweep / pieces;
+  const reach = (4 / 3) * Math.tan(step / 4) * radius;
+  const at = (angle: number) => [x + radius * Math.cos(angle), y + radius * Math.sin(angle)];
+  const curves: number[][] = [];
+  for (let index = 0; index < pieces; index += 1) {
+    const [from, to] = [start + index * step, start + (index + 1) * step];
+    const [x1, y1] = at(from);
+    const [x2, y2] = at(to);
+    curves.push([x1, y1, x1 - reach * Math.sin(from), y1 + reach * Math.cos(from), x2 + reach * Math.sin(to), y2 - reach * Math.cos(to), x2, y2]);
+  }
+  return curves;
+}
+
 export function scaleFromCalibration(points: number, inches: number, format: MeasureFormat): MeasureScale | null {
   if (!(points > 0) || !(inches > 0)) {
     return null;
@@ -210,7 +295,14 @@ function signedArea(vertices: number[]) {
 
 export const areaOf = (vertices: number[]) => (vertices.length < 6 ? 0 : Math.abs(signedArea(vertices)));
 
-export function measureCaption(kind: MeasureKind, points: number[], scale: MeasureScale, format: MeasureFormat) {
+export function measureCaption(kind: MeasureKind, points: number[], scale: MeasureScale, format: MeasureFormat, volume: VolumeSettings = defaultVolume) {
+  if (kind === "measure-angle") {
+    const degrees = angleOf(points);
+    return degrees === null ? "" : formatAngle(degrees);
+  }
+  if (kind === "measure-volume") {
+    return formatVolume(areaOf(points), scale, format, volume);
+  }
   if (kind === "measure-area") {
     return formatArea(areaOf(points), scale, format);
   }

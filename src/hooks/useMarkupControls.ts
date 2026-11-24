@@ -3,7 +3,7 @@ import type { TabSnapshot } from "../components/DocumentTab";
 import type { CommandId } from "../lib/commands";
 import { measureCommands, shapeCommands } from "../lib/contextTools";
 import { colorFromHex, type MarkupStyle, type ShapeKind } from "../lib/markup";
-import { SET_SCALE_EVENT, type MeasureKind } from "../lib/measure";
+import { SET_SCALE_EVENT, parseDepth, type MeasureKind, type VolumeSettings } from "../lib/measure";
 import { MARKUP_PARAMS_KEY, cleanMarkupParams, defaultMarkupParams, paramsOfMarkup, readMarkupParams, rememberStamp, type MarkupParams, type TextMode } from "../lib/markupParams";
 import { usePersistentState } from "../lib/preferences";
 import { useMarkupExport } from "./useMarkupExport";
@@ -20,6 +20,14 @@ function styleChange(patch: Partial<MarkupParams>): Partial<MarkupStyle> {
     ...(patch.width !== undefined && { width: patch.width }),
     ...(patch.opacity !== undefined && { opacity: patch.opacity }),
   };
+}
+
+function volumeChange(patch: Partial<MarkupParams>): Partial<VolumeSettings> | null {
+  const depth = patch.depth === undefined ? null : parseDepth(patch.depth);
+  if (depth === null && patch.volumeUnit === undefined) {
+    return null;
+  }
+  return { ...(depth !== null && { depth }), ...(patch.volumeUnit !== undefined && { unit: patch.volumeUnit }) };
 }
 
 type MarkupHost = {
@@ -60,7 +68,9 @@ export function useMarkupControls(activeViewer: () => PdfViewerApi | undefined, 
   const remember = (patch: Partial<MarkupParams>) => setStored(cleanMarkupParams({ ...readMarkupParams(), ...patch }));
 
   const change = (patch: Partial<MarkupParams>) => {
-    if (selection && activeViewer()?.editorUi?.markup?.restyle(styleChange(patch))) {
+    const markup = selection && activeViewer()?.editorUi?.markup;
+    const volume = volumeChange(patch);
+    if (markup && (volume ? markup.setVolume(volume) : markup.restyle(styleChange(patch)))) {
       return;
     }
     remember(patch);
@@ -119,6 +129,7 @@ export function useMarkupControls(activeViewer: () => PdfViewerApi | undefined, 
 
   return {
     params: shown,
+    volumeSelected: selection?.kind === "measure-volume",
     change,
     chooseShape,
     chooseMeasure,

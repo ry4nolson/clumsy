@@ -4,9 +4,10 @@ import { inkColors } from "../hooks/useEditorOptions";
 import type { ToolSheetProps } from "../hooks/useToolChest";
 import { shapeKinds } from "../lib/markup";
 import { markupColors } from "../lib/markupParams";
-import { lengthUnits, measureKinds, type LengthUnit } from "../lib/measure";
+import { defaultFormat, depthText, lengthUnits, measureKinds, volumeUnits, type LengthUnit, type VolumeUnit } from "../lib/measure";
 import { precisionOptions, unitNames } from "../lib/scaleChoice";
-import { DASH, canDash, canFill, cleanFormat, cleanTool, fixedColor, hasOpacity, parseToolRef, toolLabel, toolRef, widthRange, type SavedTool, type ToolTarget } from "../lib/toolChest";
+import { DASH, canDash, canFill, cleanFormat, cleanTool, cleanVolume, fixedColor, hasOpacity, parseToolRef, toolLabel, toolRef, widthRange, type SavedTool, type ToolTarget } from "../lib/toolChest";
+import { DepthField } from "./DepthField";
 import { Slider } from "./MarkupTools";
 import { ToolSwatch } from "./ToolSwatch";
 import "./ToolChest.css";
@@ -152,7 +153,7 @@ export function ToolSheet({ request, groups, onSave, onClose }: ToolSheetProps) 
                 <Slider label="" value={draft.style.opacity} min={0.1} max={1} step={0.05} format={(value) => `${Math.round(value * 100)}%`} onChange={(opacity) => changeStyle({ opacity })} />
               </>
             )}
-            {target.kind === "measure" && (
+            {target.kind === "measure" && target.measure !== "measure-angle" && (
               <>
                 <label className="label-form-name" htmlFor="tool-unit">
                   Units
@@ -185,6 +186,23 @@ export function ToolSheet({ request, groups, onSave, onClose }: ToolSheetProps) 
                       ))}
                     </select>
                   )}
+                </span>
+              </>
+            )}
+            {target.kind === "measure" && target.measure === "measure-volume" && (
+              <>
+                <label className="label-form-name" htmlFor="tool-depth">
+                  Depth
+                </label>
+                <span className="label-form-range scale-lengths">
+                  <DepthField id="tool-depth" text={depthText(cleanVolume(draft.volume).depth, draft.measure ?? defaultFormat)} onChange={(_, depth) => change({ volume: { ...cleanVolume(draft.volume), depth } })} />
+                  <select aria-label="Volume units" className="text-input" value={cleanVolume(draft.volume).unit} onChange={(event) => change({ volume: { ...cleanVolume(draft.volume), unit: event.target.value as VolumeUnit } })}>
+                    {volumeUnits.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
                 </span>
               </>
             )}

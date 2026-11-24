@@ -1,6 +1,6 @@
 import { customStamp, imageHref } from "./customStamps";
 import { hexColor, isLineKind, isMeasureKind, isTextKind, isVertexKind, type Markup } from "./markup";
-import { CAPTION_SIZE, captionBaseline, captionPlacement, captionText, vertexPath } from "./measureMarkup";
+import { CAPTION_SIZE, captionBaseline, captionPlacement, captionText, measureOutline } from "./measureMarkup";
 import { handlePoints, isCorner, lineEndings, outerRect, outlinePath, rectPath, segmentsPath, stampMatrix, textMarkupSegments } from "./markupShapes";
 import { CAP_HEIGHT, stampDesign, type StampDesign } from "./stampSymbols";
 
@@ -99,7 +99,7 @@ export function markupDrawing(markup: Markup) {
       group.append(svg("path", { d: ending.d, ...stroke, fill: ending.closed ? hexColor(markup.fill ?? markup.color) : "none" }));
     }
   } else if (isVertexKind(markup.kind)) {
-    const d = vertexPath(markup.vertices ?? [], markup.kind === "measure-area");
+    const d = measureOutline(markup);
     if (markup.fill) {
       group.append(svg("path", { d, fill: hexColor(markup.fill), "fill-opacity": markup.opacity * markup.fillAlpha, stroke: "none" }));
     }
@@ -139,7 +139,7 @@ export function markupHitTarget(markup: Markup, minWidth: number) {
     return svg("path", { d: `M ${x1} ${y1} L ${x2} ${y2}`, class: "markup-hit", "stroke-width": width });
   }
   if (isVertexKind(markup.kind)) {
-    const d = vertexPath(markup.vertices ?? [], markup.kind === "measure-area");
+    const d = measureOutline(markup);
     return svg("path", { d, class: markup.fill ? "markup-hit filled" : "markup-hit", "stroke-width": width });
   }
   return svg("path", { d: outlinePath(markup.kind, markup.box), class: markup.fill ? "markup-hit filled" : "markup-hit", "stroke-width": width });

@@ -7,7 +7,7 @@ import type { Markup } from "./markup";
 import { attachMarkup, type MarkupLayer } from "./markupLayer";
 import { customStampsFrom } from "./customStampImage";
 import { knownStampIds, registerStamps } from "./customStamps";
-import { readMarkupParams, styleOf } from "./markupParams";
+import { readMarkupParams, styleOf, volumeOf } from "./markupParams";
 import { dateLabel, isMarkDescription } from "./marks";
 import { readMarkupOffThread, readScalesOffThread } from "./pageEditWorker";
 import { createMarkupList, type MarkupList } from "./markupList";
@@ -187,6 +187,7 @@ export function createEditorManagers(eventBus: EventBus, linkService: PDFLinkSer
     markup = attachMarkup(viewer, eventBus, {
       addCommands: comments.addCommands,
       style: () => styleOf(readMarkupParams()),
+      volume: () => volumeOf(readMarkupParams()),
       readFile: async (doc) => {
         const found = await readMarkupOffThread(await doc.getData(), passwordOf(doc), knownStampIds());
         registerStamps(customStampsFrom(found.stamps));

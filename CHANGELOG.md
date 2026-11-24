@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Measure Angle** and **Measure Volume** join Length, Path, and Area in the Measure menu. An angle is three clicks: one arm, the corner, the other arm. A volume is an area with a depth: click the corners like an area, and Clumsy multiplies by the depth you set in the Measure menu, in cubic yards or cubic feet (cubic meters on a metric drawing). Type the depth as `4"`, `1' 6"`, or `150 mm`; change it with a volume selected to correct that one. Volumes get their own total in the Markups tab and their own columns in the summary export, and a saved Volume tool keeps its depth, so a "4 in. slab" tool and a "Footing" tool each count on their own
+
 ## [0.27.0] - 2026-12-06
 
 ### Added

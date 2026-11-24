@@ -1,4 +1,5 @@
 import { isLineKind, isMeasureKind, isTextKind, isVertexKind, normalizeBox, pointsBox, quadsBox, type Markup, type MarkupKind } from "./markup";
+import { ANGLE_ARC_RADIUS } from "./measure";
 import { captionCorners } from "./measureMarkup";
 
 export type Point = [number, number];
@@ -131,7 +132,13 @@ type Outlined = Pick<Markup, "kind" | "box" | "width" | "endings" | "quads"> & P
 export function shapeRect(markup: Outlined) {
   const pad = outsetOf(markup);
   const [left, bottom, right, top] = isTextKind(markup.kind) && markup.quads ? quadsBox(markup.quads) : markup.box;
-  return [left - pad, bottom - pad, right + pad, top + pad];
+  const rect = [left - pad, bottom - pad, right + pad, top + pad];
+  if (markup.kind !== "measure-angle" || (markup.vertices?.length ?? 0) < 4) {
+    return rect;
+  }
+  const [x, y] = markup.vertices!.slice(2, 4);
+  const reach = ANGLE_ARC_RADIUS + pad;
+  return [Math.min(rect[0], x - reach), Math.min(rect[1], y - reach), Math.max(rect[2], x + reach), Math.max(rect[3], y + reach)];
 }
 
 export function outerRect(markup: Outlined) {

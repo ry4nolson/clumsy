@@ -167,6 +167,8 @@ export const menuLayout: Array<[MenuName, Slot[]]> = [
       "measureLength",
       "measurePath",
       "measureArea",
+      "measureAngle",
+      "measureVolume",
       "-",
       "saveAsTool",
       "addToToolChest",

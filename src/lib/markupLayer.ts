@@ -2,7 +2,8 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { EventBus, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import type { UndoableCommand } from "./commentManager";
 import { mayBeMarkup, movedMarkup, removedMarkup, restyledMarkup, sameStyle, withPreset, type Markup, type MarkupPreset, type MarkupStyle, type ShapeKind, type TextMarkupKind } from "./markup";
-import { defaultFormat, fullSize, type MeasureKind } from "./measure";
+import { defaultFormat, fullSize, type MeasureKind, type VolumeSettings } from "./measure";
+import { toolSettings, withVolume } from "./measureMarkup";
 import type { PageScale } from "./measurePdf";
 import { createMeasureTool } from "./measureTool";
 import { textMarkupFromSelection } from "./markupSelection";
@@ -40,6 +41,7 @@ export type MarkupTool =
 export type MarkupHooks = {
   addCommands(command: UndoableCommand): void;
   style(): MarkupStyle;
+  volume(): VolumeSettings;
   readFile(doc: PDFDocumentProxy): Promise<FileMarkup>;
   readScales(doc: PDFDocumentProxy): Promise<Array<PageScale | null>>;
   stampDate(): string;
@@ -129,15 +131,14 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
     style,
     settings: (pageIndex) => {
       const settings = store.scaleOf(pageIndex) ?? { scale: fullSize, format: defaultFormat };
-      const format = tool?.preset?.format;
-      return format ? { ...settings, format } : settings;
+      return tool?.kind === "measure" ? toolSettings(settings, tool.measure, tool.preset, hooks.volume) : settings;
     },
   });
 
   const scaleQuestion = createScaleQuestion({
     store,
     container,
-    measuring: () => tool?.kind === "measure",
+    measuring: () => tool?.kind === "measure" && tool.measure !== "measure-angle",
     currentPage: () => viewer.currentPageNumber - 1,
     ask: hooks.askScale,
     cancel: measure.cancel,
@@ -477,6 +478,17 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
       }
       if (!sameStyle(markup, style)) {
         change(markup, restyledMarkup(markup, style, now()), `restyle:${Object.keys(style).sort().join(",")}`);
+      }
+      return true;
+    },
+    setVolume(patch: Partial<VolumeSettings>) {
+      const markup = findMarkup(selectedId);
+      if (markup?.kind !== "measure-volume") {
+        return false;
+      }
+      const next = withVolume(markup, patch, now());
+      if (next) {
+        change(markup, next, "volume");
       }
       return true;
     },

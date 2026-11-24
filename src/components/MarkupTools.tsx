@@ -1,8 +1,9 @@
 import type { CSSProperties, ReactNode } from "react";
-import { BookmarkPlus, Circle, Cloud, MoveUpRight, Pentagon, Ruler, Slash, Spline, Square, Stamp } from "lucide-react";
+import { BookmarkPlus, Circle, Cloud, Cuboid, MoveUpRight, Pentagon, Ruler, Slash, Spline, Square, Stamp, TriangleRight } from "lucide-react";
 import type { ShapeKind } from "../lib/markup";
-import type { MeasureKind } from "../lib/measure";
+import { volumeUnits, type MeasureKind, type VolumeUnit } from "../lib/measure";
 import { markupColors, type MarkupParams, type TextMode } from "../lib/markupParams";
+import { DepthField } from "./DepthField";
 import { IconButton } from "./IconButton";
 import { closeToolMenu, ToolMenu } from "./ToolMenu";
 import type { ContextMenuFor, ToolsProps } from "./ToolsGroup";
@@ -19,6 +20,8 @@ const measures: Array<{ kind: MeasureKind; label: string; icon: ReactNode }> = [
   { kind: "measure-length", label: "Length", icon: <Ruler size={16} /> },
   { kind: "measure-path", label: "Path", icon: <Spline size={16} /> },
   { kind: "measure-area", label: "Area", icon: <Pentagon size={16} /> },
+  { kind: "measure-angle", label: "Angle", icon: <TriangleRight size={16} /> },
+  { kind: "measure-volume", label: "Volume", icon: <Cuboid size={16} /> },
 ];
 
 const textModes: Array<{ mode: TextMode; label: string }> = [
@@ -183,7 +186,20 @@ export function MeasureTool({ props, onContextMenu }: { props: ToolsProps; onCon
         </button>
       </div>
       <MarkupColors params={markup} onChange={props.onMarkupParams} />
-      {markup.measure === "measure-area" && (
+      {(markup.measure === "measure-volume" || props.volumeSelected) && (
+        <div className="tool-menu-field">
+          <span>Depth</span>
+          <DepthField text={markup.depth} onChange={(depth) => props.onMarkupParams({ depth })} />
+          <select className="text-input" aria-label="Volume units" title="Metric drawings always use m³" value={markup.volumeUnit} onChange={(event) => props.onMarkupParams({ volumeUnit: event.target.value as VolumeUnit })}>
+            {volumeUnits.map((unit) => (
+              <option key={unit} value={unit}>
+                {unit}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {(markup.measure === "measure-area" || markup.measure === "measure-volume") && (
         <label className="tool-menu-check">
           <input type="checkbox" checked={markup.fill} onChange={(event) => props.onMarkupParams({ fill: event.target.checked })} />
           Fill

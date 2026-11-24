@@ -1,4 +1,4 @@
-import type { MeasureFormat, MeasureKind, MeasureScale } from "./measure";
+import { measureKinds, type MeasureFormat, type MeasureKind, type MeasureScale, type VolumeSettings } from "./measure";
 
 export const MARKUP_KEY_PREFIX = "clumsy-markup:";
 export const STAMP_NAME_PREFIX = "Clumsy:";
@@ -7,13 +7,13 @@ export const FILL_ALPHA = 0.3;
 export type ShapeKind = "rectangle" | "ellipse" | "cloud" | "line" | "arrow";
 export type TextMarkupKind = "underline" | "strikeout";
 export type MarkupKind = ShapeKind | TextMarkupKind | MeasureKind | "stamp";
-export type MeasureSettings = { scale: MeasureScale; format: MeasureFormat };
+export type MeasureSettings = { scale: MeasureScale; format: MeasureFormat; volume?: VolumeSettings };
 
 export const shapeKinds: ShapeKind[] = ["rectangle", "ellipse", "cloud", "line", "arrow"];
 
 export type MarkupStyle = { color: number[]; fill: boolean; width: number; opacity: number };
 
-export type MarkupPreset = { id: string; name: string; style: MarkupStyle; dash: number[] | null; format: MeasureFormat | null };
+export type MarkupPreset = { id: string; name: string; style: MarkupStyle; dash: number[] | null; format: MeasureFormat | null; volume?: VolumeSettings | null };
 
 export const withPreset = (markup: Markup, preset: MarkupPreset | undefined): Markup =>
   preset ? { ...markup, subject: preset.name, dash: markup.kind === "stamp" || isTextKind(markup.kind) ? markup.dash : preset.dash } : markup;
@@ -58,6 +58,10 @@ const measureIntents = new Map([
   [POLYGON, "PolygonDimension"],
   [POLYLINE, "PolyLineDimension"],
 ]);
+const readableIntents = new Map([
+  [POLYGON, "PolygonVolume"],
+  [POLYLINE, "PolyLineAngle"],
+]);
 
 type AnnotationInfo = { annotationType: number; inReplyTo?: unknown; id?: string; it?: string };
 
@@ -65,12 +69,15 @@ const isMeasureShape = (annotation: AnnotationInfo) => !!annotation.it && measur
 
 export const isClaimedShape = (annotation: AnnotationInfo) => (claimedTypes.has(annotation.annotationType) || isMeasureShape(annotation)) && !annotation.inReplyTo;
 
+export const isClaimableMeasure = (annotation: AnnotationInfo) => !!annotation.it && readableIntents.get(annotation.annotationType) === annotation.it && !annotation.inReplyTo;
+
 export const isStamp = (annotation: AnnotationInfo) => annotation.annotationType === STAMP;
 
-export const mayBeMarkup = (annotation: AnnotationInfo) => isClaimedShape(annotation) || (isStamp(annotation) && !annotation.inReplyTo);
+export const mayBeMarkup = (annotation: AnnotationInfo) => isClaimedShape(annotation) || isClaimableMeasure(annotation) || (isStamp(annotation) && !annotation.inReplyTo);
 
-export const isMeasureKind = (kind: MarkupKind): kind is MeasureKind => kind === "measure-length" || kind === "measure-path" || kind === "measure-area";
-export const isVertexKind = (kind: MarkupKind) => kind === "measure-path" || kind === "measure-area";
+export const isMeasureKind = (kind: MarkupKind): kind is MeasureKind => measureKinds.includes(kind as MeasureKind);
+export const isClosedKind = (kind: MarkupKind) => kind === "measure-area" || kind === "measure-volume";
+export const isVertexKind = (kind: MarkupKind) => kind === "measure-path" || kind === "measure-angle" || isClosedKind(kind);
 export const isLineKind = (kind: MarkupKind) => kind === "line" || kind === "arrow" || kind === "measure-length";
 export const isTextKind = (kind: MarkupKind): kind is TextMarkupKind => kind === "underline" || kind === "strikeout";
 export const isBoxKind = (kind: MarkupKind) => kind === "rectangle" || kind === "ellipse" || kind === "cloud" || kind === "stamp";
@@ -155,7 +162,7 @@ export function reshapedMarkup(markup: Markup, geometry: { box?: number[]; line?
 
 const sameColor = (a: number[], b: number[]) => a.length === b.length && a.every((value, index) => Math.abs(value - b[index]) < 1 / 512);
 
-const fillable = (kind: MarkupKind) => kind === "rectangle" || kind === "ellipse" || kind === "cloud" || kind === "measure-area";
+const fillable = (kind: MarkupKind) => kind === "rectangle" || kind === "ellipse" || kind === "cloud" || isClosedKind(kind);
 
 export function restyledMarkup(markup: Markup, style: Partial<MarkupStyle>, date: string): Markup {
   const color = style.color ?? markup.color;
@@ -204,4 +211,6 @@ export const kindLabels: Record<MarkupKind, string> = {
   "measure-length": "Length",
   "measure-path": "Path",
   "measure-area": "Area",
+  "measure-angle": "Angle",
+  "measure-volume": "Volume",
 };

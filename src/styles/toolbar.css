@@ -218,6 +218,25 @@
   accent-color: var(--ember);
 }
 
+.tool-menu-field {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.tool-menu-field .text-input {
+  width: auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+}
+
+.depth-input[aria-invalid] {
+  border-color: var(--danger);
+}
+
 .swatches {
   display: flex;
   gap: 8px;

@@ -8,7 +8,7 @@ Each row shows the markup's subject, its page, and, when it has them, its measur
 
 ## Counts
 
-The list is grouped by subject, with a count beside each one, and a total length and area for groups that hold measurements:
+The list is grouped by subject, with a count beside each one, and a total length, area, and volume for groups that hold measurements:
 
 - Duplex Receptacle (24)
 - Recessed Downlight (10)

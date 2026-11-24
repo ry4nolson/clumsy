@@ -24,7 +24,8 @@ Each way opens the same sheet: a name, an optional group, and the style.
 | **Group** | Sorts the chest, like "Electrical" or "Drywall". Pick an existing one or type a new one |
 | **Tool** | Which tool it is. Switch it here to turn a rectangle into an area, say |
 | **Color**, **Fill**, **Dashed**, **Thickness**, **Opacity** | The style, the same choices as the toolbar's menus |
-| **Units** | Measurements only: the units and precision to show, or the page's own |
+| **Units** | Lengths, areas, and volumes only: the units and precision to show, or the page's own |
+| **Depth** | Volume tools only: the depth to multiply the area by, and cubic yards or cubic feet |
 
 Review stamps and your own text stamps keep their own color. If you delete a custom stamp, tools made from it stay in the chest, and picking one tells you the stamp is gone.
 

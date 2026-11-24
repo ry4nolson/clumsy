@@ -1,12 +1,14 @@
-import { newMarkup, pointsBox, type Markup, type MarkupStyle, type MeasureSettings } from "./markup";
-import { areaOf, lengthOf, pathLengthOf, type MeasureKind } from "./measure";
+import { isClosedKind, newMarkup, pointsBox, type Markup, type MarkupStyle, type MeasureSettings } from "./markup";
+import { angleOf, areaOf, lengthOf, pathLengthOf, type MeasureKind } from "./measure";
 import type { Point } from "./markupShapes";
 
 export type MeasureBuild = { id: string; pageIndex: number; kind: MeasureKind; vertices: number[]; rotation: number; settings: MeasureSettings };
 
 const MIN_MEASURE = 1;
 
-export const minVertices = (kind: MeasureKind) => (kind === "measure-area" ? 3 : 2);
+export const minVertices = (kind: MeasureKind) => (isClosedKind(kind) || kind === "measure-angle" ? 3 : 2);
+
+export const maxVertices = (kind: MeasureKind) => (kind === "measure-length" ? 2 : kind === "measure-angle" ? 3 : Infinity);
 
 export const vertexCount = (build: Pick<MeasureBuild, "vertices">) => build.vertices.length / 2;
 
@@ -22,8 +24,9 @@ export function buildMarkup(build: MeasureBuild, style: MarkupStyle, date: strin
     const line = points.slice(0, 4);
     return newMarkup({ id, pageIndex, kind, box: line, line, measure: settings, rotation, fill: null }, style, date);
   }
-  const fill = kind === "measure-area" && style.fill ? style.color : null;
-  return newMarkup({ id, pageIndex, kind, box: pointsBox(points), vertices: points, measure: settings, rotation, fill }, style, date);
+  const fill = isClosedKind(kind) && style.fill ? style.color : null;
+  const vertices = points.slice(0, maxVertices(kind) * 2);
+  return newMarkup({ id, pageIndex, kind, box: pointsBox(vertices), vertices, measure: settings, rotation, fill }, style, date);
 }
 
 export function measurable(markup: Pick<Markup, "kind" | "line" | "vertices">) {
@@ -31,7 +34,10 @@ export function measurable(markup: Pick<Markup, "kind" | "line" | "vertices">) {
     return !!markup.line && lengthOf(markup.line) >= MIN_MEASURE;
   }
   const vertices = markup.vertices ?? [];
-  return markup.kind === "measure-area" ? areaOf(vertices) >= MIN_MEASURE : pathLengthOf(vertices) >= MIN_MEASURE;
+  if (markup.kind === "measure-angle") {
+    return angleOf(vertices) !== null && lengthOf(vertices.slice(0, 4)) >= MIN_MEASURE && lengthOf(vertices.slice(2, 6)) >= MIN_MEASURE;
+  }
+  return isClosedKind(markup.kind) ? areaOf(vertices) >= MIN_MEASURE : pathLengthOf(vertices) >= MIN_MEASURE;
 }
 
 export function finishedMarkup(build: MeasureBuild, style: MarkupStyle, date: string) {

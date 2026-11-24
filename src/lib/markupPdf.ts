@@ -2,7 +2,7 @@ import { PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, P
 import { STAMP_NAME_PREFIX, isLineKind, isMeasureKind, isTextKind, isVertexKind, kindLabels, pointsBox, quadsBox, type Markup, type MarkupKind, type MeasureSettings } from "./markup";
 import { STAMP_IMAGE_KEY, setStampKeys } from "./customStampPdf";
 import { addAppearance, fontDict, winAnsiSafe, type AppearanceFonts } from "./markupAppearance";
-import { defaultFormat } from "./measure";
+import { defaultFormat, fullSize } from "./measure";
 import { captionText, measurePoints, settingsOf } from "./measureMarkup";
 import { measureIntents, measurementFromDict, setMeasureKeys, viewportAt, viewportsOf, type Viewport } from "./measurePdf";
 import { boxFromRect, orientedQuads, outerRect, outsetOf, shapeRect } from "./markupShapes";
@@ -309,7 +309,11 @@ type ReadOptions = { anyFlags?: boolean; pageRotation?: number; viewports?: () =
 function measureOf(dict: PDFDict, points: number[], viewports?: () => Viewport[]): MeasureSettings | null {
   const own = measurementFromDict(dict);
   const scaled = own?.scale ? own : viewports && points.length >= 2 ? viewportAt(viewports(), points[0], points[1]) : null;
-  return scaled?.scale ? { scale: scaled.scale, format: scaled.format ?? defaultFormat } : null;
+  const volume = own?.volume ? { volume: own.volume } : {};
+  if (scaled?.scale) {
+    return { scale: scaled.scale, format: scaled.format ?? defaultFormat, ...volume };
+  }
+  return own?.volume ? { scale: fullSize, format: defaultFormat, ...volume } : null;
 }
 
 export function markupFromDict(dict: PDFDict, id: string, pageIndex: number, { anyFlags = false, pageRotation = 0, viewports }: ReadOptions = {}): Markup | null {

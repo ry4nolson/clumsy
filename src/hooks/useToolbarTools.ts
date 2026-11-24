@@ -45,6 +45,7 @@ export function useToolbarTools(
     },
     onForgetSignature: (uuid) => activeViewer()?.editorUi?.forgetSignature(uuid),
     markup: markupControls.params,
+    volumeSelected: markupControls.volumeSelected,
     onShape: markupControls.chooseShape,
     onMarkupParams: markupControls.change,
     onTextMode: markupControls.chooseTextMode,

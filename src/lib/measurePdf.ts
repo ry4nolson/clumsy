@@ -1,13 +1,16 @@
 import { PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFString, type PDFContext, type PDFObject } from "@cantoo/pdf-lib";
-import { areaPlaces, decimalPrecisions, defaultFormat, fractionPrecisions, isFractional, type LengthUnit, type MeasureFormat, type MeasureKind, type MeasureScale } from "./measure";
+import { areaPlaces, decimalPrecisions, defaultFormat, fractionPrecisions, isFractional, volumeUnits, type LengthUnit, type MeasureFormat, type MeasureKind, type MeasureScale, type VolumeSettings, type VolumeUnit } from "./measure";
 
 export type FormatDisplay = "D" | "F" | "R" | "T";
 export type NumberFormat = { unit: string; factor: number; display: FormatDisplay; denominator: number };
 export type MeasureFormats = { ratio: string; x: NumberFormat[]; d: NumberFormat[]; a: NumberFormat[] };
 export type Viewport = { box: number[]; name: string | null; scale: MeasureScale | null; format: MeasureFormat | null };
-export type Measurement = { kind: MeasureKind; points: number[]; leadered: boolean; scale: MeasureScale | null; format: MeasureFormat | null; caption: string | null };
+export type Measurement = { kind: MeasureKind; points: number[]; leadered: boolean; scale: MeasureScale | null; format: MeasureFormat | null; caption: string | null; volume: VolumeSettings | null };
 export type PageScale = { scale: MeasureScale; format: MeasureFormat };
-export type MeasureKeys = { kind: MeasureKind; points: number[]; scale: MeasureScale; format: MeasureFormat; caption: string };
+export type MeasureKeys = { kind: MeasureKind; points: number[]; scale: MeasureScale; format: MeasureFormat; caption: string; volume?: VolumeSettings };
+
+const DEPTH_KEY = PDFName.of("ClumsyDepth");
+const VOLUME_UNIT_KEY = PDFName.of("ClumsyVolumeUnit");
 
 export const VIEWPORT_NAME = "Clumsy";
 
@@ -15,6 +18,8 @@ export const measureIntents: Record<MeasureKind, { subtype: string; intent: stri
   "measure-length": { subtype: "Line", intent: "LineDimension", subject: "Length" },
   "measure-path": { subtype: "PolyLine", intent: "PolyLineDimension", subject: "Path" },
   "measure-area": { subtype: "Polygon", intent: "PolygonDimension", subject: "Area" },
+  "measure-angle": { subtype: "PolyLine", intent: "PolyLineAngle", subject: "Angle" },
+  "measure-volume": { subtype: "Polygon", intent: "PolygonVolume", subject: "Volume" },
 };
 
 const name = (value: string) => PDFName.of(value);
@@ -233,6 +238,12 @@ export function measureKindOf(dict: PDFDict): MeasureKind | null {
 
 const hasLeader = (dict: PDFDict) => !!dict.lookupMaybe(name("LL"), PDFNumber)?.asNumber() || !!dict.lookupMaybe(name("LLO"), PDFNumber)?.asNumber();
 
+function volumeOf(dict: PDFDict): VolumeSettings | null {
+  const depth = dict.lookupMaybe(DEPTH_KEY, PDFNumber)?.asNumber();
+  const unit = textOf(dict.lookup(VOLUME_UNIT_KEY)) as VolumeUnit | null;
+  return depth && depth > 0 && Number.isFinite(depth) ? { depth, unit: unit && volumeUnits.includes(unit) ? unit : "cu yd" } : null;
+}
+
 export function measurementFromDict(dict: PDFDict): Measurement | null {
   const kind = measureKindOf(dict);
   if (!kind) {
@@ -240,16 +251,21 @@ export function measurementFromDict(dict: PDFDict): Measurement | null {
   }
   const isLength = kind === "measure-length";
   const points = numbersOf(dict.lookupMaybe(name(isLength ? "L" : "Vertices"), PDFArray));
-  const fewest = kind === "measure-area" ? 6 : 4;
-  if (!points || points.length % 2 || points.length < fewest || (isLength && points.length !== 4)) {
+  const closed = kind === "measure-area" || kind === "measure-volume";
+  const exact = isLength ? 4 : kind === "measure-angle" ? 6 : null;
+  if (!points || points.length % 2 || points.length < (closed ? 6 : 4) || (exact && points.length !== exact)) {
+    return null;
+  }
+  const volume = kind === "measure-volume" ? volumeOf(dict) : null;
+  if (kind === "measure-volume" && !volume) {
     return null;
   }
   const measure = dict.lookupMaybe(name("Measure"), PDFDict);
   const scale = scaleFromMeasure(measure);
-  return { kind, points, leadered: isLength && hasLeader(dict), scale, format: scale && formatFromMeasure(measure), caption: textOf(dict.lookup(name("Contents"))) };
+  return { kind, points, leadered: isLength && hasLeader(dict), scale, format: scale && formatFromMeasure(measure), caption: textOf(dict.lookup(name("Contents"))), volume };
 }
 
-export function setMeasureKeys(context: PDFContext, dict: PDFDict, { kind, points, scale, format, caption }: MeasureKeys) {
+export function setMeasureKeys(context: PDFContext, dict: PDFDict, { kind, points, scale, format, caption, volume }: MeasureKeys) {
   dict.set(name("IT"), name(measureIntents[kind].intent));
   dict.set(name("Measure"), measureDict(context, scale, format));
   dict.set(name("Contents"), PDFHexString.fromText(caption));
@@ -260,5 +276,9 @@ export function setMeasureKeys(context: PDFContext, dict: PDFDict, { kind, point
     dict.set(name("CP"), name("Top"));
   } else {
     dict.set(name("Vertices"), coordinates);
+  }
+  if (kind === "measure-volume" && volume) {
+    dict.set(DEPTH_KEY, PDFNumber.of(significant(volume.depth)));
+    dict.set(VOLUME_UNIT_KEY, PDFString.of(volume.unit));
   }
 }

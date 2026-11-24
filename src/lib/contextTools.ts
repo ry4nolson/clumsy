@@ -27,7 +27,7 @@ export const markCommands: Record<MarkKind, CommandId> = { check: "markCheck", c
 
 export const shapeCommands: Record<ShapeKind, CommandId> = { rectangle: "shapeRectangle", ellipse: "shapeEllipse", cloud: "shapeCloud", line: "shapeLine", arrow: "shapeArrow" };
 
-export const measureCommands: Record<MeasureKind, CommandId> = { "measure-length": "measureLength", "measure-path": "measurePath", "measure-area": "measureArea" };
+export const measureCommands: Record<MeasureKind, CommandId> = { "measure-length": "measureLength", "measure-path": "measurePath", "measure-area": "measureArea", "measure-angle": "measureAngle", "measure-volume": "measureVolume" };
 
 const textToolCommands: Partial<Record<EditorTool, CommandId>> = { underline: "toolUnderline", strikeout: "toolStrikeout" };
 

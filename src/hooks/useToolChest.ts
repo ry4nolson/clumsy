@@ -4,7 +4,7 @@ import type { TabSnapshot } from "../components/DocumentTab";
 import type { CommandId } from "../lib/commands";
 import { loadLibrary } from "../lib/customStamps";
 import { readContextTools, savedEntry, withContextTool, writeContextTools } from "../lib/contextTools";
-import type { MarkupParams } from "../lib/markupParams";
+import { volumeOf, type MarkupParams } from "../lib/markupParams";
 import { showMessage } from "../lib/platform";
 import { stampDesign } from "../lib/stampSymbols";
 import { armSpec, newTool, readToolChest, starterChest, toolLabel, toolOfMarkup, type SavedTool, type ToolStyle, type ToolTarget } from "../lib/toolChest";
@@ -105,7 +105,8 @@ export function useToolChest(host: ChestHost) {
   };
 
   const openNew = (target: ToolTarget, style: Partial<ToolStyle>, name?: string, measure?: SavedTool["measure"]) => {
-    const tool = newTool(freshId(), target, { name: name || toolLabel(target), style, measure });
+    const volume = target.kind === "measure" && target.measure === "measure-volume" ? volumeOf(host.params) : undefined;
+    const tool = newTool(freshId(), target, { name: name || toolLabel(target), style, measure, volume });
     if (tool) {
       setSheet({ mode: "new", tool });
     }

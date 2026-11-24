@@ -100,6 +100,8 @@ export type CommandId =
   | "measureLength"
   | "measurePath"
   | "measureArea"
+  | "measureAngle"
+  | "measureVolume"
   | "showMarkups"
   | "showToolChest"
   | "showAttachments"
@@ -297,6 +299,8 @@ export const commands: Command[] = [
   { id: "measureLength", label: "Measure Length", menu: "Tools", combos: [], needsDocument: true },
   { id: "measurePath", label: "Measure Path", menu: "Tools", combos: [], needsDocument: true },
   { id: "measureArea", label: "Measure Area", menu: "Tools", combos: [], needsDocument: true },
+  { id: "measureAngle", label: "Measure Angle", menu: "Tools", combos: [], needsDocument: true },
+  { id: "measureVolume", label: "Measure Volume", menu: "Tools", combos: [], needsDocument: true },
   { id: "saveAsTool", label: "Save as Tool…", menu: "Tools", combos: [], needsDocument: true },
   { id: "addToToolChest", label: "Add Markup to Tool Chest…", menu: "Tools", combos: [], needsDocument: true },
   { id: "exportToolChest", label: "Export Tool Chest…", menu: "Tools", combos: [], needsDesktop: true },

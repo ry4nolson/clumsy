@@ -1,5 +1,5 @@
 import { hexColor, isMeasureKind, type Markup } from "./markup";
-import { MM_PER_INCH, areaOf, formatArea, formatInches, lengthOf, pathLengthOf, type MeasureFormat, type MeasureKind } from "./measure";
+import { MM_PER_INCH, angleOf, areaOf, defaultVolume, formatArea, formatCubicInches, formatInches, lengthOf, pathLengthOf, volumeAmount, type MeasureFormat, type MeasureKind, type VolumeUnit } from "./measure";
 import { captionText, measurePoints, settingsOf } from "./measureMarkup";
 import { pageLabelOf } from "./pageLabels";
 
@@ -16,11 +16,12 @@ export type MeasurementRow = {
   unit: string;
   scale: string;
   color: string;
+  volumeUnit: VolumeUnit | null;
 };
 
 export type MeasurementTotal = { label: string; count: number; value: string };
 
-export const measureTypeNames: Record<MeasureKind, string> = { "measure-length": "Length", "measure-path": "Path", "measure-area": "Area" };
+export const measureTypeNames: Record<MeasureKind, string> = { "measure-length": "Length", "measure-path": "Path", "measure-area": "Area", "measure-angle": "Angle", "measure-volume": "Volume" };
 
 const QUANTITY_PLACES = 4;
 
@@ -47,16 +48,35 @@ export function areaQuantity(squareInches: number, { unit }: MeasureFormat): [nu
   return [round(squareInches * perInch ** 2), `${unit}²`];
 }
 
+export function volumeQuantity(cubicInches: number, format: MeasureFormat, volumeUnit: VolumeUnit): [number, string] {
+  const [amount, unit] = volumeAmount(cubicInches, format, volumeUnit);
+  return [round(amount), unit];
+}
+
+function amountOf(markup: Markup): { inches: number; quantity: number; unit: string } {
+  const { scale, format, volume = defaultVolume } = settingsOf(markup);
+  const points = measurePoints(markup);
+  if (markup.kind === "measure-angle") {
+    const degrees = angleOf(points) ?? 0;
+    return { inches: degrees, quantity: round(degrees), unit: "deg" };
+  }
+  if (markup.kind === "measure-area" || markup.kind === "measure-volume") {
+    const squareInches = areaOf(points) * scale.inchesPerPoint ** 2;
+    const inches = markup.kind === "measure-volume" ? squareInches * volume.depth : squareInches;
+    const [quantity, unit] = markup.kind === "measure-volume" ? volumeQuantity(inches, format, volume.unit) : areaQuantity(inches, format);
+    return { inches, quantity, unit };
+  }
+  const inches = (markup.kind === "measure-length" ? lengthOf(points) : pathLengthOf(points)) * scale.inchesPerPoint;
+  const [quantity, unit] = lengthQuantity(inches, format);
+  return { inches, quantity, unit };
+}
+
 export function measurementRow(markup: Markup, pageLabels: string[] | null): MeasurementRow | null {
   if (!isMeasureKind(markup.kind)) {
     return null;
   }
-  const { scale, format } = settingsOf(markup);
-  const points = measurePoints(markup);
-  const area = markup.kind === "measure-area";
-  const raw = area ? areaOf(points) : markup.kind === "measure-length" ? lengthOf(points) : pathLengthOf(points);
-  const inches = raw * scale.inchesPerPoint ** (area ? 2 : 1);
-  const [quantity, unit] = area ? areaQuantity(inches, format) : lengthQuantity(inches, format);
+  const { scale, format, volume = defaultVolume } = settingsOf(markup);
+  const { inches, quantity, unit } = amountOf(markup);
   return {
     id: markup.id,
     pageIndex: markup.pageIndex,
@@ -70,6 +90,7 @@ export function measurementRow(markup: Markup, pageLabels: string[] | null): Mea
     unit,
     scale: scale.label,
     color: hexColor(markup.color),
+    volumeUnit: markup.kind === "measure-volume" ? volume.unit : null,
   };
 }
 
@@ -85,7 +106,8 @@ const commonFormat = (rows: MeasurementRow[]) => {
 };
 
 export function measurementTotals(rows: MeasurementRow[]): MeasurementTotal[] {
-  const lengths = rows.filter((row) => row.kind !== "measure-area");
+  const lengths = rows.filter((row) => row.kind === "measure-length" || row.kind === "measure-path");
+  const volumes = rows.filter((row) => row.kind === "measure-volume");
   const areas = rows.filter((row) => row.kind === "measure-area");
   const totals: MeasurementTotal[] = [];
   if (lengths.length) {
@@ -95,6 +117,10 @@ export function measurementTotals(rows: MeasurementRow[]): MeasurementTotal[] {
   if (areas.length) {
     const sum = areas.reduce((total, row) => total + row.inches, 0);
     totals.push({ label: "Total area", count: areas.length, value: formatArea(sum, { label: "", inchesPerPoint: 1 }, commonFormat(areas)) });
+  }
+  if (volumes.length) {
+    const sum = volumes.reduce((total, row) => total + row.inches, 0);
+    totals.push({ label: "Total volume", count: volumes.length, value: formatCubicInches(sum, commonFormat(volumes), volumes[0].volumeUnit ?? defaultVolume.unit) });
   }
   return totals;
 }

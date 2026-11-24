@@ -25,19 +25,36 @@ Drawings that were shrunk or stretched when they were printed to PDF don't match
 
 ## Measure
 
-The Measure button in the toolbar has three tools. Click it for the one you used last, or the arrow beside it to pick another. They're in the Tools menu too.
+The Measure button in the toolbar has five tools. Click it for the one you used last, or the arrow beside it to pick another. They're in the Tools menu too.
 
 | Tool | How |
 | --- | --- |
 | **Length** | Drag from one end to the other, or click both ends |
 | **Path** | Click each point along the way. Double-click the last point or press [[Return]] to finish |
 | **Area** | Click each corner. Click the first corner again, double-click, or press [[Return]] to close it |
+| **Angle** | Click the end of one arm, then the corner, then the end of the other arm |
+| **Volume** | Set the depth in the options menu, then click each corner like an area |
 
 While you draw, the reading follows the pointer. [[Delete]] takes back the last point, [[Esc]] cancels, and holding [[⇧]] keeps each segment straight or at 45°.
 
 If the page has no scale yet, Clumsy asks once whether to set it first or measure at full size. A wrong number on a drawing is worse than a question.
 
-The options menu has the measurement color, **Fill** for areas, **Thickness**, and **Opacity**, plus Set Scale….
+The options menu has the measurement color, **Fill** for areas and volumes, **Thickness**, and **Opacity**, plus Set Scale….
+
+## Volumes
+
+A volume is an area multiplied by a depth, for slabs, footings, trenches, and fill. Choose **Volume** in the Measure menu and a **Depth** field appears in the same menu:
+
+- Type the depth as a length: `4"`, `1' 6"`, `0.5 ft`, or `150 mm`. A plain number is inches.
+- Pick **cu yd** or **cu ft** beside it. A drawing whose scale is in meters or millimeters always reads in m³.
+
+Every volume you draw after that uses that depth. To correct one, select it and change the depth in the Measure menu; only that volume changes.
+
+For different pours on one drawing, save a tool for each: open the Measure menu with Volume chosen, set the depth, and choose **Save as Tool…**. A "4 in. slab" tool and a "Footing" tool each keep their own depth and get their own total. See [The Tool Chest](/guides/tool-chest).
+
+## Angles
+
+An angle reads the corner between two lines, from 0° to 180°, to a tenth of a degree. It doesn't need a scale. Drag any of its three points to adjust it.
 
 ## Adjust a measurement
 
@@ -46,7 +63,7 @@ Click a measurement to select it, then:
 | Do this | With this |
 | --- | --- |
 | Move a point | Drag its handle |
-| Add a point to a path or area | [[⌥]]-click a segment |
+| Add a point to a path, area, or volume | [[⌥]]-click a segment |
 | Remove a point | [[⌥]]-click its handle |
 | Move the whole thing | Drag it |
 | Delete it | [[Delete]] |
@@ -55,9 +72,9 @@ The reading updates as you go, and every change can be undone.
 
 ## Totals and export
 
-Picking a Measure tool opens the Markups tab in the sidebar, which lists every measurement with the others. Measurements are grouped by subject with a total for each group, and the top of the tab shows the total length and total area of everything showing. Click one to go to it.
+Picking a Measure tool opens the Markups tab in the sidebar, which lists every measurement with the others. Measurements are grouped by subject with a total for each group, and the top of the tab shows the total length, total area, and total volume of everything showing. Angles are listed but not totaled. Click one to go to it.
 
-**Copy** and **Export CSV…** send the list to a spreadsheet, with the page, type, reading, a plain number with its unit, the scale, and the color. **Copy Summary** gives one row per subject with its total. See [The Markups list](/guides/markups) for filters, counts, and review status.
+**Copy** and **Export CSV…** send the list to a spreadsheet, with the page, type, reading, a plain number with its unit, the scale, and the color. **Copy Summary** gives one row per subject with its total length, area, and volume. See [The Markups list](/guides/markups) for filters, counts, and review status.
 
 ## Saving
 

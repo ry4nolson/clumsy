@@ -95,7 +95,7 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     fileByPage = new Map();
     hiddenIds = new Set();
     if (doc) {
-      claimStamps(doc, () => loadFile().then((list) => new Set(list.filter((markup) => markup.kind === "stamp").map((markup) => markup.id))));
+      claimStamps(doc, () => loadFile().then((list) => new Set(list.filter((markup) => markup.kind === "stamp" || markup.kind === "measure-angle" || markup.kind === "measure-volume").map((markup) => markup.id))));
     }
   };
 
