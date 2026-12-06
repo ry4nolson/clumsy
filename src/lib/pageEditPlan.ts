@@ -1,3 +1,4 @@
+import type { CropRect, PaperSize } from "./cropPlan";
 import type { MeasureFormat, MeasureScale } from "./measure";
 import type { LabelNumbering } from "./pageLabels";
 
@@ -8,6 +9,7 @@ export type PageEdit =
   | { kind: "insert"; data: Uint8Array; at: number }
   | { kind: "label"; from: number; to: number; numbering: LabelNumbering | null }
   | { kind: "scale"; pages: number[]; scale: MeasureScale | null; format: MeasureFormat }
+  | { kind: "crop"; pages: number[]; rect: CropRect; paper: PaperSize | null }
   | { kind: "flatten" }
   | { kind: "protect"; password: string | null };
 
@@ -50,6 +52,7 @@ export function pageAfterEdit(edit: PageEdit, page: number, count: number, inser
     case "rotate":
     case "label":
     case "scale":
+    case "crop":
     case "flatten":
     case "protect":
       return page;
@@ -77,6 +80,7 @@ export function selectionAfterEdit(edit: PageEdit, count: number, insertedCount 
     }
     case "rotate":
     case "scale":
+    case "crop":
       return uniqueSorted(edit.pages);
     case "insert": {
       const at = Math.min(Math.max(0, edit.at), count);

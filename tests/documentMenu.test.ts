@@ -37,6 +37,7 @@ describe("pageSection", () => {
     expect(labels(section.items)).toEqual([
       "Rotate Page Left",
       "Rotate Page Right",
+      "Crop Page…",
       "-",
       "Extract Page to New Tab",
       "Export Page as Image…",
@@ -56,6 +57,7 @@ describe("pageSection", () => {
     expect(labels(section.items)).toEqual([
       "Rotate 3 Pages Left",
       "Rotate 3 Pages Right",
+      "Crop 3 Pages…",
       "-",
       "Extract 3 Pages to New Tab",
       "Export 3 Pages as Images…",

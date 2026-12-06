@@ -1,18 +1,31 @@
 import { useEffect, useRef, useState } from "react";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { CalibrationPick } from "../lib/calibrationPick";
 import type { MarkupTool } from "../lib/markupLayer";
 import { defaultFormat, lengthOf } from "../lib/measure";
+import { pageLabelOf } from "../lib/pageLabels";
+import { CropDialog, type CropRequest } from "./CropDialog";
 import type { PageAction } from "./DocumentTab";
 import { PageLabelsDialog, type PageLabelsRequest } from "./PageLabelsDialog";
 import { PasswordSetDialog } from "./PasswordSetDialog";
 import { ScaleDialog, type ScaleRequest } from "./ScaleDialog";
 
-type SheetViewer = { pickLine(): CalibrationPick | null; markupTool: MarkupTool; setMarkupTool(tool: NonNullable<MarkupTool>): Promise<void>; pdfDocument: unknown };
+type SheetViewer = {
+  pickLine(): CalibrationPick | null;
+  markupTool: MarkupTool;
+  setMarkupTool(tool: NonNullable<MarkupTool>): Promise<void>;
+  pdfDocument: PDFDocumentProxy | null;
+  pagesCount: number;
+  pageLabels: string[] | null;
+};
 
 export function usePageSheets(act: (action: PageAction) => void, viewer: SheetViewer) {
   const [labels, setLabels] = useState<PageLabelsRequest | null>(null);
   const [password, setPassword] = useState<{ changing: boolean } | null>(null);
   const [scale, setScale] = useState<ScaleRequest | null>(null);
+  const [crop, setCrop] = useState<CropRequest | null>(null);
+  const viewerRef = useRef(viewer);
+  viewerRef.current = viewer;
   const pick = useRef<CalibrationPick | null>(null);
   const resume = useRef<{ tool: NonNullable<MarkupTool>; from: unknown } | null>(null);
   const { pdfDocument, markupTool, setMarkupTool } = viewer;
@@ -72,8 +85,23 @@ export function usePageSheets(act: (action: PageAction) => void, viewer: SheetVi
         }}
         onClose={() => setScale(null)}
       />
+      <CropDialog
+        request={crop}
+        onApply={(pages, rect, paper) => {
+          setCrop(null);
+          act({ kind: "crop", pages, rect, paper });
+        }}
+        onClose={() => setCrop(null)}
+      />
     </>
   );
 
-  return { editLabels: setLabels, editPassword: setPassword, editScale: setScale, sheets };
+  const editCrop = (pages: number[]) => {
+    const { pdfDocument: doc, pagesCount, pageLabels } = viewerRef.current;
+    if (doc && pages.length) {
+      setCrop({ doc, pages, pagesCount, pageName: `Page ${pageLabelOf(pageLabels, pages[0] + 1)}` });
+    }
+  };
+
+  return { editLabels: setLabels, editPassword: setPassword, editScale: setScale, editCrop, sheets };
 }

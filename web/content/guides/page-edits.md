@@ -18,6 +18,23 @@ All three are in the Pages menu and the right-click menu.
 - **Delete Pages** removes them.
 - **Extract Pages to New Tab** copies the selection into a new, unsaved document and leaves the original alone. Save the new tab wherever you like.
 
+## Crop and resize
+
+**Pages > Crop Pages** trims pages down to the part you want, and can fit that part onto a label or sheet of a set size. It's also in the right-click menu.
+
+The sheet shows the page with a box over it. When it opens, the box already hugs the page's content. Drag the box to move it, drag a corner or edge to resize it, or drag on the page to draw a new one. The arrow keys nudge it ([[⇧]] for bigger steps). **Fit to Content** snaps it back around everything on the page, and **Whole Page** takes the full page.
+
+**Page size** decides how big the result is:
+
+- **Same as the crop** makes each page exactly the size of the box.
+- **4 × 6 in label**, **4 × 4 in label**, **A6**, **Letter**, or **A4** puts the crop on a page of that size, turned to match the crop. A crop that fits is centered at actual size. One that's bigger is shrunk to fit, along with its comments and markup. Clumsy remembers the size you picked last.
+
+The crop applies to the selected pages, or choose **All pages** to crop every page the same way.
+
+A shipping label from a marketplace is the classic case: a 4 × 6 label sitting in the corner of a letter-size page. Open Crop Pages, choose **4 × 6 in label**, and click **Crop**. Printed on a 4 × 6 label printer, it comes out at full size, and the print panel opens on the 4 × 6 paper for you.
+
+> Cropping hides what's outside the box; it doesn't remove it. Someone with the right tool could still find it in the file. To get rid of something private, delete the page or cover it before you share.
+
 ## Insert and combine
 
 - **Pages > Insert Pages from File** ([[⌥⌘I]]) adds pages after the current one. Pick PDFs, images, or a mix, several at once.

@@ -39,6 +39,8 @@ What comes out is what Save would write: the pages, your markup, your form answe
 
 Pages print at actual size whenever they fit the paper, and are scaled down only when they don't. A Letter page on Letter paper comes out at 100%, not shrunk to clear the printer's margins.
 
+The print panel starts on the paper that matches the first page when the printer offers one, so a 4 × 6 label opens on 4 × 6 paper and a landscape page opens turned. When the printer has nothing that size, the panel keeps the paper you used last. Picking a different printer in the panel doesn't choose the paper again, so check **Paper Size** after switching.
+
 The print panel's **PDF** button saves a copy instead of printing, with your markup baked in.
 
 Markdown files print too, from the rendered view, on a light background whatever your theme.

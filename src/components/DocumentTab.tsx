@@ -10,6 +10,7 @@ import { useTabSignatures } from "../hooks/useTabSignatures";
 import type { CommandId } from "../lib/commands";
 import type { ViewState } from "../lib/documentWindows";
 import type { SignaturePreview } from "../lib/editorManagers";
+import type { CropRect, PaperSize } from "../lib/cropPlan";
 import type { Markup } from "../lib/markup";
 import type { MeasureFormat, MeasureScale } from "../lib/measure";
 import { PasswordCancelledError, loadPdf, passwordOf } from "../lib/pdfjs";
@@ -71,6 +72,7 @@ export type PageAction =
   | { kind: "delete" }
   | { kind: "label"; from: number; to: number; numbering: LabelNumbering | null }
   | { kind: "scale"; pages: number[]; scale: MeasureScale | null; format: MeasureFormat }
+  | { kind: "crop"; pages: number[]; rect: CropRect; paper: PaperSize | null }
   | { kind: "protect"; password: string };
 
 export type DocumentHandle = {
@@ -83,6 +85,7 @@ export type DocumentHandle = {
   editPageLabels: (pages?: number[]) => void;
   editPassword: () => void;
   editScale: (pages: number[]) => void;
+  editCrop: (pages: number[]) => void;
 };
 
 export type DocumentTabProps = {
@@ -360,6 +363,7 @@ export const DocumentTab = forwardRef<DocumentHandle, DocumentTabProps>(function
         pageSheets.editLabels({ pagesCount: viewer.pagesCount, labels: viewer.pageLabels, from: range[0], to: range[1] });
       },
       editPassword: () => pageSheets.editPassword({ changing: !!callbacks.current.protection }),
+      editCrop: (pages) => pageSheets.editCrop(pages),
       editScale: (pages) => {
         const doc = viewer.pdfDocument;
         if (!doc || !pages.length) {
