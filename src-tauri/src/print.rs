@@ -172,6 +172,7 @@ mod macos {
     use tauri::Window;
 
     use crate::print_layout::{Rect, pages_in, place, upright_size};
+    use crate::print_paper::choose_paper;
 
     const LETTER: NSSize = NSSize { width: 612.0, height: 792.0 };
     const PAGE_MARGIN: f64 = 36.0;
@@ -286,9 +287,13 @@ mod macos {
         }
     }
 
-    fn draw_page(context: &CGContext, page: &PDFPage, slot: NSRect, printable: Rect) {
+    fn shown_size(page: &PDFPage) -> (f64, f64) {
         let bounds = unsafe { page.boundsForBox(PDFDisplayBox::CropBox) }.size;
-        let (width, height) = upright_size(bounds.width, bounds.height, unsafe { page.rotation() } as i64);
+        upright_size(bounds.width, bounds.height, unsafe { page.rotation() } as i64)
+    }
+
+    fn draw_page(context: &CGContext, page: &PDFPage, slot: NSRect, printable: Rect) {
+        let (width, height) = shown_size(page);
         if width <= 0.0 || height <= 0.0 {
             return;
         }
@@ -322,6 +327,9 @@ mod macos {
             return Ok("unreadable".into());
         }
         let info: Retained<NSPrintInfo> = NSPrintInfo::sharedPrintInfo().copy();
+        if let Some(first) = unsafe { document.pageAtIndex(0) } {
+            choose_paper(&info, shown_size(&first));
+        }
         info.setLeftMargin(0.0);
         info.setRightMargin(0.0);
         info.setTopMargin(0.0);

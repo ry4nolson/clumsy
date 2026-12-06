@@ -11,6 +11,8 @@ mod navigation;
 mod print;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod print_layout;
+#[cfg(target_os = "macos")]
+mod print_paper;
 mod recent;
 mod session;
 mod tool_chest;

@@ -1,4 +1,5 @@
 const FIT_TOLERANCE: f64 = 0.5;
+const PAPER_TOLERANCE: f64 = 2.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
@@ -52,9 +53,50 @@ pub fn place(page: (f64, f64), paper: (f64, f64), printable: Rect) -> Placement 
     Placement { turned, scale, x: printable.x + (printable.width - across) / 2.0, y: printable.y + (printable.height - down) / 2.0 }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PaperMatch {
+    pub index: usize,
+    pub landscape: bool,
+}
+
+pub fn matching_paper(page: (f64, f64), papers: &[(f64, f64)]) -> Option<PaperMatch> {
+    if page.0 <= 0.0 || page.1 <= 0.0 {
+        return None;
+    }
+    let close = |a: f64, b: f64| (a - b).abs() <= PAPER_TOLERANCE;
+    papers
+        .iter()
+        .position(|paper| close(page.0, paper.0) && close(page.1, paper.1))
+        .map(|index| PaperMatch { index, landscape: false })
+        .or_else(|| papers.iter().position(|paper| close(page.0, paper.1) && close(page.1, paper.0)).map(|index| PaperMatch { index, landscape: true }))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Placement, Rect, pages_in, place, upright_size};
+    use super::{PaperMatch, Placement, Rect, matching_paper, pages_in, place, upright_size};
+
+    const LABEL_PRINTER: [(f64, f64); 3] = [(144.0, 288.0), (288.0, 288.0), (288.0, 432.0)];
+
+    #[test]
+    fn picks_the_printers_paper_that_matches_the_page() {
+        assert_eq!(matching_paper((288.0, 432.0), &LABEL_PRINTER), Some(PaperMatch { index: 2, landscape: false }));
+        assert_eq!(matching_paper((288.7, 431.2), &LABEL_PRINTER), Some(PaperMatch { index: 2, landscape: false }));
+        assert_eq!(matching_paper((297.64, 419.53), &[(612.0, 792.0), (297.6, 419.5)]), Some(PaperMatch { index: 1, landscape: false }));
+    }
+
+    #[test]
+    fn turns_the_paper_for_a_landscape_page() {
+        assert_eq!(matching_paper((432.0, 288.0), &LABEL_PRINTER), Some(PaperMatch { index: 2, landscape: true }));
+        assert_eq!(matching_paper((288.0, 288.0), &LABEL_PRINTER), Some(PaperMatch { index: 1, landscape: false }));
+    }
+
+    #[test]
+    fn keeps_the_current_paper_when_the_printer_has_no_match() {
+        assert_eq!(matching_paper((612.0, 792.0), &LABEL_PRINTER), None);
+        assert_eq!(matching_paper((290.5, 432.0), &LABEL_PRINTER), None);
+        assert_eq!(matching_paper((0.0, 0.0), &[(0.0, 0.0)]), None);
+        assert_eq!(matching_paper((288.0, 432.0), &[]), None);
+    }
 
     #[test]
     fn draws_only_the_pages_the_dirty_rect_covers() {

@@ -129,6 +129,7 @@ export type CommandId =
   | "insertPages"
   | "rotatePagesLeft"
   | "rotatePagesRight"
+  | "cropPages"
   | "deletePages"
   | "extractPages"
   | "pageLabels"
@@ -321,6 +322,7 @@ export const commands: Command[] = [
   { id: "insertPages", label: "Insert Pages from File…", menu: "Pages", combos: ["alt+mod+i"], needsDocument: true },
   { id: "rotatePagesLeft", label: "Rotate Pages Left", menu: "Pages", combos: [], needsDocument: true },
   { id: "rotatePagesRight", label: "Rotate Pages Right", menu: "Pages", combos: [], needsDocument: true },
+  { id: "cropPages", label: "Crop Pages…", menu: "Pages", combos: [], needsDocument: true },
   { id: "deletePages", label: "Delete Pages", menu: "Pages", combos: [], needsDocument: true },
   { id: "extractPages", label: "Extract Pages to New Tab", menu: "Pages", combos: [], needsDocument: true },
   { id: "exportSelectedPagesAsImages", label: "Export Selected Pages as Images…", menu: "Pages", combos: [], needsDocument: true, needsDesktop: true },

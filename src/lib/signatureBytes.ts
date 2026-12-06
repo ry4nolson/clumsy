@@ -190,6 +190,8 @@ export function rewriteAction(edit: PageEdit, protectedBefore: boolean) {
       return "Changing page labels";
     case "scale":
       return edit.scale ? "Setting the scale" : "Removing the scale";
+    case "crop":
+      return "Cropping pages";
     case "flatten":
       return "Flattening the form";
     case "protect":

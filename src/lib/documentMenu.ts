@@ -60,6 +60,7 @@ export function pageSection(pages: number[], pagesCount: number, pageLabels: str
     items: [
       item("rotatePagesLeft", `Rotate ${plural} Left`),
       item("rotatePagesRight", `Rotate ${plural} Right`),
+      item("cropPages", `Crop ${plural}…`),
       separator,
       item("extractPages", `Extract ${plural} to New Tab`),
       item("exportSelectedPagesAsImages", count > 1 ? `Export ${plural} as Images…` : "Export Page as Image…"),

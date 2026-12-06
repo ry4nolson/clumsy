@@ -14,6 +14,7 @@ import { buildOverlay } from "./overlayPdf";
 import type { OverlayOptions } from "./overlayPlan";
 import { dropPdfAClaim, encryptUncompressedStrings, installDecryptedStrings, loadDecrypting, passwordRole } from "./pdfDecrypt";
 import { compressImages } from "./pdfCompress";
+import { cropPages } from "./pdfCrop";
 import { flattenForPrint } from "./pdfFlatten";
 import { flattenForm } from "./pdfForm";
 import { scanSignatures } from "./pdfSignatures";
@@ -98,6 +99,9 @@ export async function applyPageEdit(bytes: Uint8Array, edit: PageEdit, password?
       for (const page of uniqueSorted(edit.pages).filter((index) => index >= 0 && index < refs.length)) {
         setPageScale(doc.context, doc.context.lookup(refs[page], PDFDict), edit.scale, edit.format);
       }
+      return save(doc);
+    case "crop":
+      cropPages(doc, refs, uniqueSorted(edit.pages).filter((index) => index >= 0 && index < refs.length), edit.rect, edit.paper);
       return save(doc);
     case "flatten":
       if (!(await flattenForm(doc))) {
