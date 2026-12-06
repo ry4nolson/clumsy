@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-06
+
 ### Added
 
 - **Crop Pages** in the Pages menu and the right-click menu trims pages to the part you want. The box starts around the page's content; drag it, resize it, or use **Fit to Content** and **Whole Page**. Pick a **page size** such as a **4 × 6 in label**, A6, Letter, or A4 to put the crop on a page of that size, centered at actual size or shrunk to fit. Made for shipping labels that arrive on a letter-size page: choose 4 × 6, click Crop, and print. It can be undone like any page edit
