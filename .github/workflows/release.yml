@@ -729,3 +729,9 @@ jobs:
           body_path: /tmp/release_notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Post release notes to Slack
+        continue-on-error: true
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_RELEASES_WEBHOOK_URL }}
+        run: node scripts/slack-release.mjs "$VERSION" /tmp/release_notes.md "https://github.com/${{ github.repository }}"
