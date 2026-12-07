@@ -69,6 +69,7 @@ export type EditorUiState = CommentState & {
   description: DescriptionRequest | null;
   signatures: SignaturePreview[];
   markupSelection: Markup | null;
+  markupSelectionCount: number;
   markupVersion: number;
 };
 
@@ -82,6 +83,7 @@ export const idleEditorUi: EditorUiState = {
   selectedComment: null,
   signatures: [],
   markupSelection: null,
+  markupSelectionCount: 0,
   markupVersion: 0,
 };
 
@@ -196,8 +198,9 @@ export function createEditorManagers(eventBus: EventBus, linkService: PDFLinkSer
       readScales: async (doc) => readScalesOffThread(await doc.getData(), passwordOf(doc)),
       stampDate: () => dateLabel(new Date()),
       askScale: askForScale,
+      notify: (text) => void showMessage(text, "Dynamic Fill"),
       listed: () => markupList?.changed(),
-      selected: (markupSelection) => set({ markupSelection }),
+      selected: (markupSelection, markupSelectionCount) => set({ markupSelection, markupSelectionCount }),
       removed: () => editorUndoBar.show(() => {}, "markup"),
     });
     markupList?.dispose();

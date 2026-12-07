@@ -199,4 +199,17 @@ describe("saved tools", () => {
     expect(ids(menu().spec.sections)).not.toContain("addToToolChest");
     expect(ids(menu({ markupSelected: true, page: null }).spec.sections)).not.toContain("addToToolChest");
   });
+
+  it("offers Align once two markups are selected and Distribute once there are three", () => {
+    expect(ids(menu({ markupSelected: true, markupCount: 1 }).spec.sections)).not.toContain("distributeHorizontally");
+    const two = menu({ markupSelected: true, markupCount: 2 }).spec.sections.find((section) => section.header === "2 Markups");
+    expect(two?.items.map((entry) => ("label" in entry ? [entry.label, "enabled" in entry ? entry.enabled : undefined] : null))).toEqual([
+      ["Align", undefined],
+      ["Distribute Horizontally", false],
+      ["Distribute Vertically", false],
+    ]);
+    const three = menu({ markupSelected: true, markupCount: 3 }).spec.sections.find((section) => section.header === "3 Markups");
+    expect(three?.items.filter((entry) => entry.kind === "item").every((entry) => entry.enabled)).toBe(true);
+    expect(menu({ markupCount: 3, page: null }).spec.sections.some((section) => section.header === "3 Markups")).toBe(false);
+  });
 });

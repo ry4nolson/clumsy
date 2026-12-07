@@ -10,6 +10,7 @@ const TEXT_LIMIT: usize = 8192;
 const SYMBOLS: &[&str] = &[
     "cursorarrow",
     "hand.raised",
+    "rectangle.dashed",
     "highlighter",
     "character.textbox",
     "pencil.tip",

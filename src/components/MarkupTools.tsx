@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
-import { BookmarkPlus, Circle, Cloud, Cuboid, MoveUpRight, Pentagon, Ruler, Slash, Spline, Square, Stamp, TriangleRight } from "lucide-react";
+import { BookmarkPlus, Circle, Cloud, Cuboid, MoveUpRight, PaintBucket, Pentagon, Ruler, Slash, Spline, Square, Stamp, TriangleRight } from "lucide-react";
 import type { ShapeKind } from "../lib/markup";
-import { volumeUnits, type MeasureKind, type VolumeUnit } from "../lib/measure";
+import { volumeUnits, type MeasureChoice, type VolumeUnit } from "../lib/measure";
 import { markupColors, type MarkupParams, type TextMode } from "../lib/markupParams";
 import { DepthField } from "./DepthField";
 import { IconButton } from "./IconButton";
@@ -16,12 +16,13 @@ const shapes: Array<{ kind: ShapeKind; label: string; icon: ReactNode }> = [
   { kind: "arrow", label: "Arrow", icon: <MoveUpRight size={16} /> },
 ];
 
-const measures: Array<{ kind: MeasureKind; label: string; icon: ReactNode }> = [
+const measures: Array<{ kind: MeasureChoice; label: string; icon: ReactNode }> = [
   { kind: "measure-length", label: "Length", icon: <Ruler size={16} /> },
   { kind: "measure-path", label: "Path", icon: <Spline size={16} /> },
   { kind: "measure-area", label: "Area", icon: <Pentagon size={16} /> },
   { kind: "measure-angle", label: "Angle", icon: <TriangleRight size={16} /> },
   { kind: "measure-volume", label: "Volume", icon: <Cuboid size={16} /> },
+  { kind: "fill", label: "Dynamic Fill", icon: <PaintBucket size={16} /> },
 ];
 
 const textModes: Array<{ mode: TextMode; label: string }> = [
@@ -199,7 +200,7 @@ export function MeasureTool({ props, onContextMenu }: { props: ToolsProps; onCon
           </select>
         </div>
       )}
-      {(markup.measure === "measure-area" || markup.measure === "measure-volume") && (
+      {(markup.measure === "measure-area" || markup.measure === "measure-volume" || markup.measure === "fill") && (
         <label className="tool-menu-check">
           <input type="checkbox" checked={markup.fill} onChange={(event) => props.onMarkupParams({ fill: event.target.checked })} />
           Fill
@@ -207,7 +208,7 @@ export function MeasureTool({ props, onContextMenu }: { props: ToolsProps; onCon
       )}
       <Slider label="Thickness" value={markup.width} min={0.5} max={12} step={0.5} format={(value) => `${value} pt`} onChange={(width) => props.onMarkupParams({ width })} />
       <Slider label="Opacity" value={markup.opacity} min={0.1} max={1} step={0.05} format={(value) => `${Math.round(value * 100)}%`} onChange={(opacity) => props.onMarkupParams({ opacity })} />
-      <SaveToolItem onSave={() => props.onSaveTool({ kind: "measure", measure: markup.measure })} />
+      <SaveToolItem onSave={() => props.onSaveTool({ kind: "measure", measure: markup.measure === "fill" ? "measure-area" : markup.measure })} />
     </ToolMenu>
   );
 }

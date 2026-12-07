@@ -6,6 +6,8 @@ export type MeasureFormat = { unit: LengthUnit; precision: number };
 
 export type MeasureKind = "measure-length" | "measure-path" | "measure-area" | "measure-angle" | "measure-volume";
 
+export type MeasureChoice = MeasureKind | "fill";
+
 export const measureKinds: MeasureKind[] = ["measure-length", "measure-path", "measure-area", "measure-angle", "measure-volume"];
 
 export type VolumeUnit = "cu ft" | "cu yd";

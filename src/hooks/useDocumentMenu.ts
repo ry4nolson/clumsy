@@ -103,6 +103,7 @@ export function useDocumentMenu(
         savedTools: readToolChest().tools,
         armedTool: viewer.armedTool,
         markupSelected: !!viewer.editorUi?.getState().markupSelection,
+        markupCount: viewer.editorUi?.getState().markupSelectionCount ?? 0,
         canGoBack: canStep(viewer, "back"),
         canGoForward: canStep(viewer, "forward"),
         canAddComment: !!viewer.editorUi?.canAddNote(),

@@ -25,7 +25,7 @@ Drawings that were shrunk or stretched when they were printed to PDF don't match
 
 ## Measure
 
-The Measure button in the toolbar has five tools. Click it for the one you used last, or the arrow beside it to pick another. They're in the Tools menu too.
+The Measure button in the toolbar has six tools. Click it for the one you used last, or the arrow beside it to pick another. They're in the Tools menu too.
 
 | Tool | How |
 | --- | --- |
@@ -34,12 +34,26 @@ The Measure button in the toolbar has five tools. Click it for the one you used 
 | **Area** | Click each corner. Click the first corner again, double-click, or press [[Return]] to close it |
 | **Angle** | Click the end of one arm, then the corner, then the end of the other arm |
 | **Volume** | Set the depth in the options menu, then click each corner like an area |
+| **Dynamic Fill** | Click once inside a room and Clumsy finds its edge for you |
 
 While you draw, the reading follows the pointer. [[Delete]] takes back the last point, [[Esc]] cancels, and holding [[⇧]] keeps each segment straight or at 45°.
 
 If the page has no scale yet, Clumsy asks once whether to set it first or measure at full size. A wrong number on a drawing is worse than a question.
 
 The options menu has the measurement color, **Fill** for areas and volumes, **Thickness**, and **Opacity**, plus Set Scale….
+
+## Dynamic Fill
+
+Dynamic Fill makes an area from one click. Choose it in the Measure menu, then click an empty spot inside a room. Clumsy follows the lines around it and gives you an ordinary Area with a point at each corner, selected and ready to adjust.
+
+- It works on anything closed off by lines: rooms, slabs, pads, planters.
+- Small breaks in the linework (up to about 1/24 of an inch on the page) are bridged. A doorway drawn open is bigger than that, so the fill carries on into the next room. Delete the points you don't want with [[⌥]]-click, or use Area for that room.
+- Columns and fixtures inside the room are ignored, so the area is the whole room.
+- Markup already on the page, including earlier fills, doesn't block it. Hidden layers don't either, so hide a furniture or hatch layer that's in the way.
+- A space that wraps all the way around something big, like a corridor around a core, isn't filled, because an area can't have a hole in it. Use Area for each part.
+- A click on a line or on text, or in a space that isn't closed, tells you why nothing was filled.
+
+The first fill on a big sheet takes a moment while Clumsy reads the page. The ones after it on the same page are quick.
 
 ## Volumes
 

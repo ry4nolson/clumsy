@@ -1,7 +1,8 @@
 import { isTypingTarget } from "./commands";
 import { movedMarkup, removedMarkup, type Markup } from "./markup";
 import { nudgeDelta } from "./markupDraft";
-import { clampShift, outerRect } from "./markupShapes";
+import { clampShift, outerRect, type Point } from "./markupShapes";
+import type { MarkupEntry } from "./markupStore";
 import { pdfDate } from "./notes";
 
 type KeyPageView = { viewport: { scale: number; convertToPdfPoint(x: number, y: number): number[] }; pdfPage: { view: number[] } | null };
@@ -10,22 +11,26 @@ type KeyDeps = {
   container: HTMLElement;
   building(): boolean;
   buildKey(event: KeyboardEvent): boolean;
-  selected(): Markup | null;
+  selected(): Markup[];
   deselect(): void;
   pageView(pageIndex: number): KeyPageView | undefined;
-  change(markup: Markup, after: Markup | null, coalesce?: string): boolean;
+  commit(entries: MarkupEntry[], coalesce?: string): boolean;
   removed(): void;
 };
 
-export function attachMarkupKeys({ container, building, buildKey, selected, deselect, pageView, change, removed }: KeyDeps) {
+export function attachMarkupKeys({ container, building, buildKey, selected, deselect, pageView, commit, removed }: KeyDeps) {
   const visible = () => container.contains(document.activeElement) && !container.closest("[inert]") && !document.querySelector("dialog[open], :popover-open");
 
-  const nudge = (markup: Markup, key: string, step: number) => {
-    const view = pageView(markup.pageIndex);
-    const delta = view?.pdfPage && nudgeDelta(view.viewport, key, step);
-    const [dx, dy] = delta ? clampShift(outerRect(markup), delta[0], delta[1], view.pdfPage!.view) : [0, 0];
+  const entriesFor = (markups: Markup[], after: (markup: Markup) => Markup | null): MarkupEntry[] => markups.map((markup) => ({ id: markup.id, pageIndex: markup.pageIndex, after: after(markup) }));
+
+  const nudge = (markups: Markup[], key: string, step: number) => {
+    const view = pageView(markups[0].pageIndex);
+    const bounds = view?.pdfPage?.view;
+    const delta = bounds && nudgeDelta(view.viewport, key, step);
+    const [dx, dy] = delta && bounds ? markups.reduce<Point>((shift, markup) => clampShift(outerRect(markup), shift[0], shift[1], bounds), delta) : [0, 0];
     if (dx || dy) {
-      change(markup, movedMarkup(markup, dx, dy, pdfDate(new Date())), "nudge");
+      const date = pdfDate(new Date());
+      commit(entriesFor(markups, (markup) => movedMarkup(markup, dx, dy, date)), `nudge:${markups.map((markup) => markup.id).join(",")}`);
     }
   };
 
@@ -35,18 +40,19 @@ export function attachMarkupKeys({ container, building, buildKey, selected, dese
       event.stopImmediatePropagation();
       return;
     }
-    const markup = selected();
-    if (!markup || !visible() || isTypingTarget(event.target) || event.metaKey || event.ctrlKey || event.altKey) {
+    const markups = selected();
+    if (!markups.length || !visible() || isTypingTarget(event.target) || event.metaKey || event.ctrlKey || event.altKey) {
       return;
     }
     if (event.key === "Escape") {
       deselect();
     } else if (event.key === "Backspace" || event.key === "Delete") {
-      if (change(markup, removedMarkup(markup, pdfDate(new Date())))) {
+      const date = pdfDate(new Date());
+      if (commit(entriesFor(markups, (markup) => removedMarkup(markup, date)))) {
         removed();
       }
     } else if (event.key.startsWith("Arrow")) {
-      nudge(markup, event.key, event.shiftKey ? 10 : 1);
+      nudge(markups, event.key, event.shiftKey ? 10 : 1);
     } else {
       return;
     }

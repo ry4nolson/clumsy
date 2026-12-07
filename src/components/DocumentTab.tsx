@@ -28,7 +28,7 @@ import { CommentsList } from "./CommentsList";
 import { CompareBar, pdfCompareBar } from "./CompareBar";
 import { useDocumentInfo } from "./DocumentInfo";
 import { DocumentMap } from "./DocumentMap";
-import { EditorSheets, EditorUndoBar } from "./EditorSheets";
+import { EditorSheets } from "./EditorSheets";
 import { FindBar } from "./FindBar";
 import { usePageSheets } from "./PageSheets";
 import { MarkupList } from "./MarkupList";
@@ -36,7 +36,7 @@ import { Sidebar, type SidebarTab } from "./Sidebar";
 import { ScanBar } from "./ScanBar";
 import { SignatureBar } from "./SignatureBar";
 import { SignatureDetailsDialog } from "./SignatureDetailsDialog";
-import { SelectionBar } from "./SelectionBar";
+import { ViewerBars } from "./ViewerBars";
 import { SignaturesList } from "./SignaturesList";
 import "./Forms.css";
 import "./Markup.css";
@@ -474,8 +474,7 @@ export const DocumentTab = forwardRef<DocumentHandle, DocumentTabProps>(function
           <div className="pdfViewer" />
         </div>
         {!loaded && <div className="tab-loading">Opening {source.name}…</div>}
-        <EditorUndoBar editorUi={viewer.editorUi} removed={editorState.removed} onUndo={() => onUndoRemoval(id)} />
-        <SelectionBar viewer={viewer} active={active} />
+        <ViewerBars viewer={viewer} active={active} editorState={editorState} onUndo={() => onUndoRemoval(id)} />
       </main>
       {loaded && mapShown && viewer.pdfDocument && (
         <DocumentMap

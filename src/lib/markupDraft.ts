@@ -28,7 +28,7 @@ export type Draft = { pageIndex: number; start: Point; end: Point; shift: boolea
 type Viewport = { scale: number; convertToPdfPoint(x: number, y: number): number[] };
 
 export function draftFor(tool: MarkupTool, draft: Draft, style: MarkupStyle, stampDate: () => string): Markup | null {
-  if (!tool || tool.kind === "text" || tool.kind === "measure") {
+  if (!tool || tool.kind === "text" || tool.kind === "measure" || tool.kind === "pick") {
     return null;
   }
   const id = `markup-${crypto.randomUUID()}`;
