@@ -2,7 +2,7 @@ import type { EditorTool } from "../hooks/useViewerTools";
 import type { CommandId } from "./commands";
 import { cleanContextTools, savedEntry, savedIdOf, toolbarTools, toolCommand, type SavedToolEntry } from "./contextTools";
 import type { ShapeKind } from "./markup";
-import type { MeasureKind } from "./measure";
+import type { MeasureChoice } from "./measure";
 import type { TextMode } from "./markupParams";
 import type { MarkKind } from "./marks";
 import { pageLabelOf } from "./pageLabels";
@@ -38,6 +38,7 @@ export type MenuContext = {
   savedTools?: SavedTool[];
   armedTool?: string | null;
   markupSelected?: boolean;
+  markupCount?: number;
   canGoBack: boolean;
   canGoForward: boolean;
   canAddComment: boolean;
@@ -75,7 +76,7 @@ export function pageSection(pages: number[], pagesCount: number, pageLabels: str
   };
 }
 
-export type MarkupChoice = { shape: ShapeKind; textMode: TextMode; measure?: MeasureKind };
+export type MarkupChoice = { shape: ShapeKind; textMode: TextMode; measure?: MeasureChoice };
 
 const textModeCommands: Record<TextMode, CommandId> = { highlight: "toolHighlight", underline: "toolUnderline", strikeout: "toolStrikeout" };
 const isTextTool = (tool: EditorTool) => tool === "highlight" || tool === "underline" || tool === "strikeout";
@@ -111,6 +112,15 @@ export function toolPalette(
   return items.length ? { label: "Tools", items } : null;
 }
 
+const alignItems: Array<[CommandId, string]> = [
+  ["alignLeft", "Left"],
+  ["alignCenter", "Center"],
+  ["alignRight", "Right"],
+  ["alignTop", "Top"],
+  ["alignMiddle", "Middle"],
+  ["alignBottom", "Bottom"],
+];
+
 export function documentMenu(context: MenuContext): { spec: DocumentMenuSpec; pages: number[] } {
   const onPage = context.page !== null;
   const pages = onPage ? targetPages(context.page!, context.selectedPages) : [];
@@ -134,6 +144,17 @@ export function documentMenu(context: MenuContext): { spec: DocumentMenuSpec; pa
   }
   if (onPage && context.markupSelected) {
     sections.push({ items: [item("addToToolChest", "Add to Tool Chest…")] });
+  }
+  if (onPage && (context.markupCount ?? 0) >= 2) {
+    const distribute = (context.markupCount ?? 0) >= 3;
+    sections.push({
+      header: `${context.markupCount} Markups`,
+      items: [
+        { kind: "submenu", label: "Align", items: alignItems.map(([id, label]) => item(id, label)) },
+        item("distributeHorizontally", "Distribute Horizontally", { enabled: distribute }),
+        item("distributeVertically", "Distribute Vertically", { enabled: distribute }),
+      ],
+    });
   }
   if (onPage && context.canAddComment) {
     sections.push({ items: [item("addCommentHere", "Add Comment Here")] });

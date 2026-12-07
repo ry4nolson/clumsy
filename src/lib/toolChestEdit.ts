@@ -77,7 +77,7 @@ export const renamedGroup = (chest: ToolChest, from: string | null, to: string |
 export const groupOnly = (chest: ToolChest, group: string | null): ToolChest => withTools(chest, chest.tools.filter((tool) => sameText(tool.group, group)));
 
 const looksSame = (a: SavedTool, b: SavedTool) =>
-  JSON.stringify([a.name, a.group, a.tool, a.style, a.measure ?? null]) === JSON.stringify([b.name, b.group, b.tool, b.style, b.measure ?? null]);
+  JSON.stringify([a.name, a.group, a.tool, a.style, a.measure ?? null, a.volume ?? null]) === JSON.stringify([b.name, b.group, b.tool, b.style, b.measure ?? null, b.volume ?? null]);
 
 const sameNameAndGroup = (a: SavedTool, b: SavedTool) => sameText(a.name, b.name) && sameText(a.group, b.group);
 

@@ -5,6 +5,7 @@ import {
   VIEWPORT_NAME,
   formatFromMeasure,
   measureDict,
+  measureIntents,
   measureFormats,
   measureKindOf,
   measurementFromDict,
@@ -196,9 +197,11 @@ const geometry: Record<MeasureKind, number[]> = {
   "measure-length": [100, 100, 400, 100],
   "measure-path": [100, 200, 400, 200, 400, 500],
   "measure-area": [100, 100, 400, 100, 400, 400, 100, 400],
+  "measure-angle": [400, 100, 100, 100, 100, 400],
+  "measure-volume": [100, 100, 400, 100, 400, 400, 100, 400],
 };
 
-const subtypes: Record<MeasureKind, string> = { "measure-length": "Line", "measure-path": "PolyLine", "measure-area": "Polygon" };
+const subtypes: Record<MeasureKind, string> = { "measure-length": "Line", "measure-path": "PolyLine", "measure-area": "Polygon", "measure-angle": "PolyLine", "measure-volume": "Polygon" };
 
 async function withMeasurement(kind: MeasureKind, extra: Record<string, unknown> = {}) {
   const doc = await PDFDocument.create();
@@ -206,7 +209,7 @@ async function withMeasurement(kind: MeasureKind, extra: Record<string, unknown>
   const { context } = doc;
   const points = geometry[kind];
   const dict = context.obj({ Type: "Annot", Subtype: subtypes[kind], Rect: [90, 90, 410, 510], F: 4, ...extra } as never) as PDFDict;
-  setMeasureKeys(context, dict, { kind, points, scale: eighth, format: ftIn, caption: measureCaption(kind, points, eighth, ftIn) });
+  setMeasureKeys(context, dict, { kind, points, scale: eighth, format: ftIn, caption: measureCaption(kind, points, eighth, ftIn), volume: { depth: 6, unit: "cu yd" } });
   pageDict(doc).set(name("Annots"), context.obj([context.register(dict)]));
   return reload(doc);
 }
@@ -267,7 +270,7 @@ describe("measurement annotations", () => {
       const pdf = await openPdf(await doc.save());
       const [annotation] = await (await pdf.getPage(1)).getAnnotations();
       expect(annotation.subtype).toBe(subtypes[kind]);
-      expect(annotation.it).toBe(kind === "measure-length" ? "LineDimension" : kind === "measure-path" ? "PolyLineDimension" : "PolygonDimension");
+      expect(annotation.it).toBe(measureIntents[kind].intent);
       if (kind === "measure-length") {
         expect([...annotation.lineCoordinates]).toEqual(geometry[kind]);
       } else {

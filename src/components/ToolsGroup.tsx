@@ -1,5 +1,5 @@
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
-import { CalendarDays, Check, Dot, FileSignature, Hand, Highlighter, ImagePlus, MessageSquare, MousePointer2, PenLine, Plus, Signature, SquareCheck, Strikethrough, Type, Underline, X } from "lucide-react";
+import { CalendarDays, Check, Dot, FileSignature, Hand, Highlighter, ImagePlus, MessageSquare, MousePointer2, PenLine, SquareDashedMousePointer, Plus, Signature, SquareCheck, Strikethrough, Type, Underline, X } from "lucide-react";
 import { inkColors, toolOptions } from "../hooks/useEditorOptions";
 import { highlightColors, type EditorParams, type EditorTool } from "../hooks/usePdfViewer";
 import { defaultContextTools, readContextTools, withContextTool, writeContextTools } from "../lib/contextTools";
@@ -7,7 +7,7 @@ import type { SignaturePreview } from "../lib/editorManagers";
 import type { ShapeKind } from "../lib/markup";
 import type { MarkupParams, TextMode } from "../lib/markupParams";
 import type { MarkKind } from "../lib/marks";
-import type { MeasureKind } from "../lib/measure";
+import type { MeasureChoice } from "../lib/measure";
 import type { ToolTarget } from "../lib/toolChest";
 import { showContextMenu } from "../lib/platform";
 import { IconButton } from "./IconButton";
@@ -36,11 +36,12 @@ export type ToolsProps = {
   onPlaceSignature: (uuid: string) => void;
   onForgetSignature: (uuid: string) => void;
   markup: MarkupParams;
+  volumeSelected: boolean;
   onShape: (kind: ShapeKind) => void;
   onMarkupParams: (patch: Partial<MarkupParams>) => void;
   onTextMode: (mode: TextMode) => void;
   onStamps: () => void;
-  onMeasure: (kind: MeasureKind) => void;
+  onMeasure: (kind: MeasureChoice) => void;
   onSetScale: () => void;
   onSaveTool: (target: ToolTarget) => void;
 };
@@ -187,6 +188,14 @@ export function toolEntries(props: ToolsProps): ToolEntry[] {
       node: (
         <IconButton title="Hand (hold Space)" active={tool === "hand"} onContextMenu={toolMenu("hand")} onClick={() => props.onTool("hand")}>
           <Hand size={18} />
+        </IconButton>
+      ),
+    },
+    {
+      key: "pick",
+      node: (
+        <IconButton title="Select markups: drag a box around shapes and stamps" active={tool === "pick"} onContextMenu={toolMenu("pick")} onClick={() => props.onTool("pick")}>
+          <SquareDashedMousePointer size={18} />
         </IconButton>
       ),
     },

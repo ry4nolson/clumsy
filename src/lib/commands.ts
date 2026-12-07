@@ -82,6 +82,7 @@ export type CommandId =
   | "commandPalette"
   | "toolSelect"
   | "toolHand"
+  | "toolSelectMarkups"
   | "toolHighlight"
   | "toolText"
   | "toolDraw"
@@ -100,12 +101,23 @@ export type CommandId =
   | "measureLength"
   | "measurePath"
   | "measureArea"
+  | "measureAngle"
+  | "measureVolume"
+  | "measureFill"
   | "showMarkups"
   | "showToolChest"
   | "showAttachments"
   | "showLayers"
   | "saveAsTool"
   | "addToToolChest"
+  | "alignLeft"
+  | "alignCenter"
+  | "alignRight"
+  | "alignTop"
+  | "alignMiddle"
+  | "alignBottom"
+  | "distributeHorizontally"
+  | "distributeVertically"
   | "exportToolChest"
   | "importToolChest"
   | "copyMarkups"
@@ -278,6 +290,7 @@ export const commands: Command[] = [
 
   { id: "toolSelect", label: "Select", menu: "Tools", combos: ["v"], needsDocument: true },
   { id: "toolHand", label: "Hand", menu: "Tools", combos: [], needsDocument: true },
+  { id: "toolSelectMarkups", label: "Select Markups", menu: "Tools", combos: [], needsDocument: true },
   { id: "toolHighlight", label: "Highlight", menu: "Tools", combos: ["ctrl+mod+h", "h"], needsDocument: true },
   { id: "toolUnderline", label: "Underline", menu: "Tools", combos: [], needsDocument: true },
   { id: "toolStrikeout", label: "Strikethrough", menu: "Tools", combos: [], needsDocument: true },
@@ -297,8 +310,19 @@ export const commands: Command[] = [
   { id: "measureLength", label: "Measure Length", menu: "Tools", combos: [], needsDocument: true },
   { id: "measurePath", label: "Measure Path", menu: "Tools", combos: [], needsDocument: true },
   { id: "measureArea", label: "Measure Area", menu: "Tools", combos: [], needsDocument: true },
+  { id: "measureAngle", label: "Measure Angle", menu: "Tools", combos: [], needsDocument: true },
+  { id: "measureVolume", label: "Measure Volume", menu: "Tools", combos: [], needsDocument: true },
+  { id: "measureFill", label: "Measure Area with Dynamic Fill", menu: "Tools", combos: [], needsDocument: true },
   { id: "saveAsTool", label: "Save as Tool…", menu: "Tools", combos: [], needsDocument: true },
   { id: "addToToolChest", label: "Add Markup to Tool Chest…", menu: "Tools", combos: [], needsDocument: true },
+  { id: "alignLeft", label: "Align Left", menu: "Tools", group: "Markups", combos: [], needsDocument: true },
+  { id: "alignCenter", label: "Align Center", menu: "Tools", group: "Markups", combos: [], needsDocument: true },
+  { id: "alignRight", label: "Align Right", menu: "Tools", group: "Markups", combos: [], needsDocument: true },
+  { id: "alignTop", label: "Align Top", menu: "Tools", group: "Markups", combos: [], needsDocument: true },
+  { id: "alignMiddle", label: "Align Middle", menu: "Tools", group: "Markups", combos: [], needsDocument: true },
+  { id: "alignBottom", label: "Align Bottom", menu: "Tools", group: "Markups", combos: [], needsDocument: true },
+  { id: "distributeHorizontally", label: "Distribute Horizontally", menu: "Tools", group: "Markups", combos: [], needsDocument: true },
+  { id: "distributeVertically", label: "Distribute Vertically", menu: "Tools", group: "Markups", combos: [], needsDocument: true },
   { id: "exportToolChest", label: "Export Tool Chest…", menu: "Tools", combos: [], needsDesktop: true },
   { id: "importToolChest", label: "Import Tool Chest…", menu: "Tools", combos: [], needsDesktop: true },
   { id: "copyMarkups", label: "Copy Markups", menu: "Tools", combos: [], needsDocument: true },

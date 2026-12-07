@@ -1,6 +1,6 @@
 import { customStamp, imageHref } from "./customStamps";
 import { hexColor, isLineKind, isMeasureKind, isTextKind, isVertexKind, type Markup } from "./markup";
-import { CAPTION_SIZE, captionBaseline, captionPlacement, captionText, vertexPath } from "./measureMarkup";
+import { CAPTION_SIZE, captionBaseline, captionPlacement, captionText, measureOutline } from "./measureMarkup";
 import { handlePoints, isCorner, lineEndings, outerRect, outlinePath, rectPath, segmentsPath, stampMatrix, textMarkupSegments } from "./markupShapes";
 import { CAP_HEIGHT, stampDesign, type StampDesign } from "./stampSymbols";
 
@@ -99,7 +99,7 @@ export function markupDrawing(markup: Markup) {
       group.append(svg("path", { d: ending.d, ...stroke, fill: ending.closed ? hexColor(markup.fill ?? markup.color) : "none" }));
     }
   } else if (isVertexKind(markup.kind)) {
-    const d = vertexPath(markup.vertices ?? [], markup.kind === "measure-area");
+    const d = measureOutline(markup);
     if (markup.fill) {
       group.append(svg("path", { d, fill: hexColor(markup.fill), "fill-opacity": markup.opacity * markup.fillAlpha, stroke: "none" }));
     }
@@ -139,17 +139,53 @@ export function markupHitTarget(markup: Markup, minWidth: number) {
     return svg("path", { d: `M ${x1} ${y1} L ${x2} ${y2}`, class: "markup-hit", "stroke-width": width });
   }
   if (isVertexKind(markup.kind)) {
-    const d = vertexPath(markup.vertices ?? [], markup.kind === "measure-area");
+    const d = measureOutline(markup);
     return svg("path", { d, class: markup.fill ? "markup-hit filled" : "markup-hit", "stroke-width": width });
   }
   return svg("path", { d: outlinePath(markup.kind, markup.box), class: markup.fill ? "markup-hit filled" : "markup-hit", "stroke-width": width });
+}
+
+const GLIDE = { duration: 220, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
+
+export function glide(page: HTMLElement, moves: Array<{ id: string; dx: number; dy: number }>) {
+  if (!moves.length || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
+  for (const { id, dx, dy } of moves) {
+    page.querySelector(`.markup-layer .markup[data-markup="${CSS.escape(id)}"]`)?.animate([{ transform: `translate(${-dx}px, ${-dy}px)` }, { transform: "none" }], GLIDE);
+  }
+  page.querySelectorAll(".markup-layer .markup-selection").forEach((outline) => outline.animate([{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], GLIDE));
+}
+
+type PointerHandler = (this: SVGSVGElement, event: PointerEvent) => void;
+
+export function markupSvgLayer(down: PointerHandler, move: PointerHandler, up: PointerHandler) {
+  const layer = svg("svg", { class: "markup-layer" });
+  layer.addEventListener("pointerdown", down);
+  layer.addEventListener("pointermove", move);
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
+    layer.addEventListener(type, up);
+  }
+  return layer;
+}
+
+export function marquee(viewport: ScreenViewport, [ax, ay]: number[], [bx, by]: number[]) {
+  const corners = [
+    [ax, ay],
+    [bx, ay],
+    [bx, by],
+    [ax, by],
+  ].map(([x, y]) => viewport.convertToViewportPoint(x, y));
+  const group = svg("g", { class: "markup-selection" });
+  group.append(svg("path", { class: "markup-outline markup-marquee", d: `${corners.map(([x, y], index) => `${index ? "L" : "M"} ${x} ${y}`).join(" ")} Z` }));
+  return group;
 }
 
 const HANDLE_SIZE = 8;
 
 type ScreenViewport = { convertToViewportPoint(x: number, y: number): number[] };
 
-export function selectionOverlay(markup: Markup, viewport: ScreenViewport) {
+export function selectionOverlay(markup: Markup, viewport: ScreenViewport, handles = true) {
   const group = svg("g", { class: "markup-selection" });
   const [left, bottom, right, top] = outerRect(markup);
   const corners = [
@@ -160,7 +196,7 @@ export function selectionOverlay(markup: Markup, viewport: ScreenViewport) {
   ].map(([x, y]) => viewport.convertToViewportPoint(x, y));
   group.append(svg("path", { class: "markup-outline", d: `${corners.map(([x, y], index) => `${index ? "L" : "M"} ${x} ${y}`).join(" ")} Z` }));
   const [cx, cy] = viewport.convertToViewportPoint((left + right) / 2, (bottom + top) / 2);
-  for (const [handle, [x, y]] of handlePoints(markup)) {
+  for (const [handle, [x, y]] of handles ? handlePoints(markup) : []) {
     const [hx, hy] = viewport.convertToViewportPoint(x, y);
     const cursor = !isCorner(handle) ? null : (hx - cx) * (hy - cy) > 0 ? "nwse" : "nesw";
     group.append(svg("rect", { class: "markup-handle", "data-handle": handle, "data-cursor": cursor, x: hx - HANDLE_SIZE / 2, y: hy - HANDLE_SIZE / 2, width: HANDLE_SIZE, height: HANDLE_SIZE, rx: 1.5 }));

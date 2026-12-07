@@ -1,0 +1,47 @@
+.arrange-bar {
+  position: absolute;
+  bottom: 64px;
+  left: 50%;
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--ink-line);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+  animation: arrange-bar-in 160ms ease-out;
+  user-select: none;
+}
+
+.arrange-bar .icon-button:nth-of-type(4),
+.arrange-bar .icon-button:nth-of-type(7) {
+  margin-left: 8px;
+}
+
+.arrange-count {
+  margin-right: 8px;
+  color: var(--ash);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@keyframes arrange-bar-in {
+  from {
+    transform: translate(-50%, 8px);
+    opacity: 0;
+  }
+}
+
+.markup-outline.markup-marquee {
+  fill: color-mix(in srgb, var(--ember) 10%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrange-bar {
+    animation: none;
+  }
+}

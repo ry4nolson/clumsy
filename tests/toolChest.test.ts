@@ -36,7 +36,7 @@ describe("tool refs", () => {
     for (const ref of ["shape:cloud", "stamp:review:approved", "stamp:elec:receptacle-duplex", "text:underline", "measure:area", "highlight", "draw", "text"]) {
       expect(toolRef(parseToolRef(ref)!)).toBe(ref);
     }
-    for (const ref of ["shape:hexagon", "stamp:made-up", "text:bold", "measure:volume", "lasso", "", 4, null]) {
+    for (const ref of ["shape:hexagon", "stamp:made-up", "text:bold", "measure:radius", "lasso", "", 4, null]) {
       expect(parseToolRef(ref)).toBeNull();
     }
   });
@@ -132,7 +132,7 @@ describe("making tools", () => {
     expect(armSpec(drywall)).toEqual({
       kind: "markup",
       target: { kind: "measure", measure: "measure-area" },
-      preset: { id: "t", name: "Drywall", style: { color: [0x15 / 255, 0x65 / 255, 0xc0 / 255], fill: true, width: 2, opacity: 1 }, dash: null, format: { unit: "ft-in", precision: 8 } },
+      preset: { id: "t", name: "Drywall", style: { color: [0x15 / 255, 0x65 / 255, 0xc0 / 255], fill: true, width: 2, opacity: 1 }, dash: null, format: { unit: "ft-in", precision: 8 }, volume: null },
     });
     const marker = newTool("h", { kind: "editor", editor: "highlight" }, { name: "Spec", style: { color: "#53ffbc" } })!;
     expect(armSpec(marker)).toEqual({ kind: "editor", editor: "highlight", color: "#53ffbc", width: 12, opacity: 1 });

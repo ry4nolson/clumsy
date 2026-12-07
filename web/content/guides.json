@@ -43,7 +43,7 @@
         {
           "slug": "measure",
           "title": "Measuring drawings",
-          "summary": "Set a drawing's scale, measure lengths, paths, and areas, and send the totals to a spreadsheet."
+          "summary": "Set a drawing's scale, measure lengths, areas, angles, and volumes, and send the totals to a spreadsheet."
         },
         {
           "slug": "markups",

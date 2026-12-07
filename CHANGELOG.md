@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Measure Angle** and **Measure Volume** join Length, Path, and Area in the Measure menu. An angle is three clicks: one arm, the corner, the other arm. A volume is an area with a depth: click the corners like an area, and Clumsy multiplies by the depth you set in the Measure menu, in cubic yards or cubic feet (cubic meters on a metric drawing). Type the depth as `4"`, `1' 6"`, or `150 mm`; change it with a volume selected to correct that one. Volumes get their own total in the Markups tab and their own columns in the summary export, and a saved Volume tool keeps its depth, so a "4 in. slab" tool and a "Footing" tool each count on their own
+- **Align and Distribute** for shapes, stamps, and measurements. Select several markups on a page, by Shift-clicking them with the Select tool or by dragging a box around them with the new **Select Markups** tool on the toolbar, and a small bar of align and distribute buttons appears at the bottom of the document (the same commands are in Tools > Align and Distribute and on right-click): Align Left, Center, Right, Top, Middle, or Bottom lines them up with each other, and Distribute Horizontally or Vertically keeps the two at the ends where they are and evens out the space between the rest. The markups glide into place, and each move is a single Undo. A selection of several also drags, nudges, restyles, and deletes together
+- **Dynamic Fill** in the Measure menu measures a room with one click. Click inside any space that's closed off by lines and Clumsy traces its edge into an Area you can adjust, restyle, and total like one you drew by hand. Small breaks in the linework are bridged, columns inside the room are ignored, and markup already on the page doesn't get in the way. A space with a doorway drawn open fills through it into the next room, and a space that isn't closed at all says so
+
 ## [0.27.0] - 2026-12-06
 
 ### Added

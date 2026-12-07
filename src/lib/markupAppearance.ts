@@ -25,7 +25,7 @@ import {
 } from "@cantoo/pdf-lib";
 import { isMeasureKind, isTextKind, type Markup } from "./markup";
 import { lineEndings, outlinePath, segmentsPath, stampMatrix, textMarkupSegments } from "./markupShapes";
-import { CAPTION_SIZE, captionBaseline, captionPlacement, captionText, vertexPath } from "./measureMarkup";
+import { CAPTION_SIZE, captionBaseline, captionPlacement, captionText, measureOutline } from "./measureMarkup";
 import { CAP_HEIGHT, stampDesign, type StampDesign } from "./stampSymbols";
 import { winAnsiSafe } from "./winAnsi";
 
@@ -148,8 +148,10 @@ function shapeOperators(markup: Markup): PDFOperator[] {
       return design ? stampOperators(markup, design) : [];
     }
     case "measure-path":
-    case "measure-area": {
-      const d = vertexPath(markup.vertices ?? [], markup.kind === "measure-area");
+    case "measure-area":
+    case "measure-angle":
+    case "measure-volume": {
+      const d = measureOutline(markup);
       return [setLineJoin(LineJoinStyle.Round), ...(markup.fill ? filled(d, markup.fill, "GF") : []), ...(markup.width > 0 ? stroked(d, markup) : [])];
     }
   }

@@ -32,6 +32,30 @@ An unfilled shape only responds to clicks on its outline. That's on purpose: you
 
 Change a color or thickness while a shape is selected and that shape changes. With nothing selected, you're setting the default for the next one.
 
+## Selecting several
+
+[[⇧]]-click a second shape or stamp to add it to the selection, and [[⇧]]-click a selected one to take it out. A selection lives on one page: [[⇧]]-clicking something on another page starts over there.
+
+To grab a lot at once, pick **Select Markups** on the toolbar (the dashed square with a pointer, also Tools > Select Markups) and drag a box on the page. Shapes light up as the box takes them in, and everything that sits wholly inside it is selected when you let go, so a big cloud or rectangle around the area is left out unless the box covers all of it. Hold [[⇧]] while dragging to add to what's already selected. In this tool, dragging never selects text, and clicking and dragging a shape still moves it.
+
+Several selected shapes drag, nudge, and delete together, and a color or thickness change applies to all of them. Corner handles only show when one is selected. Click one of them without dragging to go back to just that one.
+
+## Aligning and spacing
+
+Select two or more shapes, stamps, or measurements and a small bar appears at the bottom of the document with a button for each of these. The same commands are in Tools > Align and Distribute and on right-click:
+
+| Command | What it does |
+| --- | --- |
+| Align Left, Align Right, Align Top, Align Bottom | Moves everything to the selection's outermost edge on that side |
+| Align Center | Lines everything up on one vertical line through the middle of the selection |
+| Align Middle | Lines everything up on one horizontal line through the middle of the selection |
+| Distribute Horizontally | Keeps the leftmost and rightmost where they are and evens out the space between the rest |
+| Distribute Vertically | The same from top to bottom |
+
+Distribute needs at least three. To space a row of fixture stamps evenly, put the first and last where they belong, drop the others roughly in between, select them all, and choose Align Middle and then Distribute Horizontally.
+
+Left, right, top, and bottom mean what you see on screen, including on a rotated page. Each command is one step for Undo.
+
 ## Stamps
 
 Tools > Stamps opens the stamp picker. It has:

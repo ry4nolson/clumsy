@@ -1,6 +1,7 @@
 import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { acceleratorFor, commandById, contentAvailable, documentAvailable, needsContent, platformSupports, themeCommandId, type Command, type CommandId, type MenuName, type PlatformAbilities } from "./commands";
+import { arrangeCommands } from "./markupArrange";
 import type { RecentEntry } from "./recent";
 import { themeChoices, type ThemeChoice } from "./themes";
 import type { ScrollModeName, SpreadModeName, ViewModes } from "./viewModes";
@@ -9,6 +10,7 @@ type Predefined = "Services" | "Hide" | "HideOthers" | "ShowAll" | "Cut" | "Copy
 type Slot = CommandId | "-" | "recent" | { predefined: Predefined } | { submenu: string; slots: CommandId[] };
 
 const themeSlots = themeChoices.map((choice) => themeCommandId(choice.id));
+const arrangeSlots = Object.keys(arrangeCommands) as CommandId[];
 
 export const layoutCommands = (slots: Slot[]): CommandId[] =>
   slots.flatMap((slot) => (typeof slot === "object" ? ("submenu" in slot ? slot.slots : []) : slot === "-" || slot === "recent" ? [] : [slot]));
@@ -145,6 +147,7 @@ export const menuLayout: Array<[MenuName, Slot[]]> = [
     [
       "toolSelect",
       "toolHand",
+      "toolSelectMarkups",
       "toolHighlight",
       "toolUnderline",
       "toolStrikeout",
@@ -163,10 +166,14 @@ export const menuLayout: Array<[MenuName, Slot[]]> = [
       "shapeLine",
       "shapeArrow",
       "toolStamp",
+      { submenu: "Align and Distribute", slots: arrangeSlots },
       "-",
       "measureLength",
       "measurePath",
       "measureArea",
+      "measureAngle",
+      "measureVolume",
+      "measureFill",
       "-",
       "saveAsTool",
       "addToToolChest",

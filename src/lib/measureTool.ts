@@ -1,8 +1,8 @@
-import type { Markup, MarkupStyle, MeasureSettings } from "./markup";
+import { isClosedKind, type Markup, type MarkupStyle, type MeasureSettings } from "./markup";
 import { insidePage } from "./markupDraft";
 import type { Point } from "./markupShapes";
 import { snapPoint, type MeasureKind } from "./measure";
-import { buildMarkup, canFinish, finishedMarkup, vertexCount, vertexNear, type MeasureBuild } from "./measureBuild";
+import { buildMarkup, canFinish, finishedMarkup, maxVertices, vertexCount, vertexNear, type MeasureBuild } from "./measureBuild";
 import { pdfDate } from "./notes";
 
 type ToolViewport = { convertToViewportPoint(x: number, y: number): number[] };
@@ -94,13 +94,17 @@ export function createMeasureTool(deps: MeasureToolDeps) {
     }
     const vertices = screen(pageIndex, build.vertices);
     const at = screen(pageIndex, point);
-    if (canFinish(build) && vertexNear(vertices.slice(-2), at, CLOSE_RADIUS) === 0) {
+    const repeated = vertexNear(vertices.slice(-2), at, CLOSE_RADIUS) === 0;
+    if (repeated && !canFinish(build)) {
+      return true;
+    }
+    if (repeated) {
       done();
-    } else if (build.kind === "measure-area" && vertexCount(build) >= 3 && vertexNear(vertices.slice(0, 2), at, CLOSE_RADIUS) === 0) {
+    } else if (isClosedKind(build.kind) && vertexCount(build) >= 3 && vertexNear(vertices.slice(0, 2), at, CLOSE_RADIUS) === 0) {
       done();
     } else {
       build.vertices.push(...point);
-      if (build.kind === "measure-length" && vertexCount(build) >= 2) {
+      if (vertexCount(build) >= maxVertices(build.kind)) {
         done();
       } else {
         deps.repaint(pageIndex);

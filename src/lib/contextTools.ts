@@ -1,7 +1,7 @@
 import type { EditorTool } from "../hooks/useViewerTools";
 import type { CommandId } from "./commands";
 import type { ShapeKind } from "./markup";
-import type { MeasureKind } from "./measure";
+import type { MeasureChoice } from "./measure";
 import type { MarkKind } from "./marks";
 
 export const CONTEXT_TOOLS_KEY = "clumsy.contextTools";
@@ -11,6 +11,7 @@ export type ToolInfo = { tool: EditorTool; label: string; symbol: string; comman
 export const toolbarTools: ToolInfo[] = [
   { tool: "select", label: "Select", symbol: "cursorarrow", command: "toolSelect" },
   { tool: "hand", label: "Hand", symbol: "hand.raised", command: "toolHand" },
+  { tool: "pick", label: "Select Markups", symbol: "rectangle.dashed", command: "toolSelectMarkups" },
   { tool: "highlight", label: "Highlight", symbol: "highlighter", command: "toolHighlight" },
   { tool: "text", label: "Text Note", symbol: "character.textbox", command: "toolText" },
   { tool: "draw", label: "Draw", symbol: "pencil.tip", command: "toolDraw" },
@@ -27,11 +28,11 @@ export const markCommands: Record<MarkKind, CommandId> = { check: "markCheck", c
 
 export const shapeCommands: Record<ShapeKind, CommandId> = { rectangle: "shapeRectangle", ellipse: "shapeEllipse", cloud: "shapeCloud", line: "shapeLine", arrow: "shapeArrow" };
 
-export const measureCommands: Record<MeasureKind, CommandId> = { "measure-length": "measureLength", "measure-path": "measurePath", "measure-area": "measureArea" };
+export const measureCommands: Record<MeasureChoice, CommandId> = { fill: "measureFill", "measure-length": "measureLength", "measure-path": "measurePath", "measure-area": "measureArea", "measure-angle": "measureAngle", "measure-volume": "measureVolume" };
 
 const textToolCommands: Partial<Record<EditorTool, CommandId>> = { underline: "toolUnderline", strikeout: "toolStrikeout" };
 
-export function toolCommand(tool: EditorTool, mark: MarkKind | null = null, shape: ShapeKind = "rectangle", measure: MeasureKind = "measure-length"): CommandId {
+export function toolCommand(tool: EditorTool, mark: MarkKind | null = null, shape: ShapeKind = "rectangle", measure: MeasureChoice = "measure-length"): CommandId {
   if (tool === "mark") {
     return markCommands[mark ?? "check"];
   }

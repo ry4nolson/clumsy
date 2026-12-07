@@ -39,7 +39,8 @@ export function swatchMarkup(tool: SavedTool): Markup | null {
       if (target.measure === "measure-length") {
         return newMarkup({ ...base, kind: target.measure, box: [4, 12, 32, 12], line: [4, 12, 32, 12], measure }, style, date);
       }
-      const vertices = target.measure === "measure-area" ? [5, 5, 31, 7, 27, 19, 8, 17] : [4, 6, 13, 18, 22, 8, 32, 18];
+      const closed = target.measure === "measure-area" || target.measure === "measure-volume";
+      const vertices = closed ? [5, 5, 31, 7, 27, 19, 8, 17] : target.measure === "measure-angle" ? [31, 6, 5, 6, 26, 20] : [4, 6, 13, 18, 22, 8, 32, 18];
       return newMarkup({ ...base, kind: target.measure, box: [4, 5, 32, 19], vertices, measure }, style, date);
     }
   }

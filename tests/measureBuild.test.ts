@@ -79,7 +79,7 @@ describe("editing a measurement's vertices", () => {
 describe("the measure tool's settings", () => {
   it("remembers the last measure tool and maps it to its command", () => {
     expect(cleanMarkupParams({ measure: "measure-area" }).measure).toBe("measure-area");
-    expect(cleanMarkupParams({ measure: "measure-volume" }).measure).toBe("measure-length");
+    expect(cleanMarkupParams({ measure: "measure-radius" }).measure).toBe("measure-length");
     expect(toolCommand("measure", null, "rectangle", "measure-path")).toBe("measurePath");
     expect(toolCommand("measure")).toBe("measureLength");
   });

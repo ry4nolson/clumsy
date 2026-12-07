@@ -491,3 +491,7 @@
   color: var(--ash);
   font-size: 11px;
 }
+
+.markup-filling .markup-surface {
+  cursor: progress;
+}
