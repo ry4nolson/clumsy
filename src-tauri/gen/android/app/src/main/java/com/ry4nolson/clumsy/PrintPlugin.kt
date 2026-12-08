@@ -8,6 +8,7 @@ import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.print.PageRange
 import android.print.PrintAttributes
+import android.print.PrintAttributes.MediaSize
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
@@ -22,11 +23,38 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import kotlin.concurrent.thread
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @InvokeArg
 class PrintArgs {
   lateinit var name: String
   var path: String? = null
+  var width: Double? = null
+  var height: Double? = null
+}
+
+private const val MILS_PER_POINT = 1000.0 / 72.0
+private const val PAPER_TOLERANCE = 2.0
+
+private val standardSizes = listOf(
+  MediaSize.NA_LETTER, MediaSize.NA_LEGAL, MediaSize.NA_TABLOID, MediaSize.NA_JUNIOR_LEGAL,
+  MediaSize.NA_INDEX_3X5, MediaSize.NA_INDEX_4X6, MediaSize.NA_INDEX_5X8,
+  MediaSize.ISO_A3, MediaSize.ISO_A4, MediaSize.ISO_A5, MediaSize.ISO_A6, MediaSize.ISO_B5, MediaSize.JIS_B5,
+)
+
+private fun mediaFor(width: Double, height: Double): MediaSize {
+  fun close(points: Double, mils: Int) = abs(points - mils / MILS_PER_POINT) <= PAPER_TOLERANCE
+  standardSizes.firstOrNull { close(width, it.widthMils) && close(height, it.heightMils) }?.let { return it }
+  standardSizes.firstOrNull { close(width, it.heightMils) && close(height, it.widthMils) }?.let { return it.asLandscape() }
+  return MediaSize("clumsy-document", "Document size", (width * MILS_PER_POINT).roundToInt(), (height * MILS_PER_POINT).roundToInt())
+}
+
+private fun attributesFor(args: PrintArgs): PrintAttributes? {
+  val width = args.width ?: return null
+  val height = args.height ?: return null
+  if (width <= 0 || height <= 0) return null
+  return PrintAttributes.Builder().setMediaSize(mediaFor(width, height)).build()
 }
 
 private fun outcome(value: String) = JSObject().put("outcome", value)
@@ -80,8 +108,8 @@ class PrintPlugin(private val activity: Activity) : Plugin(activity) {
     this.webView = webView
   }
 
-  private fun show(name: String, adapter: PrintDocumentAdapter) {
-    (activity.getSystemService(Context.PRINT_SERVICE) as PrintManager).print(name, adapter, null)
+  private fun show(name: String, adapter: PrintDocumentAdapter, attributes: PrintAttributes? = null) {
+    (activity.getSystemService(Context.PRINT_SERVICE) as PrintManager).print(name, adapter, attributes)
   }
 
   private fun pageCount(file: File) =
@@ -99,7 +127,7 @@ class PrintPlugin(private val activity: Activity) : Plugin(activity) {
     }
     activity.runOnUiThread {
       try {
-        show(args.name, FileAdapter(file, args.name, pages))
+        show(args.name, FileAdapter(file, args.name, pages), attributesFor(args))
         invoke.resolve(outcome("shown"))
       } catch (error: Exception) {
         file.delete()
