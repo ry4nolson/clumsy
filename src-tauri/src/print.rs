@@ -23,7 +23,7 @@ fn clean_job_name(decoded: &str) -> String {
     if trimmed.is_empty() { FALLBACK_NAME.into() } else { trimmed.into() }
 }
 
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "linux", target_os = "android")), allow(dead_code))]
 fn page_size(value: Option<&str>) -> Option<(f64, f64)> {
     let (width, height) = value?.split_once('x')?;
     let size = (width.parse::<f64>().ok()?, height.parse::<f64>().ok()?);
@@ -147,9 +147,9 @@ async fn show_print_panel(window: Window, bytes: Vec<u8>, name: String, _page: O
 }
 
 #[cfg(target_os = "android")]
-async fn show_print_panel(window: Window, bytes: Vec<u8>, name: String, _page: Option<(f64, f64)>) -> Result<String, String> {
+async fn show_print_panel(window: Window, bytes: Vec<u8>, name: String, page: Option<(f64, f64)>) -> Result<String, String> {
     let app = window.app_handle().clone();
-    tauri::async_runtime::spawn_blocking(move || android::print(&app, &bytes, &name)).await.map_err(|err| err.to_string())?
+    tauri::async_runtime::spawn_blocking(move || android::print(&app, &bytes, &name, page)).await.map_err(|err| err.to_string())?
 }
 
 #[cfg(target_os = "linux")]

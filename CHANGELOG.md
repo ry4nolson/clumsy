@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Printing on Android now starts on paper that matches the document's first page, so a 4 × 6 label prints and saves as a 4 × 6 page instead of being enlarged onto Letter, and a landscape page starts in landscape.
+
 ## [0.29.0] - 2026-12-08
 
 ### Added
