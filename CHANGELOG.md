@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Printing on iPhone and iPad.** Print and Print Selected Pages open the system's print sheet with a preview of the pages: pick a printer, pages, and copies, or share or save the preview as a PDF. What prints is what Save would write, markup and form answers included, without saving first, and the sheet starts on the printer's paper that best fits the document's page size. Markdown files print from the rendered view.
+
 ### Fixed
 
 - Printing on Android now starts on paper that matches the document's first page, so a 4 × 6 label prints and saves as a 4 × 6 page instead of being enlarged onto Letter, and a landscape page starts in landscape.

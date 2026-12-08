@@ -314,7 +314,7 @@ export const hasOverlayTitlebar = isDesktop && isMac;
 
 export const isLinux = isDesktop && device === "other";
 
-export const canPrint = isDesktop && (isMac || isLinux || device === "android" || device === "windows");
+export const canPrint = isDesktop && (isMac || isLinux || device === "android" || device === "ios" || device === "windows");
 
 export const canSignDigitally = isDesktop && isMac;
 
