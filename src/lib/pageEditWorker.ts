@@ -59,6 +59,8 @@ export const decryptPdfOffThread = async (bytes: Uint8Array, password?: string) 
 export const flattenedPdfOffThread = async (bytes: Uint8Array, pages: number[] | null, password?: string) =>
   (await runInWorker(spawn, { op: "flatten", bytes, pages, password })).bytes;
 
+export const titledPdfOffThread = async (bytes: Uint8Array, title: string) => (await runInWorker(spawn, { op: "title", bytes, title })).bytes;
+
 export const encryptPdfOffThread = async (bytes: Uint8Array, password: string) => (await runInWorker(spawn, { op: "encrypt", bytes, password })).bytes;
 
 const removedBy = new WeakMap<Uint8Array, number>();

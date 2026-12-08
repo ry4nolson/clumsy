@@ -220,11 +220,23 @@ export async function writePdf(path: string, data: Uint8Array, expectedStamp?: s
 
 export type PrintOutcome = "shown" | "unreadable" | "busy";
 
-export async function printPdf(name: string, data: Uint8Array) {
-  return invokeWithBytes<PrintOutcome>("print_pdf", data, { "x-name": encodeURIComponent(name) });
+const printsInWebview = isDesktop && device === "windows";
+
+export async function printPdf(name: string, data: Uint8Array, firstPage?: { width: number; height: number } | null) {
+  if (printsInWebview) {
+    return (await import("./framePrint")).printInFrame(name, data);
+  }
+  const headers: Record<string, string> = { "x-name": encodeURIComponent(name) };
+  if (firstPage) {
+    headers["x-page-size"] = `${firstPage.width}x${firstPage.height}`;
+  }
+  return invokeWithBytes<PrintOutcome>("print_pdf", data, headers);
 }
 
 export async function printWebview(name: string) {
+  if (printsInWebview) {
+    return (await import("./framePrint")).printPage(name);
+  }
   return invoke<PrintOutcome>("print_webview", { name });
 }
 
@@ -300,11 +312,11 @@ export const hasAppMenu = isDesktop && !isMobile;
 
 export const hasOverlayTitlebar = isDesktop && isMac;
 
-export const canPrint = isDesktop && (isMac || device === "android");
+export const isLinux = isDesktop && device === "other";
+
+export const canPrint = isDesktop && (isMac || isLinux || device === "android" || device === "windows");
 
 export const canSignDigitally = isDesktop && isMac;
-
-export const isLinux = isDesktop && device === "other";
 
 export const canSetDefaultApp = isDesktop && (isMac || isLinux);
 

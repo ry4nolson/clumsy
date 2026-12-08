@@ -26,7 +26,7 @@ Right-click a tab for the things you do to a whole file. Right-clicking also swi
 | {{win: Show in Folder}} | Open the file's folder with the file selected. |
 | Compare With | Compare this PDF with another PDF that's open in this window, or pick a file. |
 | Split Right, Move Tab to New Window | Put the tab in a pane or a window of its own. |
-| {{mac: Print…, }}Export Pages as Images…, Compress…, Set Password… | The same commands as in the File menu, for this tab. |
+| Print…, Export Pages as Images…, Compress…, Set Password… | The same commands as in the File menu, for this tab. |
 
 Copy Path and {{mac: Show in Finder}}{{win: Show in Folder}} only appear for a file that's been saved. Markdown and Start tabs get a shorter menu.
 

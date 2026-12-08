@@ -10,6 +10,12 @@
         "minHeight": 420,
         "decorations": false
       }
-    ]
+    ],
+    "security": {
+      "csp": {
+        "object-src": "blob:",
+        "frame-src": "blob:"
+      }
+    }
   }
 }

@@ -85,6 +85,7 @@ export function usePrint({ workspaceRef, handles, markdownHandles }: WorkspaceAp
       return;
     }
     const pages = pagesToPrint(id, explicit?.length ? explicit : handle.selectedPages(), doc.numPages);
+    const firstPage = await doc.getPage((pages?.[0] ?? 0) + 1).then((page) => page.getViewport({ scale: 1 }), () => null);
     await viewer.editorUi?.scripting.runAction("WillPrint");
     const saved = await viewer.save().catch((error) => {
       if (viewer.pdfDocument === doc) {
@@ -97,7 +98,7 @@ export function usePrint({ workspaceRef, handles, markdownHandles }: WorkspaceAp
     }
     const outcome = await printWithFallback(saved, pages, await decryptionPassword(doc), {
       ...printOps,
-      send: (bytes) => printPdf(name, bytes),
+      send: (bytes) => printPdf(name, bytes, firstPage),
       asImages: () => asImages(tabId, doc, () => viewer.save(), pages ?? allPages(doc.numPages)),
     });
     void viewer.editorUi?.scripting.runAction("DidPrint");

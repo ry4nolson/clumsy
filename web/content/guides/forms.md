@@ -41,6 +41,6 @@ Then [sign it](/guides/signatures) and you're done.
 
 ## Saving and printing
 
-[[⌘S]] writes your answers into the PDF. {{mac: Printing includes them whether or not you've saved yet.}}
+[[⌘S]] writes your answers into the PDF. Printing includes them whether or not you've saved yet.
 
 > Filling in a form that someone has digitally signed is fine. Flattening it isn't: that rewrites the document and removes the signature, so Clumsy asks first.

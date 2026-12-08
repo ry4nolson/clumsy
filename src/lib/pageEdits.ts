@@ -18,6 +18,7 @@ import { cropPages } from "./pdfCrop";
 import { flattenForPrint } from "./pdfFlatten";
 import { flattenForm } from "./pdfForm";
 import { scanSignatures } from "./pdfSignatures";
+import { titledPdf } from "./pdfTitle";
 import { appendDss, prepareDocTimestamp, prepareSignature } from "./pdfSignWrite";
 import { collectGarbage, flattenPageTree, importPageRefs, pageLeafRefs, removePageRefs, setPageRefs } from "./pdfStructure";
 
@@ -213,6 +214,8 @@ export async function runPageEditJob(job: PageEditJob, onProgress?: (progress: C
       return { bytes: await flattenedPdf(job.bytes, job.pages, job.password) };
     case "encrypt":
       return { bytes: await encryptPdf(job.bytes, job.password) };
+    case "title":
+      return { bytes: await titledPdf(job.bytes, job.title) };
     case "annotations":
       return writeAnnotationsReporting(job.bytes, job.notes, job.markup, job.password, job.stamps);
     case "readMarkup": {

@@ -50,7 +50,7 @@ It only reloads when you have no unsaved edits of your own. If you do, it leaves
 ::: mac
 ## Printing
 
-[[⌘P]] prints the rendered document, on a light background whatever your theme, with code wrapped and wide tables fitted to the paper. In the print panel, the PDF button turns Markdown into a PDF.
+[[⌘P]] prints the rendered document, on a light background whatever your theme, with code wrapped and wide tables fitted to the paper. {{mac: In the print panel, the PDF button turns Markdown into a PDF.}}{{win: Choose Save as PDF as the printer to turn Markdown into a PDF.}}
 
 ## Default app
 

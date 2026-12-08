@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Printing on Windows and Linux.** Print and Print Selected Pages work on Windows, through the system's print preview, and on Linux, through the desktop's print dialog: pick a printer, paper, pages, and copies, or save a PDF instead. What prints is what Save would write, markup and form answers included, without saving first, and pages go to the printer as PDF, not as pictures. Markdown files print from the rendered view.
+
 ## [0.28.0] - 2026-12-07
 
 ### Added
