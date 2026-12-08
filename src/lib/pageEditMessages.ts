@@ -16,6 +16,7 @@ export type PageEditJob =
   | { op: "decrypt"; bytes: Uint8Array; password?: string }
   | { op: "flatten"; bytes: Uint8Array; pages: number[] | null; password?: string }
   | { op: "encrypt"; bytes: Uint8Array; password: string }
+  | { op: "title"; bytes: Uint8Array; title: string }
   | { op: "annotations"; bytes: Uint8Array; notes: StickyNote[]; markup: Markup[]; password?: string; stamps?: CustomStamp[] }
   | { op: "readMarkup"; bytes: Uint8Array; password?: string; known?: string[] }
   | { op: "readScales"; bytes: Uint8Array; password?: string }
@@ -63,6 +64,7 @@ export function jobBuffers(job: PageEditJob) {
     case "decrypt":
     case "flatten":
     case "encrypt":
+    case "title":
     case "annotations":
     case "readMarkup":
     case "readScales":

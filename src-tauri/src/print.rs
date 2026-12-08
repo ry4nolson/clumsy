@@ -4,7 +4,7 @@ use tauri::{Manager, Webview, Window};
 
 const NAME_LIMIT: usize = 200;
 const FALLBACK_NAME: &str = "Document";
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 const SHEET_POLL: std::time::Duration = std::time::Duration::from_secs(1);
 
 fn job_name(encoded: Option<&str>) -> String {
@@ -23,6 +23,30 @@ fn clean_job_name(decoded: &str) -> String {
     if trimmed.is_empty() { FALLBACK_NAME.into() } else { trimmed.into() }
 }
 
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn page_size(value: Option<&str>) -> Option<(f64, f64)> {
+    let (width, height) = value?.split_once('x')?;
+    let size = (width.parse::<f64>().ok()?, height.parse::<f64>().ok()?);
+    (size.0.is_finite() && size.1.is_finite() && size.0 > 0.0 && size.1 > 0.0).then_some(size)
+}
+
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn output_basename(name: &str) -> String {
+    let stem = name.len().checked_sub(4).filter(|&cut| name.is_char_boundary(cut) && name[cut..].eq_ignore_ascii_case(".pdf")).map_or(name, |cut| &name[..cut]);
+    let stem = stem.trim();
+    if stem.is_empty() { FALLBACK_NAME.into() } else { stem.into() }
+}
+
+#[cfg_attr(not(any(target_os = "android", target_os = "linux")), allow(dead_code))]
+fn spool_path(app: &tauri::AppHandle, bytes: &[u8]) -> Result<std::path::PathBuf, String> {
+    let folder = app.path().app_cache_dir().map_err(|err| err.to_string())?.join("print");
+    std::fs::create_dir_all(&folder).map_err(|err| err.to_string())?;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|elapsed| elapsed.as_nanos()).unwrap_or_default();
+    let path = folder.join(format!("{stamp}.pdf"));
+    std::fs::write(&path, bytes).map_err(|err| err.to_string())?;
+    Ok(path)
+}
+
 fn print_body(bytes: &[u8]) -> Result<Vec<u8>, String> {
     if bytes.is_empty() { Err("Expected raw PDF bytes".into()) } else { Ok(bytes.to_vec()) }
 }
@@ -31,7 +55,8 @@ fn print_body(bytes: &[u8]) -> Result<Vec<u8>, String> {
 pub async fn print_pdf(window: Window, request: Request<'_>) -> Result<String, String> {
     let bytes = print_body(&crate::uploads::body(window.app_handle(), &request)?)?;
     let name = job_name(crate::header(&request, "x-name"));
-    show_print_panel(window, bytes, name).await
+    let page = page_size(crate::header(&request, "x-page-size"));
+    show_print_panel(window, bytes, name, page).await
 }
 
 #[tauri::command]
@@ -73,13 +98,41 @@ async fn show_webview_print_panel(webview: Webview, name: String) -> Result<Stri
     tauri::async_runtime::spawn_blocking(move || android::print_webview(&app, &name)).await.map_err(|err| err.to_string())?
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "android")))]
+#[cfg(target_os = "linux")]
+async fn show_webview_print_panel(webview: Webview, name: String) -> Result<String, String> {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let (finished, done) = std::sync::mpsc::channel();
+    webview
+        .with_webview(move |platform| {
+            let _ = sender.send(linux::print_webview(&platform.inner(), &name, finished));
+        })
+        .map_err(|err| err.to_string())?;
+    let outcome = tauri::async_runtime::spawn_blocking(move || receiver.recv())
+        .await
+        .map_err(|err| err.to_string())?
+        .map_err(|_| "The print dialog didn't open".to_string())??;
+    if outcome == "shown" {
+        let app = webview.app_handle().clone();
+        let label = webview.label().to_string();
+        let _ = tauri::async_runtime::spawn_blocking(move || {
+            while let Err(std::sync::mpsc::RecvTimeoutError::Timeout) = done.recv_timeout(SHEET_POLL) {
+                if app.get_webview_window(&label).is_none() {
+                    break;
+                }
+            }
+        })
+        .await;
+    }
+    Ok(outcome)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "android", target_os = "linux")))]
 async fn show_webview_print_panel(_webview: Webview, _name: String) -> Result<String, String> {
     Err("Printing isn't available on this platform yet".into())
 }
 
 #[cfg(target_os = "macos")]
-async fn show_print_panel(window: Window, bytes: Vec<u8>, name: String) -> Result<String, String> {
+async fn show_print_panel(window: Window, bytes: Vec<u8>, name: String, _page: Option<(f64, f64)>) -> Result<String, String> {
     let (sender, receiver) = std::sync::mpsc::channel();
     let target = window.clone();
     window
@@ -94,13 +147,34 @@ async fn show_print_panel(window: Window, bytes: Vec<u8>, name: String) -> Resul
 }
 
 #[cfg(target_os = "android")]
-async fn show_print_panel(window: Window, bytes: Vec<u8>, name: String) -> Result<String, String> {
+async fn show_print_panel(window: Window, bytes: Vec<u8>, name: String, _page: Option<(f64, f64)>) -> Result<String, String> {
     let app = window.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || android::print(&app, &bytes, &name)).await.map_err(|err| err.to_string())?
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "android")))]
-async fn show_print_panel(_window: Window, _bytes: Vec<u8>, _name: String) -> Result<String, String> {
+#[cfg(target_os = "linux")]
+async fn show_print_panel(window: Window, bytes: Vec<u8>, name: String, page: Option<(f64, f64)>) -> Result<String, String> {
+    let path = spool_path(window.app_handle(), &bytes)?;
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let target = window.clone();
+    let spooled = path.clone();
+    window
+        .run_on_main_thread(move || {
+            let parent = target.gtk_window().ok().map(gtk::prelude::Cast::upcast::<gtk::Window>);
+            let _ = sender.send(linux::print(parent, spooled, &name, page));
+        })
+        .map_err(|err| {
+            let _ = std::fs::remove_file(&path);
+            err.to_string()
+        })?;
+    tauri::async_runtime::spawn_blocking(move || receiver.recv())
+        .await
+        .map_err(|err| err.to_string())?
+        .map_err(|_| "The print dialog didn't open".to_string())?
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "android", target_os = "linux")))]
+async fn show_print_panel(_window: Window, _bytes: Vec<u8>, _name: String, _page: Option<(f64, f64)>) -> Result<String, String> {
     Err("Printing isn't available on this platform yet".into())
 }
 
@@ -119,41 +193,11 @@ pub fn init() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri::plugin::Builder::new("print").build()
 }
 
+#[cfg(target_os = "linux")]
+mod linux;
+
 #[cfg(target_os = "android")]
-mod android {
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    use serde::Deserialize;
-    use serde_json::{Value, json};
-    use tauri::plugin::PluginHandle;
-    use tauri::{AppHandle, Manager, Wry};
-
-    pub struct Printer(pub PluginHandle<Wry>);
-
-    #[derive(Deserialize)]
-    struct Shown {
-        outcome: String,
-    }
-
-    fn call(app: &AppHandle, command: &str, payload: Value) -> Result<String, String> {
-        let shown: Shown = app.state::<Printer>().0.run_mobile_plugin(command, payload).map_err(|err| err.to_string())?;
-        Ok(shown.outcome)
-    }
-
-    pub fn print(app: &AppHandle, bytes: &[u8], name: &str) -> Result<String, String> {
-        let folder = app.path().app_cache_dir().map_err(|err| err.to_string())?.join("print");
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).map_err(|err| err.to_string())?;
-        let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map(|elapsed| elapsed.as_nanos()).unwrap_or_default();
-        let path = folder.join(format!("{stamp}.pdf"));
-        std::fs::write(&path, bytes).map_err(|err| err.to_string())?;
-        call(app, "document", json!({ "name": name, "path": path }))
-    }
-
-    pub fn print_webview(app: &AppHandle, name: &str) -> Result<String, String> {
-        call(app, "webview", json!({ "name": name }))
-    }
-}
+mod android;
 
 #[cfg(target_os = "macos")]
 mod macos {
@@ -389,7 +433,26 @@ mod macos {
 
 #[cfg(test)]
 mod tests {
-    use super::{clean_job_name, job_name, print_body};
+    use super::{clean_job_name, job_name, output_basename, page_size, print_body};
+
+    #[test]
+    fn names_the_saved_file_without_its_pdf_extension() {
+        assert_eq!(output_basename("Floor Plan.PDF"), "Floor Plan");
+        assert_eq!(output_basename("Notes"), "Notes");
+        assert_eq!(output_basename("café.pdf"), "café");
+        assert_eq!(output_basename(" .pdf"), "Document");
+        assert_eq!(output_basename("é"), "é");
+    }
+
+    #[test]
+    fn reads_the_first_page_size_only_when_it_is_a_real_size() {
+        assert_eq!(page_size(Some("288x432")), Some((288.0, 432.0)));
+        assert_eq!(page_size(Some("612.5x792")), Some((612.5, 792.0)));
+        for bad in ["", "288", "0x432", "-1x2", "NaNx2", "infx2", "axb", "288x432x1"] {
+            assert_eq!(page_size(Some(bad)), None, "{bad}");
+        }
+        assert_eq!(page_size(None), None);
+    }
 
     #[test]
     fn refuses_an_empty_body() {

@@ -45,7 +45,7 @@ When you aren't typing in a text field, a few plain letters work on their own.
 
 ## The right-click menu
 
-Right-click a page and the menu starts with {{mac: a row of tools}}{{win: your tools}}, then offers whatever fits what you clicked: Copy and the markup commands over selected text, Copy Link over a link, Add Comment Here on empty space, and a section for the page itself with rotate, delete, {{mac: extract, export, and print}}{{win: extract, and export}}.
+Right-click a page and the menu starts with {{mac: a row of tools}}{{win: your tools}}, then offers whatever fits what you clicked: Copy and the markup commands over selected text, Copy Link over a link, Add Comment Here on empty space, and a section for the page itself with rotate, delete, extract, export, and print.
 
 Those page commands act on the page you right-clicked, even if it isn't the one you're reading. If you've selected several thumbnails and right-click one of them, they act on the whole selection.
 

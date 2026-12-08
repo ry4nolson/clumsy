@@ -49,5 +49,13 @@ Markdown files print too, from the rendered view, on a light background whatever
 ::: win
 ## Print
 
-Printing isn't in the Windows version yet. Save the PDF and print it from another app. Your markup and form answers are in the saved file, so they print from anywhere.
+[[⌘P]] or the printer button next to Save prints the document. **Pages > Print Selected Pages** prints only the thumbnails you've selected, and it's in the right-click menu too.
+
+What comes out is what Save would write: the pages, your markup, your form answers, sticky notes. You don't need to save first. What doesn't print is anything that's only on your screen: find highlights, comparison marks, and dark pages.
+
+The print preview lets you pick the printer, paper, pages, and scale. To fit a page to the paper or print it at actual size, open **More settings** and choose under **Scale**.
+
+Choose **Microsoft Print to PDF** or **Save as PDF** as the printer to save a copy instead of printing, with your markup baked in.
+
+Markdown files print too, from the rendered view, on a light background whatever your theme.
 :::
