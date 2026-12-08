@@ -84,6 +84,9 @@
     "iOS": {
       "developmentTeam": "M3C8F32WA5",
       "minimumSystemVersion": "18.4"
+    },
+    "android": {
+      "minSdkVersion": 35
     }
   },
   "plugins": {

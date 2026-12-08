@@ -168,7 +168,7 @@ Order set 2026-11-23: OCR (shipped in v0.24.0), overlay (shipped in v0.25.0), th
 
 1. **Measurement snapping.** Angle, Volume, and Dynamic Fill shipped in v0.28.0. Still to do: snapping to drawing geometry, from the measurement plan's phase 2, which gets its own plan. Counts already work through subjects in the Markups tab and saved tools in the Tool Chest.
 2. **Real redaction.** Has to remove what's under the box. On a scan that means the pixels and, since 0.24.0, the OCR text layer over them; the OCR word boxes also give search and pattern presets something to match in scans. Start from `pdfStructure.ts` / `pdfStructTree.ts`. Checklist borrowed from KillerPDF's design: remove the content, verify the result before saving, report leftover matches in bookmarks, scripts, and metadata, always strip metadata and embedded thumbnails, ask before falling back to a rasterized page, and offer pattern presets (email, phone, SSN, card numbers with checksum) alongside search and manual boxes.
-3. **Mobile out of experimental** (`docs/mobile-release-plan.md`): the four features hidden on phones (markup CSV exports, tool chest import and export, Export Pages as Images, OCR), required mobile release jobs, a real-device checklist, the Play Store and App Store, and the site and guides. Draft PR #56 holds the Android 15 floor and the App Store encryption declaration, waiting to ride along with the next release.
+3. **Mobile out of experimental** (`docs/mobile-release-plan.md`): the four features hidden on phones (markup CSV exports, tool chest import and export, Export Pages as Images, OCR), required mobile release jobs, a real-device checklist, the Play Store and App Store, and the site and guides. The Android 15 floor and the App Store encryption declaration are done.
 4. **XFA.** Phase 2 of `docs/document-info-plan.md`, waiting on test files (`enableXfa` is still false). Not small: pdf.js lays dynamic forms out as HTML pages with no editors, a different page count, and blank canvases, so tools, page edits, thumbnails, and printing all need XFA paths.
 
 Cleanup, whenever: prune the merged remote branches (`android-print-paper`, `claude/ios-printing-6f85b5`, and older ones), and the local `ocr-spike` and `overlay` branches and their `.claude/worktrees/` worktrees.
@@ -268,7 +268,7 @@ From `docs/pdf-diffing-plan.md`. Not scheduled against the list above.
 - Unsaved shapes, stamps, and sticky notes don't appear in thumbnails or the Document Map until saved.
 - Digital signing is macOS-only, and encrypted files can't be signed.
 - Quick page edits on a 1,200-page file log "Transport destroyed" for pages pdf.js hadn't set up yet. pdf.js's own logging; the new version loads fine.
-- Clumsy requires macOS 15.4 or later and iOS 18.4 or later. Android still accepts Android 7 (Tauri's default) until draft PR #56 raises it to Android 15.
+- Clumsy requires macOS 15.4 or later, Android 15 or later, and iOS 18.4 or later.
 - Windows and Linux don't update themselves.
 - iOS printing has only been tried in the simulator, and picking 4 × 6 paper on a real AirPrint printer hasn't been tried.
 - Android and iOS are experimental: no in-app updates, iOS ships only through TestFlight, and four features are hidden on phones. What it takes to change that is in `docs/mobile-release-plan.md`.

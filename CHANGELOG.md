@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The Android app now needs Android 15 or later.
+
 ## [0.30.0] - 2026-12-08
 
 ### Added
