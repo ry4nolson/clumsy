@@ -6,10 +6,11 @@ import type { MeasureChoice } from "./measure";
 import type { TextMode } from "./markupParams";
 import type { MarkKind } from "./marks";
 import { pageLabelOf } from "./pageLabels";
+import type { PluginCommandId, PluginMenuItem } from "./plugins/registry";
 import { parseToolRef, toolSymbol, type SavedTool } from "./toolChest";
 
 export type LocalMenuAction = "openLink" | "followLink" | "addCommentHere" | "closeOtherTabs" | "closeTabsToRight" | `compareWithTab:${string}`;
-export type DocumentMenuId = CommandId | LocalMenuAction | SavedToolEntry;
+export type DocumentMenuId = CommandId | LocalMenuAction | SavedToolEntry | PluginCommandId;
 
 export type MenuEntry =
   | { kind: "item"; id: DocumentMenuId; label: string; enabled?: boolean; checked?: boolean }
@@ -25,6 +26,7 @@ export type PaletteItem = { id: CommandId | SavedToolEntry; label: string; symbo
 export type DocumentMenuSpec = { palette: { label: string; items: PaletteItem[] } | null; sections: MenuSection[] };
 
 export type MenuContext = {
+  pluginItems?: PluginMenuItem[];
   page: number | null;
   pagesCount: number;
   selectedPages: number[];
@@ -176,6 +178,9 @@ export function documentMenu(context: MenuContext): { spec: DocumentMenuSpec; pa
       },
     ],
   });
+  if (context.pluginItems?.length) {
+    sections.push({ header: "Plugins", items: context.pluginItems.map((entry) => item(entry.id, entry.label)) });
+  }
   if (onPage) {
     sections.push(pageSection(pages, context.pagesCount, context.pageLabels, context.canPrint));
   }

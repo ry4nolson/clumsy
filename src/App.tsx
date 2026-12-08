@@ -14,6 +14,10 @@ import { StampPicker } from "./components/StampPicker";
 import { ToolChestList } from "./components/ToolChestList";
 import { ToolSheet } from "./components/ToolSheet";
 import { withoutToolChests } from "./lib/toolChestStore";
+import { PluginSheets } from "./components/PluginSheets";
+import { usePlugins } from "./hooks/usePlugins";
+import { withoutPlugins } from "./lib/pluginFiles";
+import { isPluginCommandId, menuGroups, paletteEntries } from "./lib/plugins/registry";
 import type { SidebarTab } from "./components/Sidebar";
 import { TabContents } from "./components/TabContents";
 import { UpdateDialog } from "./components/UpdateDialog";
@@ -146,6 +150,9 @@ export default function App() {
   const darkPages = darkPagesPreference === "on" || (darkPagesPreference === "auto" && theme.base === "dark");
 
   const activeTab = ws.focusedTab(workspace);
+  const plugins = usePlugins(workspaceApi, pageEdits.settled, activeTab.id);
+  const pluginsRef = useRef(plugins);
+  pluginsRef.current = plugins;
   const activeSnapshot = activeTab.kind === "document" ? snapshots[activeTab.id] : undefined;
   const hasDocument = !!activeSnapshot?.loaded;
   const hasForm = hasDocument && !!activeSnapshot?.hasForm;
@@ -199,7 +206,10 @@ export default function App() {
         }
       }),
       onFileDrop(
-        (files, point) => pageEditsRef.current.dropFiles(withoutToolChests(files), point),
+        (files, point) => {
+          void pluginsRef.current.dropped(files);
+          pageEditsRef.current.dropFiles(withoutPlugins(withoutToolChests(files)), point);
+        },
         (point) => {
           const target = point && dropTargetAt(point);
           showDropTarget(target);
@@ -240,6 +250,8 @@ export default function App() {
     onShowTab: selectTab,
     onOpenRecent: openRecent,
     onArmTool: (id) => markupControls.chest.armById(id),
+    pluginItems: paletteEntries(plugins.commands, activeTab.kind),
+    onPluginCommand: (id) => void plugins.run(id),
     onPreviewTheme: theme.preview,
   });
 
@@ -264,6 +276,10 @@ export default function App() {
   };
 
   const runCommand = (id: CommandId, { fromMenu = false, pages }: { fromMenu?: boolean; pages?: number[] } = {}) => {
+    if (isPluginCommandId(id)) {
+      void plugins.run(id);
+      return;
+    }
     const themeChoice = themeOfCommand(id);
     if (themeChoice) {
       theme.choose(themeChoice);
@@ -292,6 +308,10 @@ export default function App() {
     }
     const actions: Partial<Record<CommandId, () => void>> = {
       about: () => openAbout("about"),
+      managePlugins: plugins.manage,
+      installPlugin: () => plugins.install(),
+      loadPluginFolder: plugins.loadFolder,
+      reloadPlugins: plugins.reload,
       checkUpdates: () => openAbout("about", true),
       makeDefault: () => requestDefaultApp(),
       makeDefaultMarkdown: () => requestDefaultApp("markdown"),
@@ -386,7 +406,7 @@ export default function App() {
   runCommandRef.current = runCommand;
 
   const openAppMenu = useAppMenu(
-    { onCommand: (id) => runCommand(id, { fromMenu: true }), onOpenRecent: openRecent },
+    { onCommand: (id) => runCommand(id, { fromMenu: true }), onOpenRecent: openRecent, onPluginCommand: (id) => void plugins.run(id) },
     {
       hasDocument,
       hasMarkdown,
@@ -404,6 +424,7 @@ export default function App() {
       ...viewMenuState,
     },
     recentFiles,
+    { groups: menuGroups(plugins.commands), kind: activeTab.kind },
   );
 
   useKeyboardShortcuts(usesMacKeys, (id) => runCommandRef.current(id), (typing) => {
@@ -416,7 +437,7 @@ export default function App() {
     }
   });
 
-  const openTabMenu = useTabMenu(workspaceApi, { onCommand: (id) => runCommandRef.current(id), onCompare: comparison.compareTabs });
+  const openTabMenu = useTabMenu(workspaceApi, { onCommand: (id) => runCommandRef.current(id), onCompare: comparison.compareTabs, onPluginCommand: (id, tabId) => void plugins.run(id, tabId) });
   const tabItems = Object.fromEntries(Object.values(workspace.tabs).map((tab) => [tab.id, tabItemFor(tab, allSnapshots)]));
 
   const viewer = activeHandle()?.viewer;
@@ -540,6 +561,7 @@ export default function App() {
       <ShortcutsDialog open={infoSheet?.kind === "shortcuts"} isMac={usesMacKeys} onClose={() => setInfoSheet(null)} />
       <StampPicker {...markupControls.picker} />
       <ToolSheet {...markupControls.chest.sheet} />
+      <PluginSheets plugins={plugins} />
       <QuickPick mode={quickPick.mode} onPick={quickPick.pick} onClose={quickPick.close} onHighlight={quickPick.highlight} />
     </div>
   );

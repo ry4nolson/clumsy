@@ -1,4 +1,5 @@
 import type { DocumentMenuId, DocumentMenuSpec, MenuEntry, MenuSection } from "./documentMenu";
+import type { PluginMenuItem } from "./plugins/registry";
 
 export type TabMenuContext = {
   tab: { id: string; kind: "start" | "document" | "markdown"; path: string | null; protected: boolean };
@@ -7,6 +8,7 @@ export type TabMenuContext = {
   revealLabel: string;
   canPrint: boolean;
   canSplit: boolean;
+  pluginItems?: PluginMenuItem[];
 };
 
 const comparePrefix = "compareWithTab:";
@@ -59,6 +61,9 @@ export function tabMenu(context: TabMenuContext): DocumentMenuSpec {
         ...(isPdf && tab.protected ? [item("removePassword", "Remove Password")] : []),
       ],
     });
+  }
+  if (context.pluginItems?.length) {
+    sections.push({ header: "Plugins", items: context.pluginItems.map((entry) => item(entry.id, entry.label)) });
   }
   return { palette: null, sections };
 }

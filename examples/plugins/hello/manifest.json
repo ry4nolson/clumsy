@@ -1,0 +1,17 @@
+{
+  "id": "app.getclumsy.hello",
+  "name": "Hello",
+  "version": "1.0.0",
+  "publisher": "Clumsy",
+  "api": 1,
+  "permissions": ["document.read", "ui", "storage"],
+  "hosts": [],
+  "contributes": {
+    "commands": [
+      { "id": "describe", "title": "Describe This Document", "menus": ["plugins", "tab", "document"], "when": "any" },
+      { "id": "note", "title": "Leave a Note…", "menus": ["plugins"], "when": "any" },
+      { "id": "clear-note", "title": "Clear Note", "menus": [], "when": "any" },
+      { "id": "count", "title": "Count to Three", "menus": ["plugins"], "when": "always" }
+    ]
+  }
+}

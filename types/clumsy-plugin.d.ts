@@ -1,0 +1,58 @@
+declare namespace ClumsyPlugin {
+  type DocumentInfo = {
+    key: string;
+    name: string;
+    kind: "pdf" | "markdown";
+    pageCount: number;
+    edited: boolean;
+    signed: boolean;
+    protected: boolean;
+    hasForm: boolean;
+    hasAttachments: boolean;
+    hasScripts: boolean;
+  };
+
+  type CommandContext = { document: DocumentInfo | null };
+
+  type BytesHandle = { id: string; size: number; sha256: string };
+
+  type MultipartPart = { name: string; value: string } | { name: string; file: BytesHandle; filename: string };
+
+  type HttpRequest = {
+    url: string;
+    method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+    headers?: Record<string, string>;
+    body?: string | { json: unknown } | BytesHandle | { multipart: MultipartPart[] };
+  };
+
+  type HttpResponse = { status: number; headers: Record<string, string>; text(): string; json(): unknown };
+
+  type InputField = { type: "text" | "email" | "multiline"; name: string; label?: string; value?: string; placeholder?: string; required?: boolean };
+  type SelectField = { type: "select"; name: string; label?: string; value?: string; options: Array<{ value: string; label?: string }> };
+  type CheckboxField = { type: "checkbox"; name: string; label?: string; value?: boolean };
+  type SimpleField = InputField | SelectField | CheckboxField;
+  type RowsField = { type: "rows"; name: string; label?: string; fields: SimpleField[]; min?: number; max?: number; addLabel?: string };
+  type FormSpec = { title?: string; text?: string; submit?: string; fields: Array<SimpleField | RowsField> };
+  type FormValues = Record<string, string | boolean | Array<Record<string, string | boolean>>>;
+
+  type Bar = { text: string; actions?: Array<{ title: string; command: string }> };
+
+  type Api = {
+    commands: { register(id: string, run: (context: CommandContext) => Promise<void> | void): void };
+    document: { content(key: string): Promise<BytesHandle>; fingerprint(key: string): Promise<string> };
+    wait(ms: number): Promise<void>;
+    randomId(): string;
+    http: { request(options: HttpRequest): Promise<HttpResponse> };
+    ui: {
+      message(text: string): Promise<void>;
+      confirm(text: string, action: string): Promise<boolean>;
+      form(spec: FormSpec): Promise<FormValues | null>;
+      progress(label: string): { done(): void };
+      bar(key: string, bar: Bar | null): void;
+    };
+    storage: { get(name: string): Promise<unknown>; set(name: string, value: unknown): Promise<void> };
+    openExternal(url: string): Promise<void>;
+  };
+}
+
+declare const clumsy: ClumsyPlugin.Api;

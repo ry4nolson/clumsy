@@ -1,0 +1,210 @@
+.viewer-area > .viewer-container,
+.viewer-area > .markdown-source {
+  bottom: calc(var(--plugin-bars, 0) * 34px);
+}
+
+.plugin-bars {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 21;
+}
+
+.plugin-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 6px 0 10px;
+  background: var(--ink-elevated);
+  border-top: 1px solid var(--ink-line);
+}
+
+.dialog.plugins-sheet {
+  width: min(620px, calc(100vw - 32px));
+}
+
+.plugin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: min(60vh, 520px);
+  margin: 12px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.plugin-row {
+  padding: 12px;
+  border: 1px solid var(--ink-line);
+  border-radius: 10px;
+  background: var(--ink);
+}
+
+.plugin-head,
+.plugin-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.plugin-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.plugin-meta {
+  color: var(--ash);
+  font-size: 12px;
+}
+
+.plugin-switch {
+  flex-shrink: 0;
+  margin-top: 0;
+}
+
+.plugin-grants {
+  margin: 8px 0;
+  padding-left: 18px;
+  color: var(--ash);
+  font-size: 12px;
+}
+
+.plugin-problem {
+  margin: 8px 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.plugin-log {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.plugin-log summary {
+  color: var(--ash);
+  cursor: pointer;
+}
+
+.plugin-log pre {
+  max-height: 180px;
+  margin: 8px 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--ink-line);
+  border-radius: 6px;
+  background: var(--bg-bottom);
+  font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.plugin-log-line.warn {
+  color: var(--diff-modified);
+}
+
+.plugin-log-line.error {
+  color: var(--danger);
+}
+
+.plugin-form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: min(60vh, 520px);
+  overflow: auto;
+}
+
+.plugin-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.plugin-form-check {
+  margin-top: 0;
+}
+
+.text-input.plugin-form-area {
+  height: auto;
+  padding: 6px 8px;
+  resize: vertical;
+}
+
+.plugin-form-rows {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--ink-line);
+  border-radius: 8px;
+}
+
+.plugin-form-rows legend {
+  padding: 0 4px;
+  color: var(--ash);
+  font-size: 12px;
+}
+
+.plugin-form-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.plugin-form-row .plugin-form-check {
+  flex-shrink: 0;
+}
+
+.plugin-progress {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.plugin-progress-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--ink-line);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--bone);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+}
+
+.plugin-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ink-line);
+  border-top-color: var(--ember-text);
+  border-radius: 50%;
+  animation: plugin-spin 800ms linear infinite;
+}
+
+@keyframes plugin-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plugin-spinner {
+    animation: none;
+  }
+}

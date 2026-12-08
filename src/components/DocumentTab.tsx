@@ -474,7 +474,7 @@ export const DocumentTab = forwardRef<DocumentHandle, DocumentTabProps>(function
           <div className="pdfViewer" />
         </div>
         {!loaded && <div className="tab-loading">Opening {source.name}…</div>}
-        <ViewerBars viewer={viewer} active={active} editorState={editorState} onUndo={() => onUndoRemoval(id)} />
+        <ViewerBars tabId={id} viewer={viewer} active={active} editorState={editorState} onUndo={() => onUndoRemoval(id)} />
       </main>
       {loaded && mapShown && viewer.pdfDocument && (
         <DocumentMap

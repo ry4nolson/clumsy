@@ -1,0 +1,68 @@
+export const MAX_OPENED = 3;
+export const MAX_MESSAGE = 4000;
+export const MAX_ACTION = 40;
+
+const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/g;
+
+export const plainText = (value: unknown, limit: number) => String(value ?? "").replace(HIDDEN, "").slice(0, limit);
+
+type Scope = { documents: Map<string, { tabId: string; runs: number }>; opened: number };
+
+export function createRunScope() {
+  const scopes = new Map<string, Scope>();
+  const pending = new Map<string, Set<Promise<unknown>>>();
+  const scopeOf = (pluginId: string) => {
+    const scope = scopes.get(pluginId) ?? { documents: new Map(), opened: 0 };
+    scopes.set(pluginId, scope);
+    return scope;
+  };
+  return {
+    enter(pluginId: string, key: string | null, tabId: string) {
+      if (key === null) {
+        return () => undefined;
+      }
+      const { documents } = scopeOf(pluginId);
+      const held = documents.get(key);
+      const entry = held && held.tabId === tabId ? held : { tabId, runs: 0 };
+      entry.runs += 1;
+      documents.set(key, entry);
+      let left = false;
+      return () => {
+        if (left) {
+          return;
+        }
+        left = true;
+        entry.runs -= 1;
+        if (entry.runs <= 0 && documents.get(key) === entry) {
+          documents.delete(key);
+        }
+      };
+    },
+    tabOf: (pluginId: string, key: unknown) => (typeof key === "string" ? (scopes.get(pluginId)?.documents.get(key)?.tabId ?? null) : null),
+    mayOpen(pluginId: string) {
+      const scope = scopeOf(pluginId);
+      scope.opened += 1;
+      return scope.opened <= MAX_OPENED;
+    },
+    idle(pluginId: string) {
+      const scope = scopes.get(pluginId);
+      if (scope) {
+        scope.opened = 0;
+      }
+    },
+    forget: (pluginId: string) => void scopes.delete(pluginId),
+    track<T>(pluginId: string, work: Promise<T>) {
+      const calls = pending.get(pluginId) ?? new Set();
+      pending.set(pluginId, calls);
+      calls.add(work);
+      const finished = () => void calls.delete(work);
+      work.then(finished, finished);
+      return work;
+    },
+    async settled(pluginId: string) {
+      while (pending.get(pluginId)?.size) {
+        await Promise.allSettled([...(pending.get(pluginId) ?? [])]);
+      }
+    },
+  };
+}

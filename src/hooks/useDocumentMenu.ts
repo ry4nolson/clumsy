@@ -6,6 +6,8 @@ import { isExternalUrl } from "../lib/markdownLinks";
 import { readMarkupParams } from "../lib/markupParams";
 import { stepNav, type NavDirection } from "../lib/navHistory";
 import { canPrint, isDesktop, isMobile, showDocumentMenu } from "../lib/platform";
+import { menuItemsFor } from "../lib/plugins/registry";
+import { listedPluginCommands } from "../lib/plugins/uiStore";
 import { nativeMenuTargets } from "../lib/shellMenu";
 import { readToolChest } from "../lib/toolChest";
 import { armSavedTool } from "./useToolChest";
@@ -109,6 +111,7 @@ export function useDocumentMenu(
         canAddComment: !!viewer.editorUi?.canAddNote(),
         canPrint,
         scaleValue: viewer.scaleValue,
+        pluginItems: menuItemsFor(listedPluginCommands(), "document", "document"),
       };
       const { spec, pages } = documentMenu(context);
       show(spec, pages, point, {

@@ -1,0 +1,297 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  canUsePlugins,
+  confirmForPlugin,
+  droppedPlugins,
+  installPlugin,
+  listPlugins,
+  loadPluginFolder,
+  onPluginsChanged,
+  pluginHttpRequest,
+  pluginOpenExternal,
+  pluginRunEnded,
+  pluginRunsReset,
+  pluginRunStarted,
+  pluginsStarted,
+  pluginStorageGet,
+  pluginStorageSet,
+  type PluginList,
+  readPluginMain,
+  reloadPluginFolders,
+  removePlugin,
+  type SafeMode,
+  setPluginEnabled,
+} from "../lib/pluginFiles";
+import { type DroppedFile, showError, showMessage } from "../lib/platform";
+import { documentContent, documentFingerprint, documentInfo } from "../lib/plugins/documents";
+import { cleanFormSpec } from "../lib/plugins/form";
+import { createPluginHost, type WorkerLike } from "../lib/plugins/host";
+import { STUCK_MESSAGE } from "../lib/plugins/hostApi";
+import { type BytesHandle, prepareRequest, sha256Hex } from "../lib/plugins/httpRequest";
+import { isRunnable, parsePluginCommand, pluginCommands, pluginEntry, type PluginEntry } from "../lib/plugins/registry";
+import { createRunScope, MAX_ACTION, MAX_MESSAGE, MAX_OPENED, plainText } from "../lib/plugins/runScope";
+import { cleanBar, PLUGIN_COMMAND_EVENT, type PluginCommandDetail, pluginUi, setListedCommands } from "../lib/plugins/uiStore";
+import { appVersion } from "../lib/updates";
+import type { WorkspaceApi } from "./useWorkspace";
+
+const spawn = () => new Worker(new URL("../workers/plugin.worker.ts", import.meta.url), { type: "module" }) as unknown as WorkerLike;
+
+const MAX_HELD = 4;
+const titled = (name: string) => `${name} (plugin)`;
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+const safeModeNotes: Record<Exclude<SafeMode, null>, string> = {
+  flag: "Clumsy was started with plugins off.",
+  shift: "Clumsy was started with Shift held, so plugins are off until you quit and open it again.",
+  unfinished: "Clumsy didn't finish starting last time, so plugins are off for now. Quit and open Clumsy again to turn them back on, or remove the plugin that caused it in Plugins > Manage Plugins.",
+};
+
+const emptyList: PluginList = { safeMode: null, announce: false, plugins: [] };
+
+export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promise<void>, activeTabId: string) {
+  const [list, setList] = useState<PluginList>(emptyList);
+  const [managing, setManaging] = useState(false);
+  const entries = useMemo(() => list.plugins.map((listed) => pluginEntry(listed, appVersion)), [list]);
+  const commands = useMemo(() => pluginCommands(entries, !!list.safeMode), [entries, list.safeMode]);
+  setListedCommands(commands);
+  const entriesRef = useRef<PluginEntry[]>(entries);
+  entriesRef.current = entries;
+  const safeModeRef = useRef(list.safeMode);
+  safeModeRef.current = list.safeMode;
+  const activeTabRef = useRef(activeTabId);
+  activeTabRef.current = activeTabId;
+  const scope = useRef(createRunScope());
+  const held = useRef(new Map<string, Map<string, { sha256: string; bytes: Uint8Array }>>());
+  const versions = useRef(new Map<string, string>());
+
+  const entryOf = (pluginId: string) => entriesRef.current.find((entry) => entry.id === pluginId && isRunnable(entry)) ?? null;
+
+  const tabOf = (pluginId: string, key: unknown) => {
+    const tabId = scope.current.tabOf(pluginId, key);
+    if (!tabId || !api.workspaceRef.current.tabs[tabId]) {
+      throw new Error("A plugin can only use the document its running command was started on.");
+    }
+    return tabId;
+  };
+
+  const handle = async (pluginId: string, method: string, args: unknown[]): Promise<unknown> => {
+    const name = entryOf(pluginId)?.name ?? pluginId;
+    switch (method) {
+      case "document.content": {
+        const bytes = await documentContent(api, settled, tabOf(pluginId, args[0]));
+        const sha256 = await sha256Hex(bytes);
+        if (!host.running(pluginId)) {
+          throw new Error("The command that asked for this has ended.");
+        }
+        const mine = held.current.get(pluginId) ?? new Map<string, { sha256: string; bytes: Uint8Array }>();
+        held.current.set(pluginId, mine);
+        const same = [...mine].find(([, kept]) => kept.sha256 === sha256)?.[0];
+        const id = same ?? crypto.randomUUID();
+        if (!same) {
+          [...mine.keys()].slice(0, Math.max(0, mine.size + 1 - MAX_HELD)).forEach((old) => mine.delete(old));
+          mine.set(id, { sha256, bytes });
+        }
+        return { id, size: bytes.length, sha256 } satisfies BytesHandle;
+      }
+      case "document.fingerprint":
+        return documentFingerprint(api, tabOf(pluginId, args[0]));
+      case "http.request":
+        return pluginHttpRequest(pluginId, prepareRequest(args[0], (id) => held.current.get(pluginId)?.get(id)?.bytes ?? null));
+      case "ui.message":
+        return showMessage(plainText(args[0], MAX_MESSAGE), titled(name));
+      case "ui.confirm":
+        return confirmForPlugin(titled(name), plainText(args[0], MAX_MESSAGE), plainText(args[1], MAX_ACTION).trim() || "OK");
+      case "ui.form": {
+        const cleaned = cleanFormSpec(args[0]);
+        if (!cleaned.ok) {
+          throw new Error(cleaned.reason);
+        }
+        return pluginUi.askForm(pluginId, name, cleaned.spec);
+      }
+      case "ui.progress":
+        return pluginUi.startProgress({ id: String(args[0]), pluginId, label: `${name}: ${plainText(args[1], 80) || "Working…"}` });
+      case "ui.progress.done":
+        return pluginUi.endProgress(pluginId, String(args[0]));
+      case "ui.bar":
+        return pluginUi.setBar(tabOf(pluginId, args[0]), pluginId, cleanBar(args[1], name, entryOf(pluginId)?.manifest?.commands.map((command) => command.id) ?? []));
+      case "storage.get":
+        return pluginStorageGet(pluginId, String(args[0]));
+      case "storage.set":
+        return pluginStorageSet(pluginId, String(args[0]), args[1] ?? null);
+      case "openExternal":
+        if (!scope.current.mayOpen(pluginId)) {
+          throw new Error(`A command can open at most ${MAX_OPENED} pages in the browser.`);
+        }
+        return pluginOpenExternal(pluginId, String(args[0]));
+      default:
+        throw new Error(`clumsy.${method} isn't available.`);
+    }
+  };
+  const handleRef = useRef(handle);
+  handleRef.current = handle;
+
+  const host = useMemo(
+    () =>
+      createPluginHost({
+        spawn,
+        source: readPluginMain,
+        grant: (pluginId) => (safeModeRef.current ? null : entryOf(pluginId)),
+        handle: (pluginId, method, args) => scope.current.track(pluginId, handleRef.current(pluginId, method, args)),
+        log: pluginUi.log,
+        idle: (pluginId) => {
+          held.current.delete(pluginId);
+          scope.current.idle(pluginId);
+          pluginUi.endProgress(pluginId);
+        },
+        stuck: (pluginId) => {
+          const name = entriesRef.current.find((entry) => entry.id === pluginId)?.name ?? pluginId;
+          void setPluginEnabled(pluginId, false).catch(() => undefined);
+          void showError(`“${name}” stopped responding, so Clumsy turned it off. You can turn it back on in Plugins > Manage Plugins.`, "Plugin turned off");
+        },
+      }),
+    [],
+  );
+
+  const refresh = useCallback(async () => {
+    try {
+      setList(await listPlugins());
+    } catch (error) {
+      pluginUi.log("clumsy", "error", messageOf(error));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!canUsePlugins) {
+      return;
+    }
+    let unlisten: (() => void) | undefined;
+    let gone = false;
+    void pluginRunsReset().catch(() => undefined);
+    void listPlugins()
+      .then((loaded) => {
+        if (gone) {
+          return;
+        }
+        setList(loaded);
+        void pluginsStarted().catch(() => undefined);
+        if (loaded.safeMode && loaded.announce) {
+          void showMessage(safeModeNotes[loaded.safeMode], "Plugins are off");
+        }
+      })
+      .catch(() => undefined);
+    void onPluginsChanged(() => void refresh()).then((stop) => {
+      if (gone) {
+        stop();
+      } else {
+        unlisten = stop;
+      }
+    });
+    return () => {
+      gone = true;
+      unlisten?.();
+      host.stopAll();
+    };
+  }, [host, refresh]);
+
+  useEffect(() => {
+    const running = new Map(entries.filter(isRunnable).map((entry) => [entry.id, entry.manifest?.version ?? ""]));
+    for (const [pluginId, version] of versions.current) {
+      if (list.safeMode || running.get(pluginId) !== version) {
+        host.stop(pluginId);
+        pluginUi.forget(pluginId);
+        scope.current.forget(pluginId);
+        versions.current.delete(pluginId);
+      }
+    }
+  }, [entries, host, list.safeMode]);
+
+  const run = useCallback(
+    async (commandId: string, tabId = activeTabRef.current) => {
+      const parsed = parsePluginCommand(commandId);
+      const entry = parsed && !safeModeRef.current ? entryOf(parsed.pluginId) : null;
+      if (!parsed || !entry?.manifest) {
+        return;
+      }
+      let leave = () => undefined as void;
+      const runId = crypto.randomUUID();
+      try {
+        const info = entry.permissions.includes("document.read") ? await documentInfo(api, entry.id, tabId) : null;
+        await pluginRunStarted(entry.id, runId);
+        leave = scope.current.enter(entry.id, info?.key ?? null, tabId);
+        versions.current.set(entry.id, entry.manifest.version);
+        await host.run(entry.id, parsed.command, { document: info });
+      } catch (error) {
+        if (messageOf(error) !== STUCK_MESSAGE) {
+          await showError(`This plugin's command failed.\n\n${plainText(messageOf(error), 500)}`, titled(entry.name));
+        }
+      } finally {
+        leave();
+        void scope.current.settled(entry.id).then(() => pluginRunEnded(entry.id, runId)).catch(() => undefined);
+      }
+    },
+    [api, host],
+  );
+
+  useEffect(() => {
+    const onCommand = (event: Event) => {
+      const { pluginId, command, tabId } = (event as CustomEvent<PluginCommandDetail>).detail;
+      void run(`plugin:${pluginId}/${command}`, tabId);
+    };
+    window.addEventListener(PLUGIN_COMMAND_EVENT, onCommand);
+    return () => window.removeEventListener(PLUGIN_COMMAND_EVENT, onCommand);
+  }, [run]);
+
+  const guarded = useCallback(async (work: () => Promise<unknown>) => {
+    try {
+      await work();
+    } catch (error) {
+      await showError(messageOf(error), "Plugins");
+    }
+    await refresh();
+  }, [refresh]);
+
+  const install = useCallback(
+    (path?: string) =>
+      guarded(async () => {
+        if (await installPlugin(path)) {
+          setManaging(true);
+        }
+      }),
+    [guarded],
+  );
+
+  const stopFolders = useCallback(() => {
+    for (const entry of entriesRef.current.filter((candidate) => candidate.folder)) {
+      host.stop(entry.id);
+      pluginUi.forget(entry.id);
+    }
+  }, [host]);
+
+  return {
+    available: canUsePlugins,
+    entries,
+    commands,
+    safeMode: list.safeMode,
+    managing,
+    manage: () => setManaging(true),
+    closeManage: () => setManaging(false),
+    run,
+    install,
+    dropped: (files: DroppedFile[]) => droppedPlugins(files).reduce((chain, path) => chain.then(() => install(path)), Promise.resolve()),
+    loadFolder: () =>
+      guarded(async () => {
+        if (await loadPluginFolder()) {
+          setManaging(true);
+        }
+      }),
+    reload: () =>
+      guarded(async () => {
+        stopFolders();
+        await reloadPluginFolders();
+      }),
+    setEnabled: (id: string, enabled: boolean) => guarded(() => setPluginEnabled(id, enabled)),
+    remove: (id: string) => guarded(() => removePlugin(id)),
+  };
+}
+
+export type PluginsApi = ReturnType<typeof usePlugins>;
