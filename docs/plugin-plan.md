@@ -169,8 +169,9 @@ clumsy.openExternal(url: string): Promise<void>   // https, the plugin's hosts o
 
 - `plugin_http.rs`: `reqwest` moves to all desktop targets. Each request is checked against the calling plugin's approved hosts in Rust, not in the page. Https only, redirects followed only to approved hosts, a timeout, and a response size cap.
 - `plugin_auth.rs`: sign-in happens in the system browser and comes back to a loopback address (`http://127.0.0.1:<port>/callback`), so phase 1 needs no URL scheme. Tokens go in the OS credential store (Keychain, Windows Credential Manager, Secret Service) under the plugin's id, and refresh happens in Rust. With `auth: true` on a request, Rust adds the header. Plugin code can't read the token.
-- Sign-in kinds, built as plugins need them: `oauth-pkce` (authorization code with PKCE), `browser-token` (a page on the service's own site, where the person is already signed in, hands a token to the loopback address; a single-use token is used and thrown away, never stored), `api-key` (pasted once into a native prompt), or none.
-- **Where the first plugin stands.** FSG Docs has no sign-in for a desktop app yet. Its web app signs in through the browser, and a desktop app can't use a browser's sign-in. So something on the service's side has to hand Clumsy a credential. There are two ways, in Decisions 11: a single-use upload ticket from the service's signed-in web page (`browser-token`), or a sign-in made for desktop apps (`oauth-pkce`). Clumsy must not borrow the browser's cookie or pose as the web app to get around either. The details are in the project's private notes.
+- Sign-in kinds, built as plugins need them: `password` (a user name and password exchanged at the service's token address for a token), `oauth-pkce` (authorization code with PKCE), `browser-token` (a page on the service's own site, where the person is already signed in, hands a token to the loopback address; a single-use token is used and thrown away, never stored), `api-key` (pasted once into a native prompt), or none.
+- The `password` prompt is native, drawn by Rust, and names the host it will send to. The password goes to the manifest's token address on an approved host over https and nowhere else: not to plugin code, not to the page, not to disk. Only the token is kept, and when it expires Clumsy asks again.
+- **Where the first plugin stands.** FSG Docs' web app signs in through the browser, and a desktop app can't use a browser's sign-in, so Clumsy needs a credential of its own. Decisions 11 has three ways to get one. Clumsy must not borrow the browser's cookie or pose as the web app to get around any of them. The details are in the project's private notes.
 - The webview's CSP doesn't change.
 
 ### Document sources and remote tabs (phase 2)
@@ -222,7 +223,7 @@ Lives in FSG's repo. It's the reason for every API above, so it gets written alo
 
 1. Plugins > Send to FSG Docs for Signing… (also on the tab menu and right-click).
 2. Before anything goes up, the plugin checks what FSG Docs would refuse and says so in plain words: over its size or page limit, a password, attachments, scripts, or an earlier digital signature. A form is fine; FSG Docs keeps the original and works from a copy without it.
-3. Not signed in: the browser opens FSG's sign-in and comes back.
+3. Not signed in: Clumsy signs in first (Decisions 11).
 4. A sheet asks for a title (the file name by default).
 5. The plugin creates the document and uploads the content. What goes up is what Save would write, unsaved markup included, the same rule as Print.
 6. FSG Docs scans and inspects every upload before accepting it, so the plugin waits with a progress note and reports a refusal with the service's reason.
@@ -236,7 +237,7 @@ What the plugin needed to know about FSG Docs, answered from its code on 2026-12
 - **An API that turns an uploaded PDF into a signing request:** yes. Create a document, upload the file, wait for the check, then create and send the request.
 - **An address that opens a request in the browser:** yes, by document id.
 - **Signers through the API or the web app:** both work. The plan uses the web app.
-- **How a desktop app signs in:** it can't today. Decisions 11 has the two ways to fix that.
+- **How a desktop app signs in:** answered on 2026-12-08. Decisions 11 has the ways, and the private notes have the one FSG Docs will use.
 
 ## Phases
 
@@ -249,7 +250,7 @@ What the plugin needed to know about FSG Docs, answered from its code on 2026-12
 
 **Phase 1a, commands without sign-in.** Package, install, the confirmation, the Plugins menu and sheet, the runtime, and the API except `auth`. The sample plugin. FSG Docs: Check This Copy.
 
-**Phase 1b, sign-in.** `plugin_auth.rs` with the `browser-token` kind, `auth: true` on requests, upload by handle. FSG Docs: Send for Signing. Needs the upload ticket route and page in FSG Docs (Decisions 11). The credential store comes with phase 2's stored sign-in.
+**Phase 1b, sign-in.** `plugin_auth.rs` with the sign-in kind Decisions 11 settles on, the credential store, `auth: true` on requests, upload by handle. FSG Docs: Send for Signing.
 
 **Phase 2, documents.** Document sources, remote tabs with save-back, the URL scheme, sidebar panels. FSG Docs: browse, open, save back, Open in Clumsy.
 
@@ -276,7 +277,7 @@ What the plugin needed to know about FSG Docs, answered from its code on 2026-12
 - Generated commands: ids are namespaced, placed where the manifest says, absent when the plugin is off, and never in `menuLayout`.
 - The worker under WebKitGTK: a plugin registers a command and runs it, an endless loop is interrupted, a memory hog is stopped, a thrown error lands in the log with a line number.
 - API surface snapshot.
-- Rust: unpack refuses path traversal, extra files, and oversize packages. The host check refuses other hosts, plain http, and redirects off the list. A token never appears in anything returned to the page.
+- Rust: unpack refuses path traversal, extra files, and oversize packages. The host check refuses other hosts, plain http, and redirects off the list. Neither a token nor a password ever appears in anything returned to the page, and a password is never written to disk.
 
 ## Mac and Windows checklist
 
@@ -302,11 +303,12 @@ FSG's users are on Windows, so phase 1 isn't done until it's been clicked throug
 8. **Desktop only.** Lean: yes.
 9. **Check This Copy ships first.** Lean: yes. It needs no sign-in, so the whole runtime gets proven on a real plugin while the sign-in question is open.
 10. **Signers are placed in the FSG Docs web app, not in a Clumsy sheet.** Lean: yes. The plugin uploads and opens the browser.
-11. **How Send for Signing signs in.** Two ways:
+11. **How Send for Signing signs in.** Three ways:
+    - **A user name and password.** Clumsy asks in a native prompt and trades them for a token. Works with any service that issues tokens that way, with nothing new built on the service's side, and the token is a real session, so it covers phase 2's browsing too. The cost is that people type a work password into Clumsy, and some won't know theirs if they normally sign in another way.
     - **An upload ticket.** Clumsy opens a page in the service's web app, where the person is already signed in. The page shows what's about to be sent and, on a click, asks the service for a ticket good for creating one document and uploading one file, once, for a few minutes. It hands the ticket to Clumsy's loopback address. Nothing is stored and the ticket can't read anything.
     - **A desktop sign-in.** A real session for the person, kept in the OS credential store. A bigger ask of the service.
 
-    Lean: the ticket for phase 1b, since it's the narrower credential. Browsing in phase 2 reads on the person's behalf, so it needs the stored sign-in, and that's the time to ask for it.
+    Lean: start with whichever the service can do today, behind the same `auth` calls, so a better one can replace it later without the plugin changing. Which one FSG Docs uses is in the private notes.
 
 ## Done when
 
