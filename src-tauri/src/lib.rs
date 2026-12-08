@@ -8,6 +8,11 @@ mod images;
 #[cfg(target_os = "ios")]
 mod launch_urls;
 mod navigation;
+mod plugin_hosts;
+mod plugin_http;
+mod plugin_package;
+mod plugin_runs;
+mod plugins;
 mod print;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod print_layout;
@@ -67,7 +72,7 @@ fn allow_recent(app: &AppHandle, paths: &[PathBuf]) {
 fn allow_dropped(app: &AppHandle, paths: &[PathBuf]) {
     allow_paths(app, paths);
     let read_only = app.state::<ReadOnlyPaths>();
-    for path in paths.iter().filter(|path| (is_image(path) || tool_chest::is_tool_chest(path)) && path.is_file()) {
+    for path in paths.iter().filter(|path| (is_image(path) || tool_chest::is_tool_chest(path) || plugin_package::is_plugin_package(path)) && path.is_file()) {
         read_only.0.allow(path);
     }
 }
@@ -399,10 +404,14 @@ pub fn run() {
         .manage(Updates::default())
         .manage(RestartSession::default())
         .manage(signatures::SeenCertificates::default())
+        .manage(plugins::Plugins::default())
         .on_window_event(|window, event| match event {
             WindowEvent::Focused(true) => window.state::<FocusTracker>().focused(window.label()),
             WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) => allow_dropped(window.app_handle(), paths),
-            WindowEvent::Destroyed => window.state::<Documents>().forget(window.label()),
+            WindowEvent::Destroyed => {
+                window.state::<Documents>().forget(window.label());
+                lock(&window.state::<plugins::Plugins>().runs).forget_window(window.label());
+            }
             _ => {}
         })
         .on_webview_event(|webview, event| {
@@ -416,6 +425,7 @@ pub fn run() {
             let recent = app.state::<RecentFiles>();
             recent.load(app.handle());
             allow_recent(app.handle(), &recent.paths());
+            plugins::start(app.handle());
             if !session::load(app.handle()) {
                 queue_files(app.handle(), launch_paths(std::env::args(), &std::env::current_dir().unwrap_or_default()));
             }
@@ -480,7 +490,22 @@ pub fn run() {
             documents::pick_documents,
             documents::create_document,
             uploads::upload_chunk,
-            uploads::discard_upload
+            uploads::discard_upload,
+            plugins::list_plugins,
+            plugins::plugins_started,
+            plugins::install_plugin,
+            plugins::load_plugin_folder,
+            plugins::reload_plugin_folders,
+            plugins::set_plugin_enabled,
+            plugins::remove_plugin,
+            plugins::read_plugin_main,
+            plugins::plugin_storage_get,
+            plugins::plugin_storage_set,
+            plugins::plugin_open_external,
+            plugin_runs::plugin_run_started,
+            plugin_runs::plugin_run_ended,
+            plugin_runs::plugin_runs_reset,
+            plugin_http::plugin_http_request
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

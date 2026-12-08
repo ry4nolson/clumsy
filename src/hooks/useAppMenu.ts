@@ -3,14 +3,18 @@ import type { CommandId } from "../lib/commands";
 import { hasMenuButton, onWindowFocused, ownsAppMenu } from "../lib/documentWindows";
 import { installAppMenu, type AppMenu, type MenuState } from "../lib/menu";
 import { canPrint, canSetDefaultApp, canSignDigitally, clearRecentFiles, hasAppMenu } from "../lib/platform";
+import type { PluginCommandId, PluginMenuGroup, TabKind } from "../lib/plugins/registry";
 import type { RecentEntry } from "../lib/recent";
 
 type AppMenuCallbacks = {
   onCommand: (id: CommandId) => void;
   onOpenRecent: (entry: RecentEntry) => void;
+  onPluginCommand: (id: PluginCommandId) => void;
 };
 
-export function useAppMenu(callbacks: AppMenuCallbacks, state: MenuState, recentFiles: RecentEntry[] | null) {
+export type PluginMenu = { groups: PluginMenuGroup[]; kind: TabKind };
+
+export function useAppMenu(callbacks: AppMenuCallbacks, state: MenuState, recentFiles: RecentEntry[] | null, plugins: PluginMenu) {
   const menuRef = useRef<AppMenu | null>(null);
   const [menuReady, setMenuReady] = useState(false);
   const callbacksRef = useRef(callbacks);
@@ -25,6 +29,7 @@ export function useAppMenu(callbacks: AppMenuCallbacks, state: MenuState, recent
       onCommand: (id) => callbacksRef.current.onCommand(id),
       onOpenRecent: (entry) => callbacksRef.current.onOpenRecent(entry),
       onClearRecent: () => clearRecentFiles(),
+      onPluginCommand: (id) => callbacksRef.current.onPluginCommand(id),
       platform: { canPrint, canSignDigitally, canSetDefaultApp },
       popup: hasMenuButton,
       ownsAppMenu,
@@ -53,6 +58,13 @@ export function useAppMenu(callbacks: AppMenuCallbacks, state: MenuState, recent
       menuRef.current?.setRecent(recentFiles);
     }
   }, [menuReady, recentFiles]);
+
+  const pluginsKey = JSON.stringify(plugins);
+
+  useEffect(() => {
+    const { groups, kind } = JSON.parse(pluginsKey) as PluginMenu;
+    menuRef.current?.setPlugins(groups, kind);
+  }, [menuReady, pluginsKey]);
 
   return (x: number, y: number) => void menuRef.current?.popup(x, y);
 }

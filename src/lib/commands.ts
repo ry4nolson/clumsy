@@ -120,6 +120,10 @@ export type CommandId =
   | "distributeVertically"
   | "exportToolChest"
   | "importToolChest"
+  | "managePlugins"
+  | "installPlugin"
+  | "loadPluginFolder"
+  | "reloadPlugins"
   | "copyMarkups"
   | "copyMarkupSummary"
   | "exportMarkups"
@@ -162,7 +166,7 @@ export type CommandId =
   | "quit"
   | "escape";
 
-export type MenuName = "Clumsy" | "File" | "Edit" | "View" | "Go" | "Pages" | "Tools" | "Window" | "Help";
+export type MenuName = "Clumsy" | "File" | "Edit" | "View" | "Go" | "Pages" | "Tools" | "Plugins" | "Window" | "Help";
 
 export type Command = {
   id: CommandId;
@@ -354,6 +358,10 @@ export const commands: Command[] = [
   { id: "pageLabels", label: "Page Labels…", menu: "Pages", combos: [], needsDocument: true },
   { id: "setScale", label: "Set Scale…", menu: "Pages", combos: [], needsDocument: true },
 
+  { id: "managePlugins", label: "Manage Plugins…", menu: "Plugins", combos: [], needsDesktop: true },
+  { id: "installPlugin", label: "Install Plugin…", menu: "Plugins", combos: [], needsDesktop: true },
+  { id: "loadPluginFolder", label: "Load Plugin from Folder…", menu: "Plugins", combos: [], needsDesktop: true },
+  { id: "reloadPlugins", label: "Reload Plugins from Folders", menu: "Plugins", combos: [], needsDesktop: true },
   { id: "nextTab", label: "Show Next Tab", menu: "Window", combos: ["mod+shift+]", "ctrl+Tab"] },
   { id: "previousTab", label: "Show Previous Tab", menu: "Window", combos: ["mod+shift+[", "ctrl+shift+Tab"] },
   { id: "focusLeftPane", label: "Focus Left Pane", menu: "Window", combos: ["alt+mod+ArrowLeft"], needsSplit: true },

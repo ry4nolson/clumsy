@@ -137,6 +137,11 @@
           "slug": "saving-and-updates",
           "title": "Saving, reloading, and updates",
           "summary": "What Clumsy writes to your file, what happens when another app changes it, and how updates arrive."
+        },
+        {
+          "slug": "plugins",
+          "title": "Plugins",
+          "summary": "Add commands that connect Clumsy to a service you use, see exactly what each plugin may do, and turn one off or remove it."
         }
       ]
     }

@@ -17,6 +17,7 @@ import { CompareBar } from "./CompareBar";
 import { FindBar } from "./FindBar";
 import { MarkdownMap } from "./MarkdownMap";
 import { OutlineTree } from "./OutlineTree";
+import { PluginBars } from "./PluginBar";
 import { SidebarShell } from "./SidebarShell";
 import "./Markdown.css";
 
@@ -464,6 +465,7 @@ export const MarkdownTab = forwardRef<MarkdownHandle, MarkdownTabProps>(function
       )}
       <main className={`viewer-area markdown-area${compare ? " comparing" : ""}`}>
         {compare && <CompareBar view={compare} />}
+        <PluginBars tabId={id} />
         {find.findOpen && (
           <FindBar status={find.status} focusToken={find.focusToken} seed={find.seed} onFind={find.find} onClose={find.closeFind} />
         )}

@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Plugins.** A plugin adds commands that connect Clumsy to a service you use, such as a document system or a signing service. Install a `.clumsyplugin` file from Plugins > Install Plugin… or by dropping it on a window: Clumsy first shows who it says published it and everything it will be allowed to do, in plain words, and a plugin can only reach the addresses it names. A plugin works only while a command you ran is in progress and only on the document you ran it on, and its bars and sheets always carry its name. Its commands appear in the new Plugins menu, the Command Palette, and the tab and right-click menus. Plugins > Manage Plugins… turns each one on or off, shows its log, and removes it. A plugin that stops responding is stopped and turned off without freezing the window, and holding Shift while Clumsy opens (or `--no-plugins`) starts with every plugin off. Plugins run on macOS, Windows, and Linux; for writing one, see `docs/plugin-api.md` and the sample in `examples/plugins/hello`
+
 ## [0.30.0] - 2026-12-08
 
 ### Added

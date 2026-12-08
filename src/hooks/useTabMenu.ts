@@ -1,6 +1,8 @@
 import { useCallback, useRef } from "react";
 import { revealLabel, type CommandId } from "../lib/commands";
 import { canPrint, isMobile, showDocumentMenu } from "../lib/platform";
+import { isPluginCommandId, menuItemsFor } from "../lib/plugins/registry";
+import { listedPluginCommands } from "../lib/plugins/uiStore";
 import { comparedTabId, tabMenu, tabsToRight } from "../lib/tabMenu";
 import { isFileTab } from "../lib/tabs";
 import * as ws from "../lib/workspace";
@@ -9,6 +11,7 @@ import type { WorkspaceApi } from "./useWorkspace";
 type TabMenuActions = {
   onCommand: (id: CommandId) => void;
   onCompare: (leftId: string, rightId: string) => void;
+  onPluginCommand: (id: string, tabId: string) => void;
 };
 
 export function useTabMenu({ workspaceRef, selectTab, closeTabs }: WorkspaceApi, actions: TabMenuActions) {
@@ -35,10 +38,13 @@ export function useTabMenu({ workspaceRef, selectTab, closeTabs }: WorkspaceApi,
         revealLabel,
         canPrint,
         canSplit: current.panes.length < ws.MAX_PANES,
+        pluginItems: menuItemsFor(listedPluginCommands(), "tab", tab.kind),
       });
       void showDocumentMenu(spec, point, (id) => {
         const compared = comparedTabId(id);
-        if (compared) {
+        if (isPluginCommandId(id)) {
+          latest.current.onPluginCommand(id, tabId);
+        } else if (compared) {
           latest.current.onCompare(tabId, compared);
         } else if (id === "closeOtherTabs") {
           void closeTabs(paneTabIds.filter((other) => other !== tabId));

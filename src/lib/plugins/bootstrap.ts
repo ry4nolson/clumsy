@@ -1,0 +1,108 @@
+export const bootstrapSource = `(function (host, hostRandomId, hostLog) {
+  "use strict";
+  const call = (method, ...args) => host(method, JSON.stringify(args)).then((text) => JSON.parse(text));
+  const quiet = (method, ...args) => call(method, ...args).then(() => undefined);
+  const handlers = new Map();
+  let progressCount = 0;
+
+  const show = (value) => {
+    if (typeof value === "string") return value;
+    if (value instanceof Error) return value.stack ? String(value) + "\\n" + value.stack : String(value);
+    try {
+      const text = JSON.stringify(value);
+      return text === undefined ? String(value) : text;
+    } catch (error) {
+      return String(value);
+    }
+  };
+  const logger = (level) => (...values) => hostLog(level, values.map(show).join(" "));
+  const report = (error) => hostLog("error", show(error));
+
+  const response = (raw) => Object.freeze({
+    status: raw.status,
+    headers: Object.freeze(raw.headers),
+    text: () => raw.body,
+    json: () => JSON.parse(raw.body),
+  });
+
+  const clumsy = {
+    commands: {
+      register(id, run) {
+        if (typeof id !== "string" || typeof run !== "function") {
+          throw new TypeError("clumsy.commands.register takes a command id and a function");
+        }
+        handlers.set(id, run);
+      },
+    },
+    document: {
+      content: (key) => call("document.content", key),
+      fingerprint: (key) => call("document.fingerprint", key),
+    },
+    wait: (ms) => quiet("wait", ms),
+    randomId: () => hostRandomId(),
+    http: {
+      request: (options) => call("http.request", options).then(response),
+    },
+    ui: {
+      message: (text) => quiet("ui.message", text),
+      confirm: (text, action) => call("ui.confirm", text, action),
+      form: (spec) => call("ui.form", spec),
+      progress(label) {
+        const id = "progress-" + ++progressCount;
+        const started = quiet("ui.progress", id, label);
+        started.catch(report);
+        let finished = false;
+        return Object.freeze({
+          done() {
+            if (!finished) {
+              finished = true;
+              started.then(() => quiet("ui.progress.done", id)).catch(() => undefined);
+            }
+          },
+        });
+      },
+      bar(key, bar) {
+        quiet("ui.bar", key, bar === undefined ? null : bar).catch(report);
+      },
+    },
+    storage: {
+      get: (name) => call("storage.get", name),
+      set: (name, value) => quiet("storage.set", name, value === undefined ? null : value),
+    },
+    openExternal: (url) => quiet("openExternal", url),
+  };
+
+  const freeze = (value) => {
+    for (const key of Object.keys(value)) {
+      if (typeof value[key] === "object") freeze(value[key]);
+    }
+    return Object.freeze(value);
+  };
+
+  Object.defineProperty(globalThis, "clumsy", { value: freeze(clumsy), enumerable: true });
+  Object.defineProperty(globalThis, "console", {
+    value: Object.freeze({ log: logger("log"), info: logger("info"), debug: logger("log"), warn: logger("warn"), error: logger("error") }),
+  });
+
+  return {
+    commands: () => JSON.stringify([...handlers.keys()]),
+    surface: () => {
+      const names = [];
+      const walk = (value, prefix) => {
+        for (const key of Object.keys(value)) {
+          if (typeof value[key] === "function") names.push(prefix + key);
+          else walk(value[key], prefix + key + ".");
+        }
+      };
+      walk(clumsy, "");
+      return JSON.stringify(names.sort());
+    },
+    run: (id, contextText) => {
+      const handler = handlers.get(id);
+      if (!handler) {
+        return Promise.reject(new Error("This plugin didn't register the command “" + id + "”."));
+      }
+      return new Promise((resolve) => resolve(handler(JSON.parse(contextText)))).then(() => undefined);
+    },
+  };
+})`;

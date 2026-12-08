@@ -2,6 +2,7 @@ import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { acceleratorFor, commandById, contentAvailable, documentAvailable, needsContent, platformSupports, themeCommandId, type Command, type CommandId, type MenuName, type PlatformAbilities } from "./commands";
 import { arrangeCommands } from "./markupArrange";
+import { type PluginCommandId, type PluginMenuGroup, type TabKind, whenMatches } from "./plugins/registry";
 import type { RecentEntry } from "./recent";
 import { themeChoices, type ThemeChoice } from "./themes";
 import type { ScrollModeName, SpreadModeName, ViewModes } from "./viewModes";
@@ -203,6 +204,7 @@ export const menuLayout: Array<[MenuName, Slot[]]> = [
       "flattenForm",
     ],
   ],
+  ["Plugins", ["managePlugins", "installPlugin", "-", "loadPluginFolder", "reloadPlugins"]],
   [
     "Window",
     [
@@ -305,12 +307,14 @@ export type AppMenu = {
   popup: (x: number, y: number) => Promise<void>;
   setState: (state: MenuState) => Promise<void>;
   setRecent: (entries: RecentEntry[]) => Promise<void>;
+  setPlugins: (groups: PluginMenuGroup[], kind: TabKind) => Promise<void>;
 };
 
 type MenuCallbacks = {
   onCommand: (id: CommandId) => void;
   onOpenRecent: (entry: RecentEntry) => void;
   onClearRecent: () => void;
+  onPluginCommand: (id: PluginCommandId) => void;
   platform: PlatformAbilities;
   popup: boolean;
   ownsAppMenu: () => Promise<boolean>;
@@ -385,8 +389,12 @@ export async function installAppMenu(callbacks: MenuCallbacks): Promise<AppMenu>
   };
   const [[, appSlots], ...documentMenus] = menuLayout;
   const submenus = [];
+  let pluginsMenu: Submenu | null = null;
+  let pluginItems = 0;
   for (const [name, slots] of callbacks.popup ? documentMenus : menuLayout) {
-    submenus.push(await Submenu.new({ text: name, items: await itemsFor(slots) }));
+    const submenu = await Submenu.new({ text: name, items: await itemsFor(slots) });
+    pluginsMenu = name === "Plugins" ? submenu : pluginsMenu;
+    submenus.push(submenu);
   }
   const appItems = callbacks.popup ? [await slotItem("-"), ...(await itemsFor(appSlots))] : [];
   const menu = await Menu.new({ items: [...submenus, ...appItems] });
@@ -413,6 +421,27 @@ export async function installAppMenu(callbacks: MenuCallbacks): Promise<AppMenu>
         checkItems.get("toggleDocumentMap")?.setEnabled(state.documentMapAvailable),
         ...[...checkItems].map(([id, item]) => item.setChecked(checked.has(id))),
       ]);
+    },
+    async setPlugins(groups, kind) {
+      if (!pluginsMenu) {
+        return;
+      }
+      const existing = await pluginsMenu.items();
+      for (const item of existing.slice(existing.length - pluginItems)) {
+        await pluginsMenu.remove(item);
+      }
+      const items = [];
+      for (const group of groups) {
+        items.push(await PredefinedMenuItem.new({ item: "Separator" }));
+        items.push(await MenuItem.new({ text: group.name, enabled: false }));
+        for (const { id, label, when } of group.items) {
+          items.push(await MenuItem.new({ text: label, enabled: whenMatches(when, kind), action: () => callbacks.onPluginCommand(id) }));
+        }
+      }
+      pluginItems = items.length;
+      if (items.length) {
+        await pluginsMenu.append(items);
+      }
     },
     async setRecent(entries) {
       for (const item of await recentMenu.items()) {
