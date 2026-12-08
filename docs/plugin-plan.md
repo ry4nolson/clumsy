@@ -79,7 +79,7 @@ What in the code helps, and what's in the way:
 
 Parsed by a cleaner like the tool chest's: unknown keys dropped, bad values refused with a readable reason.
 
-The `auth` block is an illustration. The service the first plugin talks to has no sign-in for a desktop app yet; see Network and sign-in.
+The addresses in the `auth` block are placeholders. See Network and sign-in for the kinds.
 
 ### Runtime
 
@@ -169,7 +169,8 @@ clumsy.openExternal(url: string): Promise<void>   // https, the plugin's hosts o
 
 - `plugin_http.rs`: `reqwest` moves to all desktop targets. Each request is checked against the calling plugin's approved hosts in Rust, not in the page. Https only, redirects followed only to approved hosts, a timeout, and a response size cap.
 - `plugin_auth.rs`: sign-in happens in the system browser and comes back to a loopback address (`http://127.0.0.1:<port>/callback`), so phase 1 needs no URL scheme. Tokens go in the OS credential store (Keychain, Windows Credential Manager, Secret Service) under the plugin's id, and refresh happens in Rust. With `auth: true` on a request, Rust adds the header. Plugin code can't read the token.
-- Sign-in kinds, built as plugins need them: `password` (a user name and password exchanged at the service's token address for a token), `oauth-pkce` (authorization code with PKCE), `browser-token` (a page on the service's own site, where the person is already signed in, hands a token to the loopback address; a single-use token is used and thrown away, never stored), `api-key` (pasted once into a native prompt), or none.
+- Sign-in kinds, built as plugins need them: `oauth-pkce` (the standard for desktop apps, RFC 8252: the system browser, an authorization code with PKCE, a loopback redirect, then an access token and a refresh token), `password` (a user name and password exchanged at the service's token address for a token), `browser-token` (a page on the service's own site, where the person is already signed in, hands a token to the loopback address; a single-use token is used and thrown away, never stored), `api-key` (pasted once into a native prompt), or none.
+- With `oauth-pkce` nothing is typed into Clumsy. The refresh token goes in the OS credential store and Rust renews the access token on its own, so people sign in once. Clumsy is a public client: it holds no secret, which is what PKCE is for. The loopback listener takes one request, checks `state`, and closes.
 - The `password` prompt is native, drawn by Rust, and names the host it will send to. The password goes to the manifest's token address on an approved host over https and nowhere else: not to plugin code, not to the page, not to disk. Only the token is kept, and when it expires Clumsy asks again.
 - **Where the first plugin stands.** FSG Docs' web app signs in through the browser, and a desktop app can't use a browser's sign-in, so Clumsy needs a credential of its own. Decisions 11 has three ways to get one. Clumsy must not borrow the browser's cookie or pose as the web app to get around any of them. The details are in the project's private notes.
 - The webview's CSP doesn't change.
@@ -306,9 +307,9 @@ FSG's users are on Windows, so phase 1 isn't done until it's been clicked throug
 11. **How Send for Signing signs in.** Three ways:
     - **A user name and password.** Clumsy asks in a native prompt and trades them for a token. Works with any service that issues tokens that way, with nothing new built on the service's side, and the token is a real session, so it covers phase 2's browsing too. The cost is that people type a work password into Clumsy, and some won't know theirs if they normally sign in another way.
     - **An upload ticket.** Clumsy opens a page in the service's web app, where the person is already signed in. The page shows what's about to be sent and, on a click, asks the service for a ticket good for creating one document and uploading one file, once, for a few minutes. It hands the ticket to Clumsy's loopback address. Nothing is stored and the ticket can't read anything.
-    - **A desktop sign-in.** A real session for the person, kept in the OS credential store. A bigger ask of the service.
+    - **The standard desktop sign-in (`oauth-pkce`).** The system browser, PKCE, and a loopback redirect. Nothing is typed into Clumsy, the person signs in the way they always do, and a refresh token means they do it once. Needs the service's identity provider to support it and to register Clumsy as a public client.
 
-    Lean: start with whichever the service can do today, behind the same `auth` calls, so a better one can replace it later without the plugin changing. Which one FSG Docs uses is in the private notes.
+    Lean: `oauth-pkce` wherever the service has it. `password` only as a bridge for a service that doesn't yet, and the ticket only if neither is possible. All three sit behind the same `auth` calls, so changing kinds changes one line of the plugin's manifest. Which one FSG Docs uses is in the private notes.
 
 ## Done when
 
