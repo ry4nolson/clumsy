@@ -1,6 +1,6 @@
 # Mobile release plan
 
-Written 2026-12-08, after v0.30.0. Nothing here has shipped yet except phase 0, which waits in a draft PR.
+Written 2026-12-08, after v0.30.0. Phase 0 and the App Store encryption declaration from phase 4 are done (PR #56); nothing else here has shipped yet.
 
 ## What this is
 
@@ -29,7 +29,7 @@ Decided already:
 - **Release workflow:** the `android` and `ios` jobs have `continue-on-error: true`, so a release goes out fine with either one broken.
 - **Tests:** the only mobile-specific automated test is `tests/touchEdit.test.ts`. Pull request CI builds both platforms.
 
-## Phase 0: floor (PR #56, draft)
+## Phase 0: floor (done, PR #56)
 
 Android 15 is set in both `bundle.android.minSdkVersion` (`tauri.conf.json`) and `minSdk` (`app/build.gradle.kts`). It's a draft so it doesn't cut a release by itself: stack the next change that releases on top of it.
 
@@ -98,7 +98,7 @@ Most of this needs Ryan's accounts and can't be done from the repo.
 - An App Store listing in App Store Connect (the TestFlight app record already exists).
 - Screenshots for iPhone and iPad sizes.
 - Privacy labels: no data collected.
-- Export compliance: Clumsy encrypts PDFs with AES when a user sets a password, which counts as encryption. Answer the question once and add `ITSAppUsesNonExemptEncryption` to `src-tauri/Info.ios.plist` with the matching value, so uploads stop asking.
+- Export compliance: Clumsy encrypts PDFs with AES-256 in its own code (pdf-lib) when a user sets a password, so the answer is "standard encryption algorithms instead of, or in addition to, Apple's". `ITSAppUsesNonExemptEncryption` is `true` in `src-tauri/Info.ios.plist` (PR #56). App Store Connect may still ask about France; add `ITSEncryptionExportComplianceCode` if Apple issues a code.
 - App Review. Things likely to come up: the app must work without a sign-in (it does), and it can't point people to outside payment for digital goods (the website's optional support checkout isn't in the app; keep it that way).
 
 Updates come from the stores, so neither app needs its own updater. Sideloaded APK users still have no update path; a later, optional step is to let the existing GitHub releases check (`src/lib/updates.ts`) run on Android and offer the download page, the way Windows and Linux do.
