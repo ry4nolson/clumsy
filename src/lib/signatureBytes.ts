@@ -22,7 +22,7 @@ function indexOfBytes(bytes: Uint8Array, needle: number[], from = 0) {
   return -1;
 }
 
-export const mayHaveSignatures = (bytes: Uint8Array) => indexOfBytes(bytes, BYTE_RANGE_KEY) >= 0;
+export const mayHaveSignatures = (bytes: Uint8Array) => bytes.byteLength > 0 && indexOfBytes(bytes, BYTE_RANGE_KEY) >= 0;
 
 export type RevisionEnd = { marker: number; end: number };
 

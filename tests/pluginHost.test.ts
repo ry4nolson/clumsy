@@ -73,6 +73,25 @@ describe("plugin host", () => {
     await second;
   });
 
+  it("asks a source's handler and hands back its answer", async () => {
+    const { host, workers } = setup();
+    const asked = host.ask("p", "docs", "list", { folder: null, query: "", cursor: null });
+    const known = host.sources("p");
+    await flush();
+    workers[0].emit({ type: "ready", commands: [], sources: [{ id: "docs", save: true }] });
+    await flush();
+    expect(await known).toEqual([{ id: "docs", save: true }]);
+    const ask = lastOf(workers[0], "ask") as Extract<PluginWorkerRequest, { op: "ask" }>;
+    expect(ask).toMatchObject({ source: "docs", method: "list", request: { folder: null, query: "", cursor: null } });
+    expect(host.running("p")).toBe(1);
+    workers[0].emit({ type: "done", run: ask.run, value: { items: [] } });
+    expect(await asked).toEqual({ items: [] });
+    const failing = host.ask("p", "docs", "open", { ref: "1" });
+    await flush();
+    workers[0].emit({ type: "done", run: (lastOf(workers[0], "ask") as { run: number }).run, error: "No such document" });
+    await expect(failing).rejects.toThrow("No such document");
+  });
+
   it("answers allowed calls and refuses the rest before they reach a handler", async () => {
     const { host, hooks, workers } = setup({ grant: () => ({ permissions: ["storage"], hosts: [] }) });
     void host.run("p", "go", {}).catch(() => undefined);

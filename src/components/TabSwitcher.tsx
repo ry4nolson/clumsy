@@ -1,5 +1,5 @@
 import { useId, useRef } from "react";
-import { ChevronDown, FileCode2, FileLock, FileText, House, LoaderCircle, X } from "lucide-react";
+import { ChevronDown, CloudDownload, FileCode2, FileLock, FileText, House, LoaderCircle, X } from "lucide-react";
 import type { TabItem } from "../lib/tabs";
 
 export function TabIcon({ tab, size = 14 }: { tab: TabItem; size?: number }) {
@@ -11,6 +11,9 @@ export function TabIcon({ tab, size = 14 }: { tab: TabItem; size?: number }) {
   }
   if (tab.locked) {
     return <FileLock size={size} aria-label="Password protected" />;
+  }
+  if (tab.remote) {
+    return <CloudDownload size={size} aria-label="Opened by a plugin" />;
   }
   return tab.kind === "markdown" ? <FileCode2 size={size} /> : <FileText size={size} />;
 }

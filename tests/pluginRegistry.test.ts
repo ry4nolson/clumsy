@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { commandById, commands } from "../src/lib/commands";
 import { documentMenu, type MenuContext } from "../src/lib/documentMenu";
 import { layoutCommands, menuLayout } from "../src/lib/menu";
-import { hostMethods, type HostMethodName, publicMethods, refusal } from "../src/lib/plugins/hostApi";
+import { hostMethods, type HostMethodName, linkRefusal, publicMethods, refusal } from "../src/lib/plugins/hostApi";
 import { permissionNames } from "../src/lib/plugins/manifest";
 import { commandsIn, isPluginCommandId, type ListedPlugin, menuGroups, menuItemsFor, paletteEntries, parsePluginCommand, pluginCommandId, pluginCommands, pluginEntry, whenMatches } from "../src/lib/plugins/registry";
 import { tabMenu } from "../src/lib/tabMenu";
@@ -94,18 +94,37 @@ describe("generated commands", () => {
   });
 });
 
+describe("sign-in state", () => {
+  const auth = { kind: "oauth-pkce", authorizeUrl: "https://id.example.com/authorize", tokenUrl: "https://id.example.com/token", clientId: "clumsy", hosts: ["api.example.com"] };
+  const manifest = { id: "com.example.hello", name: "Hello", version: "1.0.0", publisher: "Example", api: 1, permissions: ["auth"], hosts: ["api.example.com"], auth };
+  const listed = { id: manifest.id, manifest, enabled: true, folder: null, grants: [], permissions: ["auth"], hosts: ["api.example.com"], problem: null };
+
+  it("reads as signed in only when Clumsy says so and the plugin may sign in", () => {
+    expect(pluginEntry({ ...listed, signedIn: true }).signedIn).toBe(true);
+    expect(pluginEntry(listed).signedIn).toBe(false);
+    const unapproved = pluginEntry({ ...listed, permissions: [], signedIn: true });
+    expect([unapproved.signedIn, unapproved.permissions]).toEqual([false, []]);
+  });
+});
+
 describe("host API", () => {
   const everything = { permissions: [...permissionNames], hosts: ["api.example.com"] };
   const names = Object.keys(hostMethods) as HostMethodName[];
 
   it("has the surface this version documents", () => {
     expect(publicMethods()).toEqual([
+      "auth.signIn",
+      "auth.signOut",
+      "auth.status",
       "commands.register",
       "document.content",
       "document.fingerprint",
       "http.request",
+      "links.register",
       "openExternal",
       "randomId",
+      "sources.open",
+      "sources.register",
       "storage.get",
       "storage.set",
       "ui.bar",
@@ -115,6 +134,19 @@ describe("host API", () => {
       "ui.progress",
       "wait",
     ]);
+  });
+
+  it("lets a link only read, open from its sources, check sign-in, and show a message", () => {
+    for (const allowed of ["http.request", "auth.status", "ui.message", "ui.progress", "storage.get", "sources.open"]) {
+      expect(linkRefusal(allowed, [{ url: "https://api.example.com/" }])).toBeNull();
+    }
+    for (const refused of ["document.content", "document.fingerprint", "storage.set", "ui.form", "ui.confirm", "ui.bar", "openExternal", "auth.signIn", "auth.signOut", "nope"]) {
+      expect(linkRefusal(refused, [])).toContain("from a link");
+    }
+    expect(linkRefusal("http.request", [{ url: "https://api.example.com/", method: "get" }])).toBeNull();
+    for (const options of [{ method: "POST" }, { method: "PUT" }, { body: "x" }, { multipart: [] }]) {
+      expect(linkRefusal("http.request", [{ url: "https://api.example.com/", ...options }])).toContain("GET");
+    }
   });
 
   it("refuses every method without its permission", () => {
@@ -134,7 +166,7 @@ describe("host API", () => {
   });
 
   it("refuses everything that reaches outside the sandbox once no command someone ran is in progress", () => {
-    const local = ["commands.register", "wait", "randomId", "ui.progress.done"];
+    const local = ["commands.register", "sources.register", "links.register", "wait", "randomId", "ui.progress.done"];
     for (const name of Object.keys(hostMethods) as HostMethodName[]) {
       if (local.includes(name)) {
         expect(refusal(name, everything, false)).toBeNull();
@@ -145,7 +177,7 @@ describe("host API", () => {
   });
 
   it("refuses methods that don't exist", () => {
-    expect(refusal("auth.signIn", everything, true)).toContain("doesn't exist");
+    expect(refusal("auth.token", everything, true)).toContain("doesn't exist");
     expect(refusal("constructor", everything, true)).toContain("doesn't exist");
   });
 });

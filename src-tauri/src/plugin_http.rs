@@ -31,6 +31,12 @@ pub struct HttpRequest {
     headers: BTreeMap<String, String>,
     #[serde(default)]
     multipart: Option<Vec<Part>>,
+    #[serde(default)]
+    auth: bool,
+    #[serde(default)]
+    download: bool,
+    #[serde(default)]
+    blob: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -38,6 +44,17 @@ pub struct HttpResponse {
     status: u16,
     headers: BTreeMap<String, String>,
     body: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    content: Option<crate::plugin_blobs::Handle>,
+}
+
+pub fn may_send_files(permissions: &[String]) -> bool {
+    permissions.iter().any(|permission| permission == "document.send" || permission == "sources")
+}
+
+#[cfg(desktop)]
+fn sha256_hex(bytes: &[u8]) -> String {
+    ring::digest::digest(&ring::digest::SHA256, bytes).as_ref().iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 pub fn method_name(method: Option<&str>) -> Result<&'static str, String> {
@@ -105,11 +122,27 @@ fn boundary() -> String {
 }
 
 #[cfg(desktop)]
-fn client(hosts: Vec<String>) -> Result<reqwest::Client, String> {
-    use std::time::Duration;
+pub fn ensure_tls() {
     if rustls::crypto::CryptoProvider::get_default().is_none() {
         let _ = rustls::crypto::ring::default_provider().install_default();
     }
+}
+
+pub fn signed_headers(mut headers: Vec<(String, String)>, token: Option<String>) -> Result<Vec<(String, String)>, String> {
+    let Some(token) = token else {
+        return Ok(headers);
+    };
+    if headers.iter().any(|(name, _)| name == "authorization") {
+        return Err("A signed-in request can't set its own “authorization” header.".into());
+    }
+    headers.push(("authorization".into(), format!("Bearer {token}")));
+    Ok(headers)
+}
+
+#[cfg(desktop)]
+fn client(hosts: Vec<String>) -> Result<reqwest::Client, String> {
+    use std::time::Duration;
+    ensure_tls();
     let redirects = reqwest::redirect::Policy::custom(move |attempt| {
         if attempt.previous().len() >= MAX_REDIRECTS {
             attempt.error("too many redirects")
@@ -147,18 +180,32 @@ pub async fn plugin_http_request(app: AppHandle, window: Window, request: Reques
     let encoded = header(&request, "x-request").ok_or("Missing request")?;
     let decoded = percent_decode_str(encoded).decode_utf8().map_err(|err| err.to_string())?;
     let described: HttpRequest = serde_json::from_str(&decoded).map_err(|err| err.to_string())?;
-    let bytes = if header(&request, "x-body") == Some("none") { Vec::new() } else { uploads::body(&app, &request)?.into_owned() };
+    let bytes = match (&described.blob, header(&request, "x-body") == Some("none")) {
+        (Some(blob), true) if described.multipart.is_none() => crate::plugin_runs::download(&app, &window, &id, blob)?.as_ref().clone(),
+        (Some(_), _) => return Err("A request sends a download as its whole body, with nothing else.".into()),
+        (None, true) => Vec::new(),
+        (None, false) => uploads::body(&app, &request)?.into_owned(),
+    };
 
     let granted = plugins::grant(&app, &id)?;
     let sends_file = described.multipart.iter().flatten().any(|part| matches!(part, Part::File { .. }));
-    if sends_file && !granted.permissions.iter().any(|permission| permission == "document.send") {
+    if sends_file && !may_send_files(&granted.permissions) {
         return Err("This plugin doesn't have the “document.send” permission.".into());
     }
     let hosts = granted.hosts;
     let url = crate::plugin_hosts::approved_url(&described.url, &hosts)?;
     let method = method_name(described.method.as_deref())?;
+    if method != "GET" || !bytes.is_empty() || described.multipart.is_some() {
+        crate::plugin_runs::running_fully(&app, &window, &id).map_err(|_| "A plugin can only make GET requests from a link.".to_string())?;
+    }
+    let token = match (described.auth, &granted.auth) {
+        (false, _) => None,
+        (true, Some(auth)) if url.host_str().is_some_and(|host| auth.hosts.iter().any(|signed| signed == host)) => Some(crate::plugin_auth::bearer(&app, &id, auth).await?),
+        (true, Some(_)) => return Err(format!("This plugin's sign-in isn't for {}, so a request there can't set auth.", url.host_str().unwrap_or_default())),
+        (true, None) => return Err("A signed-in request needs the “auth” permission.".into()),
+    };
     let mut builder = client(hosts)?.request(reqwest::Method::from_bytes(method.as_bytes()).map_err(|err| err.to_string())?, url);
-    for (name, value) in checked_headers(&described.headers)? {
+    for (name, value) in signed_headers(checked_headers(&described.headers)?, token)? {
         builder = builder.header(name, value);
     }
     let builder = match &described.multipart {
@@ -172,14 +219,25 @@ pub async fn plugin_http_request(app: AppHandle, window: Window, request: Reques
     let mut response = builder.send().await.map_err(failure)?;
     let status = response.status().as_u16();
     let headers = response.headers().iter().filter_map(|(name, value)| Some((name.as_str().to_string(), value.to_str().ok()?.to_string()))).collect();
+    let mut downloading = described.download.then(|| crate::plugin_runs::downloading(&app, &window, &id));
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(failure)? {
-        if body.len() + chunk.len() > MAX_RESPONSE {
-            return Err("The response was larger than 8 MB.".into());
+        let fits = match downloading.as_mut() {
+            Some(held) => held.grow(chunk.len()),
+            None => body.len() + chunk.len() <= MAX_RESPONSE,
+        };
+        if !fits {
+            return Err(if downloading.is_some() { "The download was too large, or this plugin is holding too many downloads.".into() } else { "The response was larger than 8 MB.".into() });
         }
         body.extend_from_slice(&chunk);
     }
-    Ok(HttpResponse { status, headers, body: String::from_utf8_lossy(&body).into_owned() })
+    let Some(held) = downloading else {
+        return Ok(HttpResponse { status, headers, body: String::from_utf8_lossy(&body).into_owned(), content: None });
+    };
+    let (size, sha256) = (body.len(), sha256_hex(&body));
+    let content_type = headers.get("content-type").cloned().unwrap_or_default();
+    let blob = held.keep(body)?;
+    Ok(HttpResponse { status, headers, body: String::new(), content: Some(crate::plugin_blobs::Handle { id: blob, size, sha256, content_type }) })
 }
 
 #[cfg(test)]
@@ -201,6 +259,23 @@ mod tests {
         assert!(checked_headers(&headers("Host", "evil.test")).is_err());
         assert!(checked_headers(&headers("X-Note", "a\r\nHost: evil.test")).is_err());
         assert!(checked_headers(&headers("X Note", "a")).is_err());
+    }
+
+    #[test]
+    fn a_signed_in_request_carries_only_the_token_clumsy_holds() {
+        let plain = vec![("accept".to_string(), "application/json".to_string())];
+        assert_eq!(signed_headers(plain.clone(), None).unwrap(), plain);
+        assert_eq!(signed_headers(plain.clone(), Some("abc".into())).unwrap()[1], ("authorization".to_string(), "Bearer abc".to_string()));
+        let own = checked_headers(&BTreeMap::from([("Authorization".to_string(), "Bearer mine".to_string())])).unwrap();
+        assert!(signed_headers(own.clone(), Some("abc".into())).is_err());
+        assert_eq!(signed_headers(own.clone(), None).unwrap(), own);
+    }
+
+    #[test]
+    fn a_source_may_send_its_own_documents_back_without_leave_to_send_every_document() {
+        let names = |list: &[&str]| list.iter().map(|name| name.to_string()).collect::<Vec<_>>();
+        assert!(may_send_files(&names(&["document.send"])) && may_send_files(&names(&["ui", "sources"])));
+        assert!(!may_send_files(&names(&["ui", "storage", "document.read"])));
     }
 
     #[test]

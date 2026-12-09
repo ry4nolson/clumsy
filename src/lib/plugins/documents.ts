@@ -6,6 +6,7 @@ import { mayHaveSignatures } from "../signatureBytes";
 import { type FileTab, isFileTab } from "../tabs";
 import { encodeText } from "../textFile";
 import { sha256Hex } from "./httpRequest";
+import { remoteKeyText } from "./sources";
 
 export type DocumentInfo = {
   key: string;
@@ -18,6 +19,7 @@ export type DocumentInfo = {
   hasForm: boolean;
   hasAttachments: boolean;
   hasScripts: boolean;
+  remote?: { source: string; ref: string };
 };
 
 const SALT_KEY = "clumsy.pluginSalt";
@@ -32,8 +34,15 @@ function installSalt() {
   return made;
 }
 
-export const documentKey = (pluginId: string, tab: FileTab) =>
-  tab.path ? sha256Hex(new TextEncoder().encode(`${installSalt()}\n${pluginId}\n${tab.path}`)) : Promise.resolve(`tab:${tab.id}`);
+const ownRemote = (pluginId: string, tab: FileTab) => (!tab.path && tab.remote?.pluginId === pluginId ? tab.remote : null);
+
+export function documentKey(pluginId: string, tab: FileTab) {
+  const remote = ownRemote(pluginId, tab);
+  if (remote) {
+    return sha256Hex(new TextEncoder().encode(remoteKeyText(installSalt(), remote)));
+  }
+  return tab.path ? sha256Hex(new TextEncoder().encode(`${installSalt()}\n${pluginId}\n${tab.path}`)) : Promise.resolve(`tab:${tab.id}`);
+}
 
 const fileTab = (api: WorkspaceApi, tabId: string) => {
   const tab = api.workspaceRef.current.tabs[tabId];
@@ -47,7 +56,8 @@ export async function documentInfo(api: WorkspaceApi, pluginId: string, tabId: s
   if (!tab) {
     return null;
   }
-  const base = { key: await documentKey(pluginId, tab), name: tab.name, edited: api.hasUnsavedChanges(tab) };
+  const remote = ownRemote(pluginId, tab);
+  const base = { key: await documentKey(pluginId, tab), name: tab.name, edited: api.hasUnsavedChanges(tab), ...(remote ? { remote: { source: remote.source, ref: remote.ref } } : {}) };
   if (tab.kind === "markdown") {
     return { ...base, kind: "markdown", pageCount: 0, signed: false, protected: false, hasForm: false, hasAttachments: false, hasScripts: false };
   }

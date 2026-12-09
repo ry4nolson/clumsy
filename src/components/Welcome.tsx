@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FileText, FolderOpen, Info, X } from "lucide-react";
+import { FileText, FolderOpen, Info, Plug, X } from "lucide-react";
 import appIcon from "../../src-tauri/icons/128x128@2x.png";
 import { isMobile } from "../lib/platform";
 import { formatRelativeTime, type RecentEntry } from "../lib/recent";
@@ -15,9 +15,11 @@ export type WelcomeProps = {
   onRemoveRecent: (entry: RecentEntry) => void;
   onClearRecent: () => void;
   onAbout: () => void;
+  sources?: Array<{ id: string; label: string }>;
+  onOpenFrom?: (id: string) => void;
 };
 
-export function Welcome({ loading, shortcut, recent, onOpen, onOpenRecent, onRemoveRecent, onClearRecent, onAbout }: WelcomeProps) {
+export function Welcome({ loading, shortcut, recent, onOpen, onOpenRecent, onRemoveRecent, onClearRecent, onAbout, sources = [], onOpenFrom }: WelcomeProps) {
   const [expanded, setExpanded] = useState(false);
   const now = Date.now();
   const visible = recent && (expanded ? recent : recent.slice(0, COLLAPSED_COUNT));
@@ -92,6 +94,17 @@ export function Welcome({ loading, shortcut, recent, onOpen, onOpenRecent, onRem
               <button type="button" className="link-button welcome-more" onClick={() => setExpanded(!expanded)}>
                 {expanded ? "Show fewer" : `More… (${recent.length - COLLAPSED_COUNT})`}
               </button>
+            )}
+            {sources.length > 0 && (
+              <div className="welcome-sources">
+                <h2>Open From</h2>
+                {sources.map((source) => (
+                  <button key={source.id} type="button" className="welcome-action" onClick={() => onOpenFrom?.(source.id)} disabled={loading}>
+                    <Plug size={16} />
+                    {source.label}…
+                  </button>
+                ))}
+              </div>
             )}
           </section>
         )}

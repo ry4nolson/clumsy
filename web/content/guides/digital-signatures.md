@@ -34,7 +34,7 @@ You need a signing certificate. Clumsy uses one you already have: in your Keycha
 
 Tools > Sign Digitally opens a sheet with:
 
-- **Certificate**: which identity to sign with.
+- **Certificate**: which identity to sign with. Only certificates that can sign are offered, and with just one there's nothing to pick: the sheet says "Sign as" and its name. If others in your Keychain can't sign (expired, or issued for something else such as email or web servers), a line below the list counts them, and opens to show each one with the reason.
 - **Place**: an empty signature field if the document has one, the lower right of the current page, a box you draw yourself, or invisible, with nothing drawn on the page.
 - **Appearance**: one of your [saved signatures](/guides/signatures), or just your name.
 - **Reason** and **Location**, both optional.

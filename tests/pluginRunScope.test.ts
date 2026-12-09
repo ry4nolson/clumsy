@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRunScope, MAX_OPENED, plainText } from "../src/lib/plugins/runScope";
+import { createRunScope, MAX_OPENED, MAX_SOURCE_OPENS, plainText } from "../src/lib/plugins/runScope";
 
 describe("plugin run scope", () => {
   it("lets a plugin reach a document only while a command started on it runs", () => {
@@ -40,6 +40,41 @@ describe("plugin run scope", () => {
     expect(scope.mayOpen("q")).toBe(true);
     scope.idle("p");
     expect(scope.mayOpen("p")).toBe(true);
+    const tabs = Array.from({ length: MAX_SOURCE_OPENS + 1 }, () => scope.mayOpenTab("p"));
+    expect(tabs.filter(Boolean)).toHaveLength(MAX_SOURCE_OPENS);
+    scope.idle("p");
+    expect(scope.mayOpenTab("p")).toBe(true);
+  });
+
+  it("counts a plugin as only following a link until another run joins", () => {
+    const scope = createRunScope();
+    expect(scope.linkOnly("p")).toBe(false);
+    const link = scope.begin("p", true);
+    expect(scope.linkOnly("p")).toBe(true);
+    const command = scope.begin("p", false);
+    expect(scope.linkOnly("p")).toBe(false);
+    command();
+    command();
+    expect(scope.linkOnly("p")).toBe(true);
+    link();
+    expect(scope.linkOnly("p")).toBe(false);
+  });
+
+  it("knows when a plugin follows a link and waits until it has no runs", async () => {
+    const scope = createRunScope();
+    await scope.whenIdle("p");
+    const link = scope.begin("p", true);
+    const command = scope.begin("p", false);
+    expect(scope.linking("p") && scope.busy("p")).toBe(true);
+    let idle = false;
+    const waited = scope.whenIdle("p").then(() => (idle = true));
+    link();
+    expect(scope.linking("p")).toBe(false);
+    await Promise.resolve();
+    expect(idle).toBe(false);
+    command();
+    await waited;
+    expect(idle && !scope.busy("p")).toBe(true);
   });
 
   it("strips characters that hide or reorder text", () => {

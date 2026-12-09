@@ -4,6 +4,8 @@ import type { Protection } from "./protection";
 
 export type StartTab = { id: string; kind: "start" };
 
+export type Remote = { pluginId: string; source: string; ref: string; version: string | null; canSave: boolean; from: string };
+
 export type DocTab = {
   id: string;
   kind: "document";
@@ -17,6 +19,7 @@ export type DocTab = {
   carriedChanges: boolean;
   stamp: string | null;
   protection?: Protection;
+  remote?: Remote;
 };
 
 export type MarkdownMode = "rendered" | "source";
@@ -34,6 +37,7 @@ export type MarkdownDocTab = {
   view?: MarkdownViewState;
   carriedChanges: boolean;
   stamp: string | null;
+  remote?: Remote;
 };
 
 export type FileTab = DocTab | MarkdownDocTab;
@@ -42,7 +46,7 @@ export type Tab = StartTab | FileTab;
 
 export type AnyViewState = ViewState | MarkdownViewState;
 
-export type OpenOptions = { split?: boolean; view?: AnyViewState; carriedChanges?: boolean; allowDuplicate?: boolean; protection?: Protection };
+export type OpenOptions = { split?: boolean; view?: AnyViewState; carriedChanges?: boolean; allowDuplicate?: boolean; protection?: Protection; remote?: Remote };
 
 let tabCounter = 0;
 let paneCounter = 0;
@@ -53,7 +57,7 @@ export const createPaneId = () => `pane-${++paneCounter}`;
 
 export function createFileTab(
   source: DocumentSource,
-  options: Pick<OpenOptions, "view" | "carriedChanges" | "protection">,
+  options: Pick<OpenOptions, "view" | "carriedChanges" | "protection" | "remote">,
   replaces: string | null = null,
   returnTo: string | null = null,
 ): FileTab {
@@ -65,6 +69,7 @@ export function createFileTab(
     returnTo,
     carriedChanges: !!options.carriedChanges,
     stamp: source.stamp ?? null,
+    ...(options.remote && !source.path ? { remote: options.remote } : {}),
   };
   const { view } = options;
   return "text" in source
@@ -86,6 +91,7 @@ export type TabItem = {
   loading: boolean;
   modified: boolean;
   locked?: boolean;
+  remote?: boolean;
   tooltip?: string;
 };
 
@@ -95,13 +101,15 @@ export function tabItemFor(tab: Tab, snapshots: Record<string, { modified: boole
   }
   const locked = tab.kind === "document" && !!tab.protection;
   const location = tab.path ?? tab.name;
+  const notes = [location, ...(tab.remote ? [`From ${tab.remote.from} (plugin)`] : []), ...(locked ? ["Password protected"] : [])];
   return {
     id: tab.id,
     kind: tab.kind,
     title: tab.name,
-    tooltip: locked ? `${location}\nPassword protected` : location,
+    tooltip: notes.join("\n"),
     loading: !snapshots[tab.id]?.loaded,
     modified: isModified(tab, snapshots),
     locked,
+    ...(tab.remote ? { remote: true } : {}),
   };
 }

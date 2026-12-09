@@ -87,6 +87,14 @@
     },
     "android": {
       "minSdkVersion": 35
+    },
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux/clumsy.desktop"
+      },
+      "rpm": {
+        "desktopTemplate": "linux/clumsy.desktop"
+      }
     }
   },
   "plugins": {
@@ -96,6 +104,11 @@
         "https://github.com/ry4nolson/clumsy/releases/latest/download/latest.json"
       ],
       "requireSignedVersion": true
+    },
+    "deep-link": {
+      "desktop": {
+        "schemes": ["clumsy"]
+      }
     }
   }
 }

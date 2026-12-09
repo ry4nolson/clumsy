@@ -3,7 +3,7 @@ import type { SignaturePreview } from "../lib/editorManagers";
 import { docMdpWords } from "../lib/signatureStatus";
 import type { DocMdpPermission, EmptySignatureField, SigningIdentity } from "../lib/signatureTypes";
 import { cleanTimestampUrl, preselectedIdentity, type Rect, type TargetChoice } from "../lib/signingTarget";
-import { formatTime } from "./SignaturesList";
+import { SignCertificates } from "./SignCertificates";
 import { SignaturePath } from "./SignatureDialog";
 import "./Signatures.css";
 
@@ -51,30 +51,6 @@ function targetOf(request: SignSheetRequest, key: TargetKey): TargetChoice | nul
     return request.box && { kind: "box", ...request.box };
   }
   return key === "corner" ? { kind: "corner", ...request.corner } : { kind: "invisible", page: request.corner.page };
-}
-
-function IdentityChoice({ identity, checked, onChange }: { identity: SigningIdentity; checked: boolean; onChange: () => void }) {
-  const { certificate } = identity;
-  const details = [`Issued by ${certificate.issuer}`, `expires ${formatTime(certificate.notAfter)}`, identity.hardware ? "security key" : null].filter(Boolean).join(", ");
-  return (
-    <label className="radio">
-      <input type="radio" name="sign-identity" checked={checked} disabled={!identity.usable} onChange={onChange} />
-      <span className="sign-choice-text">
-        <span>{certificate.commonName}</span>
-        <span className="sign-choice-detail">{details}</span>
-        {identity.problems.map((problem) => (
-          <span key={problem} className="sign-choice-detail problem">
-            {problem}
-          </span>
-        ))}
-        {identity.warnings.map((warning) => (
-          <span key={warning} className="sign-choice-detail warning">
-            {warning}
-          </span>
-        ))}
-      </span>
-    </label>
-  );
 }
 
 export function SignDigitallyDialog({ request, hidden, onPlace, onSign, onClose }: SignDigitallyDialogProps) {
@@ -156,11 +132,7 @@ export function SignDigitallyDialog({ request, hidden, onPlace, onSign, onClose 
           </p>
           <div className="sign-form">
             <span className="label-form-name">Certificate</span>
-            <div className="sign-choices">
-              {request.identities.map((entry) => (
-                <IdentityChoice key={entry.fingerprint} identity={entry} checked={identity === entry.fingerprint} onChange={() => setIdentity(entry.fingerprint)} />
-              ))}
-            </div>
+            <SignCertificates identities={request.identities} selected={identity} verb={verb} onSelect={setIdentity} />
             <span className="label-form-name">Place</span>
             <div className="sign-choices">
               {request.emptyFields.map((field) => (

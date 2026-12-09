@@ -1,16 +1,30 @@
 use tauri::Url;
 
+pub fn local_port(host: &str) -> Option<u16> {
+    let port = host.strip_prefix("localhost:")?;
+    let plain = !port.is_empty() && port.len() <= 5 && !port.starts_with('0') && port.bytes().all(|byte| byte.is_ascii_digit());
+    port.parse().ok().filter(|_| plain)
+}
+
+pub fn is_local_host(host: &str) -> bool {
+    local_port(host).is_some()
+}
+
+fn named(url: &Url) -> Option<String> {
+    match (url.scheme(), url.host_str(), url.port()) {
+        ("https", Some(host), None) => Some(host.to_string()),
+        ("http", Some("localhost"), Some(port)) => Some(format!("localhost:{port}")),
+        _ => None,
+    }
+}
+
 pub fn host_approved(url: &Url, hosts: &[String]) -> bool {
-    url.scheme() == "https"
-        && url.username().is_empty()
-        && url.password().is_none()
-        && url.port().is_none()
-        && url.host_str().is_some_and(|host| hosts.iter().any(|approved| approved == host))
+    url.username().is_empty() && url.password().is_none() && named(url).is_some_and(|name| hosts.contains(&name))
 }
 
 pub fn approved_url(url: &str, hosts: &[String]) -> Result<Url, String> {
     let parsed = Url::parse(url).map_err(|_| format!("“{url}” isn't an address."))?;
-    if parsed.scheme() != "https" {
+    if named(&parsed).is_none() && parsed.scheme() != "https" {
         return Err("A plugin can only reach https addresses.".into());
     }
     if host_approved(&parsed, hosts) {
@@ -47,6 +61,20 @@ mod tests {
             assert!(approved_url(refused, &hosts()).is_err(), "{refused}");
         }
         assert!(approved_url("https://api.example.com/", &[]).is_err());
+    }
+
+    #[test]
+    fn a_program_on_this_computer_is_reached_only_by_its_exact_port() {
+        let local = vec!["localhost:8787".to_string()];
+        assert!(approved_url("http://localhost:8787/list?x=1", &local).is_ok());
+        for refused in ["http://localhost:8788/", "http://localhost/", "https://localhost:8787/", "http://127.0.0.1:8787/", "http://localhost.evil.test:8787/", "http://user@localhost:8787/", "http://api.example.com:8787/"] {
+            assert!(approved_url(refused, &local).is_err(), "{refused}");
+        }
+        assert!(approved_url("http://localhost:8787/", &hosts()).is_err());
+        assert_eq!(local_port("localhost:8787"), Some(8787));
+        for bad in ["localhost", "localhost:", "localhost:0", "localhost:080", "localhost:65536", "localhost:80a", "127.0.0.1:80", "example.com:80"] {
+            assert!(!is_local_host(bad), "{bad}");
+        }
     }
 
     #[test]

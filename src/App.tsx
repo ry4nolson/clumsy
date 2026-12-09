@@ -18,6 +18,7 @@ import { PluginSheets } from "./components/PluginSheets";
 import { usePlugins } from "./hooks/usePlugins";
 import { withoutPlugins } from "./lib/pluginFiles";
 import { isPluginCommandId, menuGroups, paletteEntries } from "./lib/plugins/registry";
+import { sourceEntries } from "./lib/plugins/sources";
 import type { SidebarTab } from "./components/Sidebar";
 import { TabContents } from "./components/TabContents";
 import { UpdateDialog } from "./components/UpdateDialog";
@@ -250,7 +251,7 @@ export default function App() {
     onShowTab: selectTab,
     onOpenRecent: openRecent,
     onArmTool: (id) => markupControls.chest.armById(id),
-    pluginItems: paletteEntries(plugins.commands, activeTab.kind),
+    pluginItems: [...paletteEntries(plugins.commands, activeTab.kind), ...sourceEntries(plugins.sources.list)],
     onPluginCommand: (id) => void plugins.run(id),
     onPreviewTheme: theme.preview,
   });
@@ -424,7 +425,7 @@ export default function App() {
       ...viewMenuState,
     },
     recentFiles,
-    { groups: menuGroups(plugins.commands), kind: activeTab.kind },
+    { groups: menuGroups(plugins.commands), kind: activeTab.kind, sources: plugins.sources.list.map(({ id, label }) => ({ id, label })) },
   );
 
   useKeyboardShortcuts(usesMacKeys, (id) => runCommandRef.current(id), (typing) => {
@@ -503,6 +504,8 @@ export default function App() {
             onRemoveRecent: (entry) => removeRecentFile(entry.path),
             onClearRecent: () => clearRecentFiles(),
             onAbout: () => openAbout("about"),
+            sources: plugins.sources.list,
+            onOpenFrom: (id) => void plugins.run(id),
           }}
           documentProps={{
             sidebarOpen,

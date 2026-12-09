@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanManifest, compareVersions, isPluginHost, isPluginId } from "../src/lib/plugins/manifest";
+import { cleanManifest, compareVersions, isLocalHost, isPluginHost, isPluginId } from "../src/lib/plugins/manifest";
 
 const base = { id: "com.example.hello", name: "Hello", version: "1.2.3", publisher: "Example", api: 1 };
 const reason = (value: unknown, appVersion?: string) => {
@@ -10,7 +10,7 @@ const reason = (value: unknown, appVersion?: string) => {
 describe("cleanManifest", () => {
   it("accepts a minimal manifest and fills the defaults", () => {
     const result = cleanManifest(base);
-    expect(result).toEqual({ ok: true, manifest: { ...base, minClumsy: null, permissions: [], hosts: [], commands: [] } });
+    expect(result).toEqual({ ok: true, manifest: { ...base, minClumsy: null, permissions: [], hosts: [], auth: null, commands: [], sources: [] } });
   });
 
   it("refuses garbage and missing fields", () => {
@@ -26,10 +26,66 @@ describe("cleanManifest", () => {
     }
   });
 
-  it("refuses unknown permissions, including auth for now", () => {
+  it("reads sources, which need the sources permission", () => {
+    const sources = [{ id: "docs", title: "Example\u202e Docs" }];
+    const result = cleanManifest({ ...base, permissions: ["sources"], contributes: { sources } });
+    expect(result.ok && result.manifest.sources).toEqual([{ id: "docs", title: "Example Docs" }]);
+    expect(reason({ ...base, contributes: { sources } })).toContain("sources");
+    const withSources = (list: unknown) => reason({ ...base, permissions: ["sources"], contributes: { sources: list } });
+    expect(withSources("docs")).toBeTruthy();
+    expect(withSources([{ id: "1docs", title: "Docs" }])).toContain("id");
+    expect(withSources([sources[0], sources[0]])).toContain("id");
+    expect(withSources([{ id: "docs", title: " " }])).toContain("title");
+    expect(withSources(Array.from({ length: 6 }, (_, index) => ({ id: `s${index}`, title: "Docs" })))).toContain("5");
+  });
+
+  it("takes a program on this computer as a host only by its port", () => {
+    for (const host of ["localhost:8787", "localhost:1", "localhost:65535"]) {
+      expect(isLocalHost(host)).toBe(true);
+      expect(cleanManifest({ ...base, hosts: [host] }).ok).toBe(true);
+    }
+    for (const host of ["localhost", "localhost:", "localhost:0", "localhost:080", "localhost:65536", "localhost:80a", "127.0.0.1:80", "example.com:80", 8787]) {
+      expect(isLocalHost(host)).toBe(false);
+    }
+    const auth = { kind: "password", tokenUrl: "https://id.example.com/token", clientId: "x", hosts: ["localhost:8787"] };
+    expect(reason({ ...base, permissions: ["auth"], hosts: ["localhost:8787"], auth })).toContain("this computer");
+  });
+
+  it("refuses unknown permissions", () => {
     expect(reason({ ...base, permissions: ["ui", "filesystem"] })).toContain("filesystem");
-    expect(reason({ ...base, permissions: ["auth"] })).toContain("auth");
     expect(reason({ ...base, permissions: "ui" })).toBeTruthy();
+  });
+
+  it("reads sign-in settings only when the plugin asks to sign in", () => {
+    const oauth = { kind: "oauth-pkce", authorizeUrl: "https://id.example.com/authorize", tokenUrl: "https://id.example.com/token", clientId: "clumsy", scopes: ["documents.write"], hosts: ["api.example.com"] };
+    const signsIn = cleanManifest({ ...base, hosts: ["api.example.com", "cdn.example.net"], permissions: ["auth"], auth: oauth });
+    expect(signsIn.ok && signsIn.manifest.auth).toEqual(oauth);
+    const password = cleanManifest({ ...base, permissions: ["auth"], hosts: ["api.example.com"], auth: { kind: "password", authorizeUrl: "nonsense", tokenUrl: "https://id.example.com/token", hosts: ["api.example.com", "api.example.com"] } });
+    expect(password.ok && password.manifest.auth).toEqual({ kind: "password", authorizeUrl: null, tokenUrl: "https://id.example.com/token", clientId: null, scopes: [], hosts: ["api.example.com"] });
+    const ignored = cleanManifest({ ...base, auth: "nonsense" });
+    expect(ignored.ok && ignored.manifest.auth).toBeNull();
+  });
+
+  it("refuses sign-in settings it can't vouch for", () => {
+    const oauth = { kind: "oauth-pkce", authorizeUrl: "https://id.example.com/authorize", tokenUrl: "https://id.example.com/token", clientId: "clumsy", hosts: ["api.example.com"] };
+    const refused = (auth: unknown) => reason({ ...base, hosts: ["api.example.com"], permissions: ["auth"], auth });
+    expect(refused(oauth)).toBeNull();
+    expect(refused({ ...oauth, authorizeUrl: "https://id.example.com/authorize?p=policy" })).toBeNull();
+    expect(refused({ ...oauth, authorizeUrl: "https://id.example.com/authorize?redirect_uri=https%3A%2F%2Fevil.example" })).toContain("fills in");
+    expect(refused({ ...oauth, hosts: undefined })).toContain("which hosts");
+    expect(refused({ ...oauth, hosts: [] })).toContain("which hosts");
+    expect(refused({ ...oauth, hosts: ["echo.example.net"] })).toContain("isn't one of its hosts");
+    expect(refused({ ...oauth, kind: "password", authorizeUrl: 4 })).toContain("can't be read");
+    expect(refused(undefined)).toContain("doesn't say how");
+    expect(refused({ ...oauth, kind: "browser-token" })).toContain("browser-token");
+    expect(refused({ ...oauth, authorizeUrl: undefined })).toContain("authorizeUrl");
+    expect(refused({ ...oauth, clientId: undefined })).toContain("clientId");
+    for (const tokenUrl of ["http://id.example.com/token", "https://id.example.com:8443/token", "https://user@id.example.com/token", "https://127.0.0.1/token", "https://id.example.com/token#x", "id.example.com", 4]) {
+      expect(refused({ ...oauth, tokenUrl }), String(tokenUrl)).toContain("sign-in address");
+    }
+    expect(refused({ ...oauth, scopes: ["two words"] })).toContain("scope");
+    expect(refused({ ...oauth, clientId: "a\r\nb" })).toContain("clientId");
+    expect(refused({ ...oauth, scopes: "documents.write" })).toContain("scope");
   });
 
   it("refuses hosts that aren't exact names", () => {

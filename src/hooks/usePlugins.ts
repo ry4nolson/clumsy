@@ -6,7 +6,12 @@ import {
   installPlugin,
   listPlugins,
   loadPluginFolder,
+  onPluginLinks,
   onPluginsChanged,
+  pluginAuthCancel,
+  pluginAuthSignIn,
+  pluginAuthSignOut,
+  pluginAuthStatus,
   pluginHttpRequest,
   pluginOpenExternal,
   pluginRunEnded,
@@ -15,23 +20,28 @@ import {
   pluginsStarted,
   pluginStorageGet,
   pluginStorageSet,
+  type PluginLink,
   type PluginList,
   readPluginMain,
   reloadPluginFolders,
   removePlugin,
   type SafeMode,
   setPluginEnabled,
+  setPluginLinks,
+  takePluginLinks,
 } from "../lib/pluginFiles";
 import { type DroppedFile, showError, showMessage } from "../lib/platform";
 import { documentContent, documentFingerprint, documentInfo } from "../lib/plugins/documents";
 import { cleanFormSpec } from "../lib/plugins/form";
 import { createPluginHost, type WorkerLike } from "../lib/plugins/host";
-import { STUCK_MESSAGE } from "../lib/plugins/hostApi";
+import { LINK_INTERRUPTED, linkRefusal, STUCK_MESSAGE } from "../lib/plugins/hostApi";
 import { type BytesHandle, prepareRequest, sha256Hex } from "../lib/plugins/httpRequest";
 import { isRunnable, parsePluginCommand, pluginCommands, pluginEntry, type PluginEntry } from "../lib/plugins/registry";
-import { createRunScope, MAX_ACTION, MAX_MESSAGE, MAX_OPENED, plainText } from "../lib/plugins/runScope";
+import { createRunScope, MAX_ACTION, MAX_MESSAGE, MAX_OPENED, MAX_SOURCE_OPENS, plainText } from "../lib/plugins/runScope";
 import { cleanBar, PLUGIN_COMMAND_EVENT, type PluginCommandDetail, pluginUi, setListedCommands } from "../lib/plugins/uiStore";
 import { appVersion } from "../lib/updates";
+import { parseSourceCommand } from "../lib/plugins/sources";
+import { type HeldBytes, usePluginSources } from "./usePluginSources";
 import type { WorkspaceApi } from "./useWorkspace";
 
 const spawn = () => new Worker(new URL("../workers/plugin.worker.ts", import.meta.url), { type: "module" }) as unknown as WorkerLike;
@@ -50,6 +60,7 @@ const emptyList: PluginList = { safeMode: null, announce: false, plugins: [] };
 
 export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promise<void>, activeTabId: string) {
   const [list, setList] = useState<PluginList>(emptyList);
+  const [loaded, setLoaded] = useState(false);
   const [managing, setManaging] = useState(false);
   const entries = useMemo(() => list.plugins.map((listed) => pluginEntry(listed, appVersion)), [list]);
   const commands = useMemo(() => pluginCommands(entries, !!list.safeMode), [entries, list.safeMode]);
@@ -61,7 +72,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
   const activeTabRef = useRef(activeTabId);
   activeTabRef.current = activeTabId;
   const scope = useRef(createRunScope());
-  const held = useRef(new Map<string, Map<string, { sha256: string; bytes: Uint8Array }>>());
+  const held = useRef<HeldBytes>(new Map());
   const versions = useRef(new Map<string, string>());
 
   const entryOf = (pluginId: string) => entriesRef.current.find((entry) => entry.id === pluginId && isRunnable(entry)) ?? null;
@@ -76,6 +87,10 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
 
   const handle = async (pluginId: string, method: string, args: unknown[]): Promise<unknown> => {
     const name = entryOf(pluginId)?.name ?? pluginId;
+    const fromLink = scope.current.linkOnly(pluginId) ? linkRefusal(method, args) : null;
+    if (fromLink) {
+      throw new Error(fromLink);
+    }
     switch (method) {
       case "document.content": {
         const bytes = await documentContent(api, settled, tabOf(pluginId, args[0]));
@@ -96,7 +111,22 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
       case "document.fingerprint":
         return documentFingerprint(api, tabOf(pluginId, args[0]));
       case "http.request":
-        return pluginHttpRequest(pluginId, prepareRequest(args[0], (id) => held.current.get(pluginId)?.get(id)?.bytes ?? null));
+        return pluginHttpRequest(pluginId, prepareRequest(args[0], (id) => held.current.get(pluginId)?.get(id)?.bytes ?? null, !!entryOf(pluginId)?.permissions.includes("auth")));
+      case "auth.status":
+        return pluginAuthStatus(pluginId);
+      case "auth.signIn": {
+        const waiting = `sign-in-${crypto.randomUUID()}`;
+        if (entryOf(pluginId)?.manifest?.auth?.kind === "oauth-pkce") {
+          pluginUi.startProgress({ id: waiting, pluginId, label: `${name}: Finish signing in in your browser`, cancel: () => void pluginAuthCancel(pluginId).catch(() => undefined) });
+        }
+        try {
+          return await pluginAuthSignIn(pluginId);
+        } finally {
+          pluginUi.endProgress(pluginId, waiting);
+        }
+      }
+      case "auth.signOut":
+        return pluginAuthSignOut(pluginId);
       case "ui.message":
         return showMessage(plainText(args[0], MAX_MESSAGE), titled(name));
       case "ui.confirm":
@@ -118,6 +148,11 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
         return pluginStorageGet(pluginId, String(args[0]));
       case "storage.set":
         return pluginStorageSet(pluginId, String(args[0]), args[1] ?? null);
+      case "sources.open":
+        if (!scope.current.mayOpenTab(pluginId)) {
+          throw new Error(`A command can open at most ${MAX_SOURCE_OPENS} documents from its sources.`);
+        }
+        return sourcesRef.current.openRemote({ pluginId, source: String(args[0]), ref: String(args[1]) }, scope.current.linkOnly(pluginId));
       case "openExternal":
         if (!scope.current.mayOpen(pluginId)) {
           throw new Error(`A command can open at most ${MAX_OPENED} pages in the browser.`);
@@ -152,6 +187,25 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
     [],
   );
 
+  const interruptLink = useCallback(
+    (pluginId: string) => {
+      if (scope.current.linking(pluginId)) {
+        host.stop(pluginId, LINK_INTERRUPTED);
+      }
+    },
+    [host],
+  );
+
+  const began = useCallback((pluginId: string) => {
+    const version = entryOf(pluginId)?.manifest?.version;
+    if (version !== undefined) {
+      versions.current.set(pluginId, version);
+    }
+  }, []);
+  const sources = usePluginSources({ api, host, entries, safeMode: !!list.safeMode, scope, held, began, interruptLink });
+  const sourcesRef = useRef(sources);
+  sourcesRef.current = sources;
+
   const refresh = useCallback(async () => {
     try {
       setList(await listPlugins());
@@ -173,6 +227,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
           return;
         }
         setList(loaded);
+        setLoaded(true);
         void pluginsStarted().catch(() => undefined);
         if (loaded.safeMode && loaded.announce) {
           void showMessage(safeModeNotes[loaded.safeMode], "Plugins are off");
@@ -207,17 +262,28 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
 
   const run = useCallback(
     async (commandId: string, tabId = activeTabRef.current) => {
+      const from = parseSourceCommand(commandId);
+      if (from) {
+        sourcesRef.current.show(from.pluginId, from.source);
+        return;
+      }
       const parsed = parsePluginCommand(commandId);
       const entry = parsed && !safeModeRef.current ? entryOf(parsed.pluginId) : null;
       if (!parsed || !entry?.manifest) {
         return;
       }
-      let leave = () => undefined as void;
+      const counted = scope.current.begin(entry.id, false);
+      interruptLink(entry.id);
+      let leave = counted;
       const runId = crypto.randomUUID();
       try {
         const info = entry.permissions.includes("document.read") ? await documentInfo(api, entry.id, tabId) : null;
         await pluginRunStarted(entry.id, runId);
-        leave = scope.current.enter(entry.id, info?.key ?? null, tabId);
+        const entered = scope.current.enter(entry.id, info?.key ?? null, tabId);
+        leave = () => {
+          entered();
+          counted();
+        };
         versions.current.set(entry.id, entry.manifest.version);
         await host.run(entry.id, parsed.command, { document: info });
       } catch (error) {
@@ -229,8 +295,81 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
         void scope.current.settled(entry.id).then(() => pluginRunEnded(entry.id, runId)).catch(() => undefined);
       }
     },
-    [api, host],
+    [api, host, interruptLink],
   );
+
+  const linkQueues = useRef(new Map<string, Promise<void>>());
+  const linkWarned = useRef(new Set<string>());
+  const followNow = useCallback(
+    async (link: PluginLink) => {
+      const entry = safeModeRef.current ? null : entryOf(link.plugin);
+      if (!entry?.manifest || !entry.permissions.includes("links")) {
+        return;
+      }
+      await scope.current.whenIdle(entry.id);
+      const leave = scope.current.begin(entry.id, true);
+      const runId = crypto.randomUUID();
+      let started = false;
+      try {
+        await pluginRunStarted(entry.id, runId, "link");
+        started = true;
+        versions.current.set(entry.id, entry.manifest.version);
+        await host.link(entry.id, { path: link.path, query: link.query });
+      } catch (error) {
+        if (messageOf(error) !== STUCK_MESSAGE && messageOf(error) !== LINK_INTERRUPTED) {
+          if (!linkWarned.current.has(entry.id)) {
+            linkWarned.current.add(entry.id);
+            void showError(`This plugin couldn't open the link.\n\n${plainText(messageOf(error), 500)}\n\nLater problems with its links go to its log in Plugins > Manage Plugins.`, titled(entry.name));
+          }
+        }
+      } finally {
+        leave();
+        if (!scope.current.busy(entry.id)) {
+          host.stop(entry.id);
+        }
+        if (started) {
+          void scope.current.settled(entry.id).then(() => pluginRunEnded(entry.id, runId)).catch(() => undefined);
+        }
+      }
+    },
+    [host],
+  );
+
+  const follow = useCallback(
+    (link: PluginLink) => {
+      const queued = (linkQueues.current.get(link.plugin) ?? Promise.resolve()).then(() => followNow(link)).catch(() => undefined);
+      linkQueues.current.set(link.plugin, queued);
+      void queued.then(() => {
+        if (linkQueues.current.get(link.plugin) === queued) {
+          linkQueues.current.delete(link.plugin);
+        }
+      });
+    },
+    [followNow],
+  );
+
+  const linkable = useMemo(() => (list.safeMode ? [] : entries.filter((entry) => isRunnable(entry) && entry.permissions.includes("links")).map((entry) => entry.id)), [entries, list.safeMode]);
+
+  useEffect(() => {
+    if (!canUsePlugins || !loaded) {
+      return;
+    }
+    let gone = false;
+    let unlisten: (() => void) | undefined;
+    const drain = () => void takePluginLinks(linkable).then((links) => links.forEach(follow)).catch(() => undefined);
+    void onPluginLinks(drain).then((stop) => {
+      if (gone) {
+        stop();
+        return;
+      }
+      unlisten = stop;
+      drain();
+    });
+    return () => {
+      gone = true;
+      unlisten?.();
+    };
+  }, [follow, linkable, loaded]);
 
   useEffect(() => {
     const onCommand = (event: Event) => {
@@ -271,6 +410,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
     available: canUsePlugins,
     entries,
     commands,
+    sources,
     safeMode: list.safeMode,
     managing,
     manage: () => setManaging(true),
@@ -291,6 +431,8 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
       }),
     setEnabled: (id: string, enabled: boolean) => guarded(() => setPluginEnabled(id, enabled)),
     remove: (id: string) => guarded(() => removePlugin(id)),
+    signOut: (id: string) => guarded(() => pluginAuthSignOut(id)),
+    setLinks: (id: string, allowed: boolean) => guarded(() => setPluginLinks(id, allowed)),
   };
 }
 

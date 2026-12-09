@@ -7,7 +7,7 @@ import { hasAppMenu, isDesktop, isMac, markdownSource, readDocumentFromPath, typ
 import type { SavedLayer } from "./layers";
 import type { NavHistory } from "./navHistory";
 import { parseProtection, serializeProtection, type Protection } from "./protection";
-import type { AnyViewState } from "./tabs";
+import type { AnyViewState, Remote } from "./tabs";
 import type { ScrollModeName, SpreadModeName } from "./viewModes";
 
 export type ViewState = {
@@ -34,6 +34,7 @@ export type TabTransfer =
       stamp: string | null;
       modified: boolean;
       view?: AnyViewState;
+      remote?: Remote;
     };
 
 export type Rect = { x: number; y: number; width: number; height: number };
