@@ -48,11 +48,12 @@ type Deps = {
   scope: MutableRefObject<ReturnType<typeof createRunScope>>;
   held: MutableRefObject<HeldBytes>;
   began: (pluginId: string) => void;
+  interruptLink: (pluginId: string) => void;
 };
 
 const messageOf = (error: unknown) => plainText(error instanceof Error ? error.message : String(error), 500);
 
-export function usePluginSources({ api, host, entries, safeMode, scope, held, began }: Deps) {
+export function usePluginSources({ api, host, entries, safeMode, scope, held, began, interruptLink }: Deps) {
   const sources = useMemo(() => pluginSources(entries, safeMode), [entries, safeMode]);
   const sourcesRef = useRef(sources);
   sourcesRef.current = sources;
@@ -64,20 +65,26 @@ export function usePluginSources({ api, host, entries, safeMode, scope, held, be
   const asked = useRef(0);
 
   const within = useCallback(
-    async <T,>(pluginId: string, kind: RunKind, work: () => Promise<T>) => {
-      const runId = crypto.randomUUID();
-      const fromLink = scope.current.linkOnly(pluginId);
-      await pluginRunStarted(pluginId, runId, fromLink ? "link" : kind);
-      began(pluginId);
+    async <T,>(pluginId: string, kind: RunKind, work: () => Promise<T>, fromLink = false) => {
       const leave = scope.current.begin(pluginId, fromLink);
+      if (!fromLink) {
+        interruptLink(pluginId);
+      }
+      const runId = crypto.randomUUID();
+      let started = false;
       try {
+        await pluginRunStarted(pluginId, runId, fromLink ? "link" : kind);
+        started = true;
+        began(pluginId);
         return await work();
       } finally {
         leave();
-        void scope.current.settled(pluginId).then(() => pluginRunEnded(pluginId, runId)).catch(() => undefined);
+        if (started) {
+          void scope.current.settled(pluginId).then(() => pluginRunEnded(pluginId, runId)).catch(() => undefined);
+        }
       }
     },
-    [began, scope],
+    [began, interruptLink, scope],
   );
 
   const sourceOf = (pluginId: string, source: string) => {
@@ -89,7 +96,7 @@ export function usePluginSources({ api, host, entries, safeMode, scope, held, be
   };
 
   const openRemote = useCallback(
-    async ({ pluginId, source, ref }: RemoteRef) => {
+    async ({ pluginId, source, ref }: RemoteRef, fromLink = false) => {
       const from = sourceOf(pluginId, source);
       if (!isRef(ref)) {
         throw new Error("That isn't a document this source can open.");
@@ -106,7 +113,7 @@ export function usePluginSources({ api, host, entries, safeMode, scope, held, be
         const file = openedFile(opened.name, bytes);
         const remote: Remote = { pluginId, source, ref, version: opened.version, canSave: opened.canSave, from: from.title };
         await api.openSource(file.kind === "markdown" ? markdownSource(file.name, null, bytes) : { name: file.name, path: null, data: bytes }, { remote });
-      });
+      }, fromLink);
     },
     [api, host, within],
   );

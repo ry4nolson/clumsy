@@ -60,6 +60,23 @@ describe("plugin run scope", () => {
     expect(scope.linkOnly("p")).toBe(false);
   });
 
+  it("knows when a plugin follows a link and waits until it has no runs", async () => {
+    const scope = createRunScope();
+    await scope.whenIdle("p");
+    const link = scope.begin("p", true);
+    const command = scope.begin("p", false);
+    expect(scope.linking("p") && scope.busy("p")).toBe(true);
+    let idle = false;
+    const waited = scope.whenIdle("p").then(() => (idle = true));
+    link();
+    expect(scope.linking("p")).toBe(false);
+    await Promise.resolve();
+    expect(idle).toBe(false);
+    command();
+    await waited;
+    expect(idle && !scope.busy("p")).toBe(true);
+  });
+
   it("strips characters that hide or reorder text", () => {
     expect(plainText("Si\u202egned \u200bby\u0007 you\nline", 100)).toBe("Signed by you\nline");
     expect(plainText("abcdef", 3)).toBe("abc");

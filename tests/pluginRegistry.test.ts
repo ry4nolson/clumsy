@@ -136,11 +136,11 @@ describe("host API", () => {
     ]);
   });
 
-  it("lets a link only read, open from its sources, sign in, and show a message", () => {
-    for (const allowed of ["http.request", "auth.status", "auth.signIn", "ui.message", "ui.progress", "storage.get", "sources.open"]) {
+  it("lets a link only read, open from its sources, check sign-in, and show a message", () => {
+    for (const allowed of ["http.request", "auth.status", "ui.message", "ui.progress", "storage.get", "sources.open"]) {
       expect(linkRefusal(allowed, [{ url: "https://api.example.com/" }])).toBeNull();
     }
-    for (const refused of ["document.content", "document.fingerprint", "storage.set", "ui.form", "ui.confirm", "ui.bar", "openExternal", "auth.signOut", "nope"]) {
+    for (const refused of ["document.content", "document.fingerprint", "storage.set", "ui.form", "ui.confirm", "ui.bar", "openExternal", "auth.signIn", "auth.signOut", "nope"]) {
       expect(linkRefusal(refused, [])).toContain("from a link");
     }
     expect(linkRefusal("http.request", [{ url: "https://api.example.com/", method: "get" }])).toBeNull();

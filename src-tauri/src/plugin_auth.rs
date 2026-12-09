@@ -193,7 +193,7 @@ mod desktop {
     #[tauri::command]
     pub async fn plugin_auth_sign_in(app: AppHandle, window: Window, id: String) -> Result<(), String> {
         let (name, auth) = granted_auth(&app, &id)?;
-        crate::plugin_runs::running(&app, &window, &id)?;
+        crate::plugin_runs::running_fully(&app, &window, &id)?;
         let signing = begin(&app, &id)?;
         let credential = if auth.asks_password() { with_password(&window, &name, &auth).await? } else { in_browser(&app, &window, &id, &auth, signing.cancelled.clone()).await? };
         if granted_auth(&app, &id)?.1 != auth {

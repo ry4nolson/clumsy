@@ -13,6 +13,11 @@ export function createRunScope() {
   const scopes = new Map<string, Scope>();
   const pending = new Map<string, Set<Promise<unknown>>>();
   const kinds = new Map<string, { links: number; others: number }>();
+  const waiting = new Map<string, Array<() => void>>();
+  const busy = (pluginId: string) => {
+    const counts = kinds.get(pluginId);
+    return !!counts && counts.links + counts.others > 0;
+  };
   const scopeOf = (pluginId: string) => {
     const scope = scopes.get(pluginId) ?? { documents: new Map(), opened: 0, tabs: 0 };
     scopes.set(pluginId, scope);
@@ -68,12 +73,24 @@ export function createRunScope() {
         if (!left) {
           left = true;
           counts[field] -= 1;
+          if (!busy(pluginId)) {
+            const resolve = waiting.get(pluginId) ?? [];
+            waiting.delete(pluginId);
+            resolve.forEach((done) => done());
+          }
         }
       };
     },
     linkOnly: (pluginId: string) => {
       const counts = kinds.get(pluginId);
       return !!counts && counts.links > 0 && counts.others === 0;
+    },
+    linking: (pluginId: string) => (kinds.get(pluginId)?.links ?? 0) > 0,
+    busy,
+    async whenIdle(pluginId: string) {
+      while (busy(pluginId)) {
+        await new Promise<void>((resolve) => waiting.set(pluginId, [...(waiting.get(pluginId) ?? []), resolve]));
+      }
     },
     forget: (pluginId: string) => void scopes.delete(pluginId),
     track<T>(pluginId: string, work: Promise<T>) {

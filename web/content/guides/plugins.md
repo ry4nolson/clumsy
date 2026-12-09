@@ -61,7 +61,7 @@ If you turn the plugin off or remove it while one of its documents is open, the 
 
 ### Links to documents
 
-A plugin can also be opened by a link on a web page that starts with `clumsy://`, such as an "Open in Clumsy" button on your document system's site. The first time you follow one of a plugin's links, Clumsy asks whether to open links from it. Choose **Allow** and later links open the document straight away; choose **Don't Allow** and they do nothing. A link can only open documents and show a message: it can't change your files or the plugin's settings.
+A plugin can also be opened by a link on a web page that starts with `clumsy://`, such as an "Open in Clumsy" button on your document system's site. The first time you follow one of a plugin's links, Clumsy asks whether to open links from it. Choose **Allow** and later links open the document straight away; choose **Don't Allow** and they do nothing. A link can only open documents and show a message: it can't sign you in or change your files or the plugin's settings. If you run one of the plugin's commands while a link is still opening, Clumsy stops the link.
 
 To change your answer, open **Plugins > Manage Plugins…** and use **Allow Links…** or **Stop Opening Links** on the plugin.
 

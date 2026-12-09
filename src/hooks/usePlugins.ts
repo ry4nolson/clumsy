@@ -34,7 +34,7 @@ import { type DroppedFile, showError, showMessage } from "../lib/platform";
 import { documentContent, documentFingerprint, documentInfo } from "../lib/plugins/documents";
 import { cleanFormSpec } from "../lib/plugins/form";
 import { createPluginHost, type WorkerLike } from "../lib/plugins/host";
-import { linkRefusal, STUCK_MESSAGE } from "../lib/plugins/hostApi";
+import { LINK_INTERRUPTED, linkRefusal, STUCK_MESSAGE } from "../lib/plugins/hostApi";
 import { type BytesHandle, prepareRequest, sha256Hex } from "../lib/plugins/httpRequest";
 import { isRunnable, parsePluginCommand, pluginCommands, pluginEntry, type PluginEntry } from "../lib/plugins/registry";
 import { createRunScope, MAX_ACTION, MAX_MESSAGE, MAX_OPENED, MAX_SOURCE_OPENS, plainText } from "../lib/plugins/runScope";
@@ -152,7 +152,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
         if (!scope.current.mayOpenTab(pluginId)) {
           throw new Error(`A command can open at most ${MAX_SOURCE_OPENS} documents from its sources.`);
         }
-        return sourcesRef.current.openRemote({ pluginId, source: String(args[0]), ref: String(args[1]) });
+        return sourcesRef.current.openRemote({ pluginId, source: String(args[0]), ref: String(args[1]) }, scope.current.linkOnly(pluginId));
       case "openExternal":
         if (!scope.current.mayOpen(pluginId)) {
           throw new Error(`A command can open at most ${MAX_OPENED} pages in the browser.`);
@@ -187,13 +187,22 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
     [],
   );
 
+  const interruptLink = useCallback(
+    (pluginId: string) => {
+      if (scope.current.linking(pluginId)) {
+        host.stop(pluginId, LINK_INTERRUPTED);
+      }
+    },
+    [host],
+  );
+
   const began = useCallback((pluginId: string) => {
     const version = entryOf(pluginId)?.manifest?.version;
     if (version !== undefined) {
       versions.current.set(pluginId, version);
     }
   }, []);
-  const sources = usePluginSources({ api, host, entries, safeMode: !!list.safeMode, scope, held, began });
+  const sources = usePluginSources({ api, host, entries, safeMode: !!list.safeMode, scope, held, began, interruptLink });
   const sourcesRef = useRef(sources);
   sourcesRef.current = sources;
 
@@ -263,13 +272,14 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
       if (!parsed || !entry?.manifest) {
         return;
       }
-      let leave = () => undefined as void;
+      const counted = scope.current.begin(entry.id, false);
+      interruptLink(entry.id);
+      let leave = counted;
       const runId = crypto.randomUUID();
       try {
         const info = entry.permissions.includes("document.read") ? await documentInfo(api, entry.id, tabId) : null;
         await pluginRunStarted(entry.id, runId);
         const entered = scope.current.enter(entry.id, info?.key ?? null, tabId);
-        const counted = scope.current.begin(entry.id, false);
         leave = () => {
           entered();
           counted();
@@ -285,7 +295,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
         void scope.current.settled(entry.id).then(() => pluginRunEnded(entry.id, runId)).catch(() => undefined);
       }
     },
-    [api, host],
+    [api, host, interruptLink],
   );
 
   const linking = useRef(new Set<string>());
@@ -296,22 +306,25 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
         return;
       }
       linking.current.add(entry.id);
+      await scope.current.whenIdle(entry.id);
+      const leave = scope.current.begin(entry.id, true);
       const runId = crypto.randomUUID();
       let started = false;
-      let leave = () => undefined as void;
       try {
         await pluginRunStarted(entry.id, runId, "link");
         started = true;
-        leave = scope.current.begin(entry.id, true);
         versions.current.set(entry.id, entry.manifest.version);
         await host.link(entry.id, { path: link.path, query: link.query });
       } catch (error) {
-        if (messageOf(error) !== STUCK_MESSAGE) {
+        if (messageOf(error) !== STUCK_MESSAGE && messageOf(error) !== LINK_INTERRUPTED) {
           await showError(`This plugin couldn't open the link.\n\n${plainText(messageOf(error), 500)}`, titled(entry.name));
         }
       } finally {
         leave();
         linking.current.delete(entry.id);
+        if (!scope.current.busy(entry.id)) {
+          host.stop(entry.id);
+        }
         if (started) {
           void scope.current.settled(entry.id).then(() => pluginRunEnded(entry.id, runId)).catch(() => undefined);
         }

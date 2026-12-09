@@ -18,7 +18,7 @@ export const hostMethods = {
   randomId: { permission: null, sandbox: true },
   "http.request": { permission: null, hosts: true, link: true },
   "auth.status": { permission: "auth", link: true },
-  "auth.signIn": { permission: "auth", prompt: true, link: true },
+  "auth.signIn": { permission: "auth", prompt: true },
   "auth.signOut": { permission: "auth" },
   "ui.message": { permission: "ui", prompt: true, link: true },
   "ui.confirm": { permission: "ui", prompt: true },
@@ -81,4 +81,6 @@ export const RUN_LIMIT_MS = 10 * 60_000;
 export const MAX_PROMPTS = 20;
 export const PROMPT_LIMIT_MESSAGE = `A plugin can ask at most ${MAX_PROMPTS} questions while its commands run.`;
 export const RUN_LIMIT_MESSAGE = "The plugin's command ran for more than 10 minutes, so Clumsy stopped it.";
+export const LINK_INTERRUPTED = "A command of this plugin started, so Clumsy stopped the link it was opening.";
+
 export const STUCK_MESSAGE = "The plugin ran for too long without pausing, so Clumsy stopped it.";
