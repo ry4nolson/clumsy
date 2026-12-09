@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { commandById, commands } from "../src/lib/commands";
 import { documentMenu, type MenuContext } from "../src/lib/documentMenu";
 import { layoutCommands, menuLayout } from "../src/lib/menu";
-import { hostMethods, type HostMethodName, publicMethods, refusal } from "../src/lib/plugins/hostApi";
+import { hostMethods, type HostMethodName, linkRefusal, publicMethods, refusal } from "../src/lib/plugins/hostApi";
 import { permissionNames } from "../src/lib/plugins/manifest";
 import { commandsIn, isPluginCommandId, type ListedPlugin, menuGroups, menuItemsFor, paletteEntries, parsePluginCommand, pluginCommandId, pluginCommands, pluginEntry, whenMatches } from "../src/lib/plugins/registry";
 import { tabMenu } from "../src/lib/tabMenu";
@@ -120,6 +120,7 @@ describe("host API", () => {
       "document.content",
       "document.fingerprint",
       "http.request",
+      "links.register",
       "openExternal",
       "randomId",
       "sources.open",
@@ -133,6 +134,19 @@ describe("host API", () => {
       "ui.progress",
       "wait",
     ]);
+  });
+
+  it("lets a link only read, open from its sources, sign in, and show a message", () => {
+    for (const allowed of ["http.request", "auth.status", "auth.signIn", "ui.message", "ui.progress", "storage.get", "sources.open"]) {
+      expect(linkRefusal(allowed, [{ url: "https://api.example.com/" }])).toBeNull();
+    }
+    for (const refused of ["document.content", "document.fingerprint", "storage.set", "ui.form", "ui.confirm", "ui.bar", "openExternal", "auth.signOut", "nope"]) {
+      expect(linkRefusal(refused, [])).toContain("from a link");
+    }
+    expect(linkRefusal("http.request", [{ url: "https://api.example.com/", method: "get" }])).toBeNull();
+    for (const options of [{ method: "POST" }, { method: "PUT" }, { body: "x" }, { multipart: [] }]) {
+      expect(linkRefusal("http.request", [{ url: "https://api.example.com/", ...options }])).toContain("GET");
+    }
   });
 
   it("refuses every method without its permission", () => {
@@ -152,7 +166,7 @@ describe("host API", () => {
   });
 
   it("refuses everything that reaches outside the sandbox once no command someone ran is in progress", () => {
-    const local = ["commands.register", "sources.register", "wait", "randomId", "ui.progress.done"];
+    const local = ["commands.register", "sources.register", "links.register", "wait", "randomId", "ui.progress.done"];
     for (const name of Object.keys(hostMethods) as HostMethodName[]) {
       if (local.includes(name)) {
         expect(refusal(name, everything, false)).toBeNull();

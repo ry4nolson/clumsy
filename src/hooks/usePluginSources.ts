@@ -66,11 +66,14 @@ export function usePluginSources({ api, host, entries, safeMode, scope, held, be
   const within = useCallback(
     async <T,>(pluginId: string, kind: RunKind, work: () => Promise<T>) => {
       const runId = crypto.randomUUID();
-      await pluginRunStarted(pluginId, runId, kind);
+      const fromLink = scope.current.linkOnly(pluginId);
+      await pluginRunStarted(pluginId, runId, fromLink ? "link" : kind);
       began(pluginId);
+      const leave = scope.current.begin(pluginId, fromLink);
       try {
         return await work();
       } finally {
+        leave();
         void scope.current.settled(pluginId).then(() => pluginRunEnded(pluginId, runId)).catch(() => undefined);
       }
     },

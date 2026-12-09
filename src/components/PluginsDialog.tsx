@@ -63,6 +63,14 @@ function PluginRow({ entry, lines, plugins }: { entry: PluginEntry; lines: LogLi
           )}
         </p>
       )}
+      {entry.permissions.includes("links") && (
+        <p className="plugin-sign-in">
+          {entry.links === true ? "Opens clumsy:// links." : entry.links === false ? "Doesn't open clumsy:// links." : "Asks the first time you follow one of its clumsy:// links."}
+          <button type="button" className="button small" onClick={() => void plugins.setLinks(entry.id, entry.links !== true)}>
+            {entry.links === true ? "Stop Opening Links" : "Allow Links…"}
+          </button>
+        </p>
+      )}
       <div className="plugin-foot">
         <PluginLog pluginId={entry.id} lines={lines} />
         <button type="button" className="button small" onClick={() => void plugins.remove(entry.id)}>

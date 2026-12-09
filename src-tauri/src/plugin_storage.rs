@@ -42,7 +42,7 @@ pub async fn plugin_storage_get(app: AppHandle, window: Window, id: String, name
 #[tauri::command]
 pub async fn plugin_storage_set(app: AppHandle, window: Window, id: String, name: String, value: Value) -> Result<(), String> {
     permitted(&app, &id, "storage")?;
-    crate::plugin_runs::running(&app, &window, &id)?;
+    crate::plugin_runs::running_fully(&app, &window, &id)?;
     let plugins = app.state::<Plugins>();
     let _writing = lock(&plugins.stored);
     let path = storage_path(&app, &id)?;

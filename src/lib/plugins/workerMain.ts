@@ -7,6 +7,7 @@ export type PluginWorkerRequest =
   | { op: "start"; source: string }
   | { op: "run"; run: number; command: string; context: unknown }
   | { op: "ask"; run: number; source: string; method: string; request: unknown }
+  | { op: "link"; run: number; request: unknown }
   | { op: "result"; call: number; ok: true; value: unknown }
   | { op: "result"; call: number; ok: false; error: string }
   | { op: "ping" };
@@ -65,6 +66,8 @@ export function receive(data: PluginWorkerRequest) {
     void start(data.source);
   } else if (data.op === "run") {
     void run(data.run, (started) => started.run(data.command, data.context));
+  } else if (data.op === "link") {
+    void run(data.run, (started) => started.link(data.request));
   } else if (data.op === "ask") {
     void run(data.run, (started) => started.ask(data.source, data.method, data.request));
   } else {

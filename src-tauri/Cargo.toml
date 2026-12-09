@@ -66,7 +66,7 @@ gtk = "0.18"
 webkit2gtk = { version = "2.0", features = ["v2_40"] }
 
 [target.'cfg(any(target_os = "linux", windows))'.dependencies]
-tauri-plugin-single-instance = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "0.6"
@@ -78,6 +78,7 @@ objc2-pdf-kit = { version = "0.3", default-features = false, features = ["std", 
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
+tauri-plugin-deep-link = "2"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 ring = "0.17"

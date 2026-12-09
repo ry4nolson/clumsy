@@ -46,6 +46,20 @@ describe("plugin run scope", () => {
     expect(scope.mayOpenTab("p")).toBe(true);
   });
 
+  it("counts a plugin as only following a link until another run joins", () => {
+    const scope = createRunScope();
+    expect(scope.linkOnly("p")).toBe(false);
+    const link = scope.begin("p", true);
+    expect(scope.linkOnly("p")).toBe(true);
+    const command = scope.begin("p", false);
+    expect(scope.linkOnly("p")).toBe(false);
+    command();
+    command();
+    expect(scope.linkOnly("p")).toBe(true);
+    link();
+    expect(scope.linkOnly("p")).toBe(false);
+  });
+
   it("strips characters that hide or reorder text", () => {
     expect(plainText("Si\u202egned \u200bby\u0007 you\nline", 100)).toBe("Signed by you\nline");
     expect(plainText("abcdef", 3)).toBe("abc");

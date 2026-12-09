@@ -16,7 +16,9 @@ export type PluginList = { safeMode: SafeMode; announce: boolean; plugins: Liste
 
 export type HttpAnswer = { status: number; headers: Record<string, string>; body: string; content?: BytesHandle };
 
-export type RunKind = "command" | "source" | "save";
+export type RunKind = "command" | "source" | "save" | "link";
+
+export type PluginLink = { plugin: string; path: string; query: Record<string, string> };
 
 export const isPluginFile = (file: DroppedFile) => (typeof file === "string" ? file : file.name).toLowerCase().endsWith(`.${PLUGIN_EXTENSION}`);
 
@@ -48,6 +50,14 @@ export const pluginDownloadTake = async (id: string, blob: string) => new Uint8A
 
 export const askSaveCopy = (from: string) =>
   ask(`This document changed in ${from} since you opened it.\n\nSaving would replace that newer version, so Clumsy won't. You can save your version as a separate file.`, { title: "Save", kind: "warning", okLabel: "Save a Copy…", cancelLabel: "Cancel" });
+
+export const takePluginLinks = () => (canUsePlugins ? invoke<PluginLink[]>("take_plugin_links") : Promise.resolve([] as PluginLink[]));
+
+export const setPluginLinks = (id: string, allowed: boolean) => invoke<void>("set_plugin_links", { id, allowed });
+
+export async function onPluginLinks(handler: () => void) {
+  return canUsePlugins ? listen("plugin-links", handler) : () => undefined;
+}
 
 export const pluginRunEnded = (id: string, run: string) => invoke<void>("plugin_run_ended", { id, run });
 

@@ -59,6 +59,20 @@ The tab works like any other, with a few differences:
 
 If you turn the plugin off or remove it while one of its documents is open, the tab stays open and Save asks where to put a file.
 
+### Links to documents
+
+A plugin can also be opened by a link on a web page that starts with `clumsy://`, such as an "Open in Clumsy" button on your document system's site. The first time you follow one of a plugin's links, Clumsy asks whether to open links from it. Choose **Allow** and later links open the document straight away; choose **Don't Allow** and they do nothing. A link can only open documents and show a message: it can't change your files or the plugin's settings.
+
+To change your answer, open **Plugins > Manage Plugins…** and use **Allow Links…** or **Stop Opening Links** on the plugin.
+
+::: mac
+Links reach Clumsy once it's in your Applications folder.
+:::
+
+::: win
+Links work once Clumsy is installed with the installer.
+:::
+
 ## Signing in
 
 Some plugins need your account with their service. A command that needs it signs you in the first time, in one of two ways, and the install sheet says which:

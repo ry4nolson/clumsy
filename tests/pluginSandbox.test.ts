@@ -55,6 +55,18 @@ describe("the plugin sandbox", () => {
     sandbox.dispose();
   });
 
+  it("hands a link to the plugin's link handler", async () => {
+    const { host, calls } = recordingHost({ "sources.open": () => null });
+    const sandbox = await createSandbox(`clumsy.links.register(async ({ path, query }) => { if (path === "open") await clumsy.sources.open("docs", query.id); });`, host);
+    await sandbox.link({ path: "open", query: { id: "42" } });
+    expect(calls).toEqual([["sources.open", ["docs", "42"]]]);
+    sandbox.dispose();
+    const none = await createSandbox("", recordingHost().host);
+    await expect(none.link({ path: "", query: {} })).rejects.toThrow("link handler");
+    none.dispose();
+    await expect(createSandbox("clumsy.links.register(42);", recordingHost().host)).rejects.toThrow("takes a function");
+  });
+
   it("refuses a source without list and open functions", async () => {
     const { host } = recordingHost();
     await expect(createSandbox(`clumsy.sources.register("docs", { list: () => ({ items: [] }) });`, host)).rejects.toThrow("list and open");

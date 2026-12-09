@@ -12,6 +12,7 @@ type Scope = { documents: Map<string, { tabId: string; runs: number }>; opened: 
 export function createRunScope() {
   const scopes = new Map<string, Scope>();
   const pending = new Map<string, Set<Promise<unknown>>>();
+  const kinds = new Map<string, { links: number; others: number }>();
   const scopeOf = (pluginId: string) => {
     const scope = scopes.get(pluginId) ?? { documents: new Map(), opened: 0, tabs: 0 };
     scopes.set(pluginId, scope);
@@ -56,6 +57,23 @@ export function createRunScope() {
         scope.opened = 0;
         scope.tabs = 0;
       }
+    },
+    begin(pluginId: string, link: boolean) {
+      const counts = kinds.get(pluginId) ?? { links: 0, others: 0 };
+      kinds.set(pluginId, counts);
+      const field = link ? "links" : "others";
+      counts[field] += 1;
+      let left = false;
+      return () => {
+        if (!left) {
+          left = true;
+          counts[field] -= 1;
+        }
+      };
+    },
+    linkOnly: (pluginId: string) => {
+      const counts = kinds.get(pluginId);
+      return !!counts && counts.links > 0 && counts.others === 0;
     },
     forget: (pluginId: string) => void scopes.delete(pluginId),
     track<T>(pluginId: string, work: Promise<T>) {

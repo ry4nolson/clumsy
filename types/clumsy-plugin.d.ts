@@ -67,6 +67,7 @@ declare namespace ClumsyPlugin {
     storage: { get(name: string): Promise<unknown>; set(name: string, value: unknown): Promise<void> };
     openExternal(url: string): Promise<void>;
     sources: { register(id: string, source: Source): void; open(source: string, ref: string): Promise<void> };
+    links: { register(handler: (link: { path: string; query: Record<string, string> }) => Promise<void> | void): void };
   };
 }
 

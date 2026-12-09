@@ -195,6 +195,9 @@ pub async fn plugin_http_request(app: AppHandle, window: Window, request: Reques
     let hosts = granted.hosts;
     let url = crate::plugin_hosts::approved_url(&described.url, &hosts)?;
     let method = method_name(described.method.as_deref())?;
+    if method != "GET" || !bytes.is_empty() || described.multipart.is_some() {
+        crate::plugin_runs::running_fully(&app, &window, &id).map_err(|_| "A plugin can only make GET requests from a link.".to_string())?;
+    }
     let token = match (described.auth, &granted.auth) {
         (false, _) => None,
         (true, Some(auth)) if url.host_str().is_some_and(|host| auth.hosts.iter().any(|signed| signed == host)) => Some(crate::plugin_auth::bearer(&app, &id, auth).await?),

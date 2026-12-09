@@ -12,6 +12,8 @@ mod plugin_auth;
 mod plugin_blobs;
 mod plugin_grants;
 mod plugin_hosts;
+#[cfg_attr(mobile, allow(dead_code))]
+mod plugin_links;
 mod plugin_http;
 #[cfg(desktop)]
 mod plugin_oauth;
@@ -97,7 +99,7 @@ fn queue_files(app: &AppHandle, paths: Vec<PathBuf>) {
 }
 
 fn launch_paths(args: impl IntoIterator<Item = String>, cwd: &std::path::Path) -> Vec<PathBuf> {
-    args.into_iter().skip(1).map(|arg| cwd.join(arg)).collect()
+    args.into_iter().skip(1).filter(|arg| !plugin_links::is_link(arg)).map(|arg| cwd.join(arg)).collect()
 }
 
 #[cfg(any(target_os = "linux", windows))]
@@ -390,6 +392,19 @@ fn take_pending_files(state: tauri::State<'_, PendingFiles>) -> Vec<String> {
     std::mem::take(&mut *lock(&state.0))
 }
 
+#[cfg(desktop)]
+fn listen_for_links(app: &AppHandle) {
+    use tauri_plugin_deep_link::DeepLinkExt;
+    #[cfg(windows)]
+    let _ = app.deep_link().register_all();
+    let handle = app.clone();
+    app.deep_link().on_open_url(move |event| plugin_links::receive(&handle, event.urls()));
+    #[cfg(any(target_os = "linux", windows))]
+    if let Ok(Some(urls)) = app.deep_link().get_current() {
+        plugin_links::receive(app, urls);
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_opener::init()).plugin(documents::init()).plugin(print::init());
@@ -397,6 +412,8 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(any(target_os = "linux", windows))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| launched_again(app, args, std::path::Path::new(&cwd))));
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_deep_link::init());
     let app = builder
         .manage(PendingFiles::default())
         .manage(uploads::Uploads::default())
@@ -415,6 +432,7 @@ pub fn run() {
         .manage(RestartSession::default())
         .manage(signatures::SeenCertificates::default())
         .manage(plugins::Plugins::default())
+        .manage(plugin_links::Links::default())
         .on_window_event(|window, event| match event {
             WindowEvent::Focused(true) => window.state::<FocusTracker>().focused(window.label()),
             WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) => allow_dropped(window.app_handle(), paths),
@@ -436,6 +454,8 @@ pub fn run() {
             recent.load(app.handle());
             allow_recent(app.handle(), &recent.paths());
             plugins::start(app.handle());
+            #[cfg(desktop)]
+            listen_for_links(app.handle());
             if !session::load(app.handle()) {
                 queue_files(app.handle(), launch_paths(std::env::args(), &std::env::current_dir().unwrap_or_default()));
             }
@@ -443,6 +463,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             take_pending_files,
+            plugin_links::take_plugin_links,
+            plugins::set_plugin_links,
             pick_pdf,
             pick_document,
             pick_pdfs,
@@ -548,7 +570,7 @@ mod tests {
 
     #[test]
     fn resolves_launch_arguments_against_the_folder_they_were_typed_in() {
-        let args = ["clumsy", "notes.md", "/tmp/a.pdf"].map(String::from);
+        let args = ["clumsy", "notes.md", "clumsy://plugin/com.example.shelf/open?id=1", "/tmp/a.pdf"].map(String::from);
         assert_eq!(launch_paths(args, Path::new("/home/me")), [PathBuf::from("/home/me/notes.md"), PathBuf::from("/tmp/a.pdf")]);
         assert!(launch_paths(["clumsy".to_string()], Path::new("/home/me")).is_empty());
     }

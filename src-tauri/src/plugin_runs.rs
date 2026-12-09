@@ -15,6 +15,7 @@ const MAX_REQUESTS: u32 = 8;
 #[derive(Default)]
 struct Run {
     ids: HashSet<String>,
+    links: HashSet<String>,
     opened: u32,
     requests: u32,
     blobs: Blobs,
@@ -24,7 +25,12 @@ struct Run {
 pub struct Runs(HashMap<(String, String), Run>);
 
 impl Runs {
+    #[cfg(test)]
     pub fn begin(&mut self, window: &str, plugin: &str, run: &str) -> Result<(), String> {
+        self.begin_kind(window, plugin, run, false)
+    }
+
+    pub fn begin_kind(&mut self, window: &str, plugin: &str, run: &str, link: bool) -> Result<(), String> {
         if run.is_empty() || run.len() > MAX_RUN_ID {
             return Err("That isn't a run id.".into());
         }
@@ -33,6 +39,9 @@ impl Runs {
             return Err("This plugin already has too many commands running.".into());
         }
         entry.ids.insert(run.into());
+        if link {
+            entry.links.insert(run.into());
+        }
         Ok(())
     }
 
@@ -40,6 +49,7 @@ impl Runs {
         let key = (window.to_string(), plugin.to_string());
         if let Some(entry) = self.0.get_mut(&key) {
             entry.ids.remove(run);
+            entry.links.remove(run);
             if entry.ids.is_empty() {
                 self.0.remove(&key);
             }
@@ -48,6 +58,10 @@ impl Runs {
 
     pub fn running(&self, window: &str, plugin: &str) -> bool {
         self.0.contains_key(&(window.to_string(), plugin.to_string()))
+    }
+
+    pub fn only_links(&self, window: &str, plugin: &str) -> bool {
+        self.0.get(&(window.to_string(), plugin.to_string())).is_some_and(|entry| entry.links.len() == entry.ids.len())
     }
 
     pub fn opening(&mut self, window: &str, plugin: &str) -> bool {
@@ -95,8 +109,15 @@ pub fn running(app: &AppHandle, window: &Window, id: &str) -> Result<(), String>
     if lock(&app.state::<Plugins>().runs).running(window.label(), id) { Ok(()) } else { Err(NOT_RUNNING.into()) }
 }
 
-pub fn opening(app: &AppHandle, window: &Window, id: &str) -> Result<(), String> {
+const LINK_REFUSED: &str = "A plugin can't do that from a link.";
+
+pub fn running_fully(app: &AppHandle, window: &Window, id: &str) -> Result<(), String> {
     running(app, window, id)?;
+    if lock(&app.state::<Plugins>().runs).only_links(window.label(), id) { Err(LINK_REFUSED.into()) } else { Ok(()) }
+}
+
+pub fn opening(app: &AppHandle, window: &Window, id: &str) -> Result<(), String> {
+    running_fully(app, window, id)?;
     if lock(&app.state::<Plugins>().runs).opening(window.label(), id) { Ok(()) } else { Err(format!("A command can open at most {MAX_OPENED} pages in the browser.")) }
 }
 
@@ -152,14 +173,19 @@ pub async fn plugin_download_take(app: AppHandle, window: Window, id: String, bl
     Ok(tauri::ipc::Response::new(Arc::try_unwrap(taken).unwrap_or_else(|shared| shared.as_ref().clone())))
 }
 
-const KINDS: [&str; 3] = ["command", "source", "save"];
+const KINDS: [&str; 4] = ["command", "source", "save", "link"];
 
 pub fn kind_allowed(kind: &str, permissions: &[String]) -> Result<(), String> {
     if !KINDS.contains(&kind) {
         return Err("That isn't a kind of run.".into());
     }
-    if kind != "command" && !permissions.iter().any(|permission| permission == "sources") {
-        return Err("This plugin doesn't have the “sources” permission.".into());
+    let needs = match kind {
+        "command" => return Ok(()),
+        "link" => "links",
+        _ => "sources",
+    };
+    if !permissions.iter().any(|permission| permission == needs) {
+        return Err(format!("This plugin doesn't have the “{needs}” permission."));
     }
     Ok(())
 }
@@ -187,8 +213,12 @@ pub fn requesting(app: &AppHandle, window: &Window, id: &str) -> Result<Requesti
 
 #[tauri::command]
 pub async fn plugin_run_started(app: AppHandle, window: Window, id: String, run: String, kind: Option<String>) -> Result<(), String> {
-    kind_allowed(kind.as_deref().unwrap_or("command"), &grant(&app, &id)?.permissions)?;
-    lock(&app.state::<Plugins>().runs).begin(window.label(), &id, &run)
+    let kind = kind.as_deref().unwrap_or("command");
+    kind_allowed(kind, &grant(&app, &id)?.permissions)?;
+    if kind == "link" {
+        crate::plugins::links_allowed(&app, &id)?;
+    }
+    lock(&app.state::<Plugins>().runs).begin_kind(window.label(), &id, &run, kind == "link")
 }
 
 #[tauri::command]
@@ -249,12 +279,28 @@ mod tests {
     }
 
     #[test]
+    fn link_runs_stay_limited_until_another_run_joins_them() {
+        let mut runs = Runs::default();
+        runs.begin_kind("main", "p", "l1", true).unwrap();
+        assert!(runs.only_links("main", "p"));
+        runs.begin_kind("main", "p", "l2", true).unwrap();
+        runs.end("main", "p", "l2");
+        runs.begin("main", "p", "c").unwrap();
+        assert!(!runs.only_links("main", "p"));
+        runs.end("main", "p", "c");
+        assert!(runs.only_links("main", "p"));
+        runs.end("main", "p", "l1");
+        assert!(!runs.only_links("main", "p"));
+    }
+
+    #[test]
     fn a_source_run_needs_the_sources_permission() {
         let with = vec!["sources".to_string()];
         assert!(kind_allowed("command", &[]).is_ok());
         assert!(kind_allowed("source", &with).is_ok() && kind_allowed("save", &with).is_ok());
         assert!(kind_allowed("source", &[]).is_err() && kind_allowed("save", &["ui".to_string()]).is_err());
-        assert!(kind_allowed("link", &with).is_err());
+        assert!(kind_allowed("link", &with).is_err() && kind_allowed("link", &["links".to_string()]).is_ok());
+        assert!(kind_allowed("panel", &with).is_err());
     }
 
     #[test]

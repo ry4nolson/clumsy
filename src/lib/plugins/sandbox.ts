@@ -23,6 +23,7 @@ export type Sandbox = {
   surface: () => string[];
   run: (command: string, context: unknown) => Promise<void>;
   ask: (source: string, method: string, request: unknown) => Promise<unknown>;
+  link: (request: unknown) => Promise<void>;
   dispose: () => void;
 };
 
@@ -189,6 +190,9 @@ export async function createSandbox(source: string, host: SandboxHost, options: 
     surface: () => text("surface"),
     async run(command, context) {
       await invoke("run", [command, JSON.stringify(context)]);
+    },
+    async link(request) {
+      await invoke("link", [JSON.stringify(request ?? null)]);
     },
     async ask(source, method, request) {
       const answer = await invoke("ask", [source, method, JSON.stringify(request ?? null)]);

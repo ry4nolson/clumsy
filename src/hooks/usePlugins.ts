@@ -6,6 +6,7 @@ import {
   installPlugin,
   listPlugins,
   loadPluginFolder,
+  onPluginLinks,
   onPluginsChanged,
   pluginAuthCancel,
   pluginAuthSignIn,
@@ -19,18 +20,21 @@ import {
   pluginsStarted,
   pluginStorageGet,
   pluginStorageSet,
+  type PluginLink,
   type PluginList,
   readPluginMain,
   reloadPluginFolders,
   removePlugin,
   type SafeMode,
   setPluginEnabled,
+  setPluginLinks,
+  takePluginLinks,
 } from "../lib/pluginFiles";
 import { type DroppedFile, showError, showMessage } from "../lib/platform";
 import { documentContent, documentFingerprint, documentInfo } from "../lib/plugins/documents";
 import { cleanFormSpec } from "../lib/plugins/form";
 import { createPluginHost, type WorkerLike } from "../lib/plugins/host";
-import { STUCK_MESSAGE } from "../lib/plugins/hostApi";
+import { linkRefusal, STUCK_MESSAGE } from "../lib/plugins/hostApi";
 import { type BytesHandle, prepareRequest, sha256Hex } from "../lib/plugins/httpRequest";
 import { isRunnable, parsePluginCommand, pluginCommands, pluginEntry, type PluginEntry } from "../lib/plugins/registry";
 import { createRunScope, MAX_ACTION, MAX_MESSAGE, MAX_OPENED, MAX_SOURCE_OPENS, plainText } from "../lib/plugins/runScope";
@@ -56,6 +60,7 @@ const emptyList: PluginList = { safeMode: null, announce: false, plugins: [] };
 
 export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promise<void>, activeTabId: string) {
   const [list, setList] = useState<PluginList>(emptyList);
+  const [loaded, setLoaded] = useState(false);
   const [managing, setManaging] = useState(false);
   const entries = useMemo(() => list.plugins.map((listed) => pluginEntry(listed, appVersion)), [list]);
   const commands = useMemo(() => pluginCommands(entries, !!list.safeMode), [entries, list.safeMode]);
@@ -82,6 +87,10 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
 
   const handle = async (pluginId: string, method: string, args: unknown[]): Promise<unknown> => {
     const name = entryOf(pluginId)?.name ?? pluginId;
+    const fromLink = scope.current.linkOnly(pluginId) ? linkRefusal(method, args) : null;
+    if (fromLink) {
+      throw new Error(fromLink);
+    }
     switch (method) {
       case "document.content": {
         const bytes = await documentContent(api, settled, tabOf(pluginId, args[0]));
@@ -209,6 +218,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
           return;
         }
         setList(loaded);
+        setLoaded(true);
         void pluginsStarted().catch(() => undefined);
         if (loaded.safeMode && loaded.announce) {
           void showMessage(safeModeNotes[loaded.safeMode], "Plugins are off");
@@ -258,7 +268,12 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
       try {
         const info = entry.permissions.includes("document.read") ? await documentInfo(api, entry.id, tabId) : null;
         await pluginRunStarted(entry.id, runId);
-        leave = scope.current.enter(entry.id, info?.key ?? null, tabId);
+        const entered = scope.current.enter(entry.id, info?.key ?? null, tabId);
+        const counted = scope.current.begin(entry.id, false);
+        leave = () => {
+          entered();
+          counted();
+        };
         versions.current.set(entry.id, entry.manifest.version);
         await host.run(entry.id, parsed.command, { document: info });
       } catch (error) {
@@ -272,6 +287,59 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
     },
     [api, host],
   );
+
+  const linking = useRef(new Set<string>());
+  const follow = useCallback(
+    async (link: PluginLink) => {
+      const entry = safeModeRef.current ? null : entryOf(link.plugin);
+      if (!entry?.manifest || !entry.permissions.includes("links") || linking.current.has(entry.id)) {
+        return;
+      }
+      linking.current.add(entry.id);
+      const runId = crypto.randomUUID();
+      let started = false;
+      let leave = () => undefined as void;
+      try {
+        await pluginRunStarted(entry.id, runId, "link");
+        started = true;
+        leave = scope.current.begin(entry.id, true);
+        versions.current.set(entry.id, entry.manifest.version);
+        await host.link(entry.id, { path: link.path, query: link.query });
+      } catch (error) {
+        if (messageOf(error) !== STUCK_MESSAGE) {
+          await showError(`This plugin couldn't open the link.\n\n${plainText(messageOf(error), 500)}`, titled(entry.name));
+        }
+      } finally {
+        leave();
+        linking.current.delete(entry.id);
+        if (started) {
+          void scope.current.settled(entry.id).then(() => pluginRunEnded(entry.id, runId)).catch(() => undefined);
+        }
+      }
+    },
+    [host],
+  );
+
+  useEffect(() => {
+    if (!canUsePlugins || !loaded) {
+      return;
+    }
+    let gone = false;
+    let unlisten: (() => void) | undefined;
+    const drain = () => void takePluginLinks().then((links) => links.forEach((link) => void follow(link))).catch(() => undefined);
+    void onPluginLinks(drain).then((stop) => {
+      if (gone) {
+        stop();
+        return;
+      }
+      unlisten = stop;
+      drain();
+    });
+    return () => {
+      gone = true;
+      unlisten?.();
+    };
+  }, [follow, loaded]);
 
   useEffect(() => {
     const onCommand = (event: Event) => {
@@ -334,6 +402,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
     setEnabled: (id: string, enabled: boolean) => guarded(() => setPluginEnabled(id, enabled)),
     remove: (id: string) => guarded(() => removePlugin(id)),
     signOut: (id: string) => guarded(() => pluginAuthSignOut(id)),
+    setLinks: (id: string, allowed: boolean) => guarded(() => setPluginLinks(id, allowed)),
   };
 }
 

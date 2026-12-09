@@ -205,6 +205,7 @@ export function createPluginHost(hooks: PluginHostHooks) {
 
   return {
     run: (pluginId: string, command: string, context: unknown) => invoke(pluginId, (run) => ({ op: "run", run, command, context })).then(() => undefined),
+    link: (pluginId: string, request: unknown) => invoke(pluginId, (run) => ({ op: "link", run, request })).then(() => undefined),
     ask: (pluginId: string, source: string, method: string, request: unknown) => invoke(pluginId, (run) => ({ op: "ask", run, source, method, request })),
     sources: (pluginId: string) => (sessions.get(pluginId) ?? begin(pluginId)).ready,
     stop,

@@ -4,6 +4,7 @@ export const bootstrapSource = `(function (host, hostRandomId, hostLog) {
   const quiet = (method, ...args) => call(method, ...args).then(() => undefined);
   const handlers = new Map();
   const sources = new Map();
+  let linkHandler = null;
   let progressCount = 0;
 
   const show = (value) => {
@@ -86,6 +87,14 @@ export const bootstrapSource = `(function (host, hostRandomId, hostLog) {
       },
       open: (source, ref) => quiet("sources.open", source, ref),
     },
+    links: {
+      register(handler) {
+        if (typeof handler !== "function") {
+          throw new TypeError("clumsy.links.register takes a function");
+        }
+        linkHandler = handler;
+      },
+    },
   };
 
   const freeze = (value) => {
@@ -103,6 +112,12 @@ export const bootstrapSource = `(function (host, hostRandomId, hostLog) {
   return {
     commands: () => JSON.stringify([...handlers.keys()]),
     sources: () => JSON.stringify([...sources].map(([id, source]) => ({ id, save: !!source.save }))),
+    link: (requestText) => {
+      if (!linkHandler) {
+        return Promise.reject(new Error("This plugin didn't register a link handler."));
+      }
+      return new Promise((resolve) => resolve(linkHandler(JSON.parse(requestText)))).then(() => "null");
+    },
     ask: (id, method, requestText) => {
       const source = sources.get(id);
       const handler = source && ["list", "open", "save"].includes(method) ? source[method] : undefined;

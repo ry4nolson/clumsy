@@ -2,7 +2,7 @@ import { plainText } from "./runScope";
 export const PLUGIN_API = 1;
 export const PLUGIN_EXTENSION = "clumsyplugin";
 
-export const permissionNames = ["document.read", "document.fingerprint", "document.send", "ui", "storage", "auth", "sources"] as const;
+export const permissionNames = ["document.read", "document.fingerprint", "document.send", "ui", "storage", "auth", "sources", "links"] as const;
 export type Permission = (typeof permissionNames)[number];
 
 export const authKinds = ["oauth-pkce", "password"] as const;

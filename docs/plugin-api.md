@@ -76,6 +76,7 @@ Anything else, including folders, makes Clumsy refuse the package.
 | `document.send` | Get a document's content to send to its hosts |
 | `auth` | Sign the person in and send requests as them |
 | `sources` | Open documents from its hosts as tabs, and save them back |
+| `links` | Be opened by `clumsy://` links, once the person allows it |
 | `ui` | Show messages, forms, progress, and a bar on a document |
 | `storage` | Keep up to 1 MB of its own settings |
 
@@ -193,6 +194,28 @@ clumsy.sources.register("docs", {
 
 The sample is `examples/plugins/shelf`, with `scripts/shelf-server.mjs` as its server.
 
+### Links
+
+Needs the `links` permission. A link has this shape, and Clumsy ignores anything else:
+
+```
+clumsy://plugin/<plugin id>/<path>?<query>
+```
+
+```js
+clumsy.links.register(async ({ path, query }) => {
+  if (path === "open" && query.id) {
+    await clumsy.sources.open("docs", query.id);
+  }
+});
+```
+
+- `path` is the rest of the address after the plugin id, decoded, at most 200 characters. `query` holds the first value of each name; the whole query is at most 2,000 characters.
+- Any web page can show a link and a browser follows one with a single click, so a link is the most limited kind of run. It can make `GET` requests with no body, read storage, sign in, show a message or progress, and call `clumsy.sources.open` (whose `open` handler then runs with the same limits). Everything else, including `document.content`, `storage.set`, `ui.form`, `ui.confirm`, and `openExternal`, is refused.
+- The first link for a plugin asks the person, natively, whether to open links from it. The answer is kept, and Manage Plugins shows it and can change it. Links for a plugin that's off, missing, or not allowed do nothing, and so do links while plugins are off for safe start.
+- Each plugin handles one link at a time and at most 10 a minute; links past that are dropped. A link opens in the last focused window, which comes to the front.
+- macOS needs Clumsy installed (an app bundle) for links to reach it. Windows registers the scheme when the installer runs and again each time Clumsy starts. On Linux the `.deb` and `.rpm` register it; the AppImage doesn't receive links.
+
 ### Signing in
 
 Needs the `auth` permission and an `auth` block in the manifest. Clumsy does the signing in, keeps the token in the computer's password store (Keychain, Windows Credential Manager, or the Secret Service on Linux), and adds it to requests to the hosts the `auth` block names. Clumsy never hands plugin code the token or a password. The hosts that receive the token are the service's to run, so name only hosts that belong to it: a host that sent the token back in a response would be giving it to the plugin, which is why the install confirmation names each one.
@@ -290,4 +313,4 @@ If a plugin keeps Clumsy from starting, start it with plugins off: hold Shift wh
 
 ## What isn't here yet
 
-Other ways to sign in (a single-use token handed over by a page on the service's site, a pasted API key), sidebar panels, `clumsy:` links, keyboard shortcuts from a manifest, and plugins on Android and iOS.
+Other ways to sign in (a single-use token handed over by a page on the service's site, a pasted API key), sidebar panels, keyboard shortcuts from a manifest, and plugins on Android and iOS.

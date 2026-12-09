@@ -38,6 +38,9 @@ pub fn grant_lines(plugin: &Summary) -> Vec<String> {
         let place = if from.is_empty() { String::new() } else { format!(" from {}", listed(&from)) };
         lines.push(format!("Open documents{place} in Clumsy, and save them back"));
     }
+    if has("links") {
+        lines.push("Be opened by clumsy:// links on web pages, after you allow it once".into());
+    }
     let signed: &[String] = plugin.auth.as_ref().filter(|_| has("auth")).map_or(&[], |auth| &auth.hosts);
     let unsigned: Vec<String> = hosts.iter().filter(|host| !signed.contains(host) && !is_local_host(host)).cloned().collect();
     if !unsigned.is_empty() && !has("document.send") && !has("document.fingerprint") && !has("sources") {

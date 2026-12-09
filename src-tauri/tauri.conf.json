@@ -96,6 +96,11 @@
         "https://github.com/ry4nolson/clumsy/releases/latest/download/latest.json"
       ],
       "requireSignedVersion": true
+    },
+    "deep-link": {
+      "desktop": {
+        "schemes": ["clumsy"]
+      }
     }
   }
 }

@@ -31,6 +31,8 @@ struct Entry {
     auth: Option<Auth>,
     #[serde(default)]
     signed_in: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    links: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -68,6 +70,7 @@ pub struct Listed {
     permissions: Vec<String>,
     hosts: Vec<String>,
     signed_in: bool,
+    links: Option<bool>,
     problem: Option<String>,
 }
 
@@ -187,6 +190,60 @@ pub(crate) fn has_source(app: &AppHandle, id: &str, source: &str) -> bool {
     grant(app, id).is_ok_and(|granted| granted.sources.iter().any(|known| known == source))
 }
 
+pub(crate) fn links_choice(app: &AppHandle, id: &str) -> Option<bool> {
+    lock(&app.state::<Plugins>().stored).plugins.get(id).and_then(|entry| entry.links)
+}
+
+fn choose_links(app: &AppHandle, id: &str, choice: bool) -> Result<(), String> {
+    {
+        let plugins = app.state::<Plugins>();
+        let mut stored = lock(&plugins.stored);
+        stored.plugins.get_mut(id).ok_or("That plugin isn't installed.")?.links = Some(choice);
+        save(app, &stored)?;
+    }
+    changed(app);
+    Ok(())
+}
+
+fn links_prompt(name: &str) -> String {
+    format!("Open links from “{name}” (plugin) in Clumsy?\n\nA web page can show a clumsy:// link for this plugin. When you follow one, the plugin may open a document from its sources. It can't change your files or settings from a link.")
+}
+
+pub(crate) fn ask_about_links(app: &AppHandle, id: &str) -> bool {
+    let Ok(granted) = grant(app, id) else {
+        return false;
+    };
+    let dialog = app
+        .dialog()
+        .message(links_prompt(&granted.name))
+        .title("Open Links")
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::OkCancelCustom("Allow".into(), "Don't Allow".into()));
+    #[cfg(desktop)]
+    let dialog = match app.state::<crate::FocusTracker>().target(app) {
+        Some(window) => dialog.parent(&window),
+        None => dialog,
+    };
+    let allowed = dialog.blocking_show();
+    choose_links(app, id, allowed).is_ok() && allowed
+}
+
+pub(crate) fn links_allowed(app: &AppHandle, id: &str) -> Result<(), String> {
+    permitted(app, id, "links")?;
+    if links_choice(app, id) == Some(true) { Ok(()) } else { Err("Links for this plugin aren't allowed.".into()) }
+}
+
+#[tauri::command]
+pub async fn set_plugin_links(app: AppHandle, window: Window, id: String, allowed: bool) -> Result<(), String> {
+    if allowed {
+        let granted = grant(&app, &id)?;
+        if !confirm(&app, &window, "Open Links", links_prompt(&granted.name), "Allow") {
+            return Ok(());
+        }
+    }
+    choose_links(&app, &id, allowed)
+}
+
 pub(crate) fn permitted(app: &AppHandle, id: &str, permission: &str) -> Result<(), String> {
     if grant(app, id)?.permissions.iter().any(|granted| granted == permission) {
         Ok(())
@@ -197,7 +254,7 @@ pub(crate) fn permitted(app: &AppHandle, id: &str, permission: &str) -> Result<(
 
 fn listing(app: &AppHandle, id: &str, entry: &Entry) -> Listed {
     let read = source_dir(app, id, entry).and_then(|dir| read_summary(&dir));
-    let blank = |problem: String| Listed { id: id.into(), manifest: None, enabled: entry.enabled, folder: entry.folder.clone(), grants: vec![], permissions: vec![], hosts: vec![], signed_in: false, problem: Some(problem) };
+    let blank = |problem: String| Listed { id: id.into(), manifest: None, enabled: entry.enabled, folder: entry.folder.clone(), grants: vec![], permissions: vec![], hosts: vec![], signed_in: false, links: None, problem: Some(problem) };
     match read {
         Err(reason) => blank(reason),
         Ok((plugin, _)) if plugin.id != id => blank(format!("Its id changed to {}. Load the folder again.", plugin.id)),
@@ -212,6 +269,7 @@ fn listing(app: &AppHandle, id: &str, entry: &Entry) -> Listed {
                 folder: entry.folder.clone(),
                 grants: grant_lines(&plugin),
                 signed_in: entry.signed_in && plugin.auth.is_some(),
+                links: entry.links.filter(|_| plugin.permissions.iter().any(|permission| permission == "links")),
                 permissions: plugin.permissions,
                 hosts: plugin.hosts,
                 problem: wider.then(|| "It asks for more than you've allowed. Choose Reload Plugins to review what changed.".into()),
@@ -251,7 +309,8 @@ fn record(app: &AppHandle, plugin: &Summary, folder: Option<String>) -> Result<(
         let _ = crate::plugin_auth::forget(app, &plugin.id);
     }
     let mut stored = lock(&plugins.stored);
-    stored.plugins.insert(plugin.id.clone(), Entry { enabled: true, permissions: plugin.permissions.clone(), hosts: plugin.hosts.clone(), folder, auth: plugin.auth.clone(), signed_in: kept });
+    let links = stored.plugins.get(&plugin.id).and_then(|entry| entry.links.filter(|_| entry.permissions.iter().any(|permission| permission == "links")));
+    stored.plugins.insert(plugin.id.clone(), Entry { enabled: true, permissions: plugin.permissions.clone(), hosts: plugin.hosts.clone(), folder, auth: plugin.auth.clone(), signed_in: kept, links });
     save(app, &stored)
 }
 

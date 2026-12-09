@@ -9,6 +9,7 @@ export type ListedPlugin = {
   permissions: string[];
   hosts: string[];
   signedIn?: boolean;
+  links?: boolean | null;
   problem: string | null;
 };
 
@@ -22,6 +23,7 @@ export type PluginEntry = {
   permissions: Permission[];
   hosts: string[];
   signedIn: boolean;
+  links: boolean | null;
   problem: string | null;
 };
 
@@ -45,6 +47,7 @@ export function pluginEntry(listed: ListedPlugin, appVersion?: string): PluginEn
     permissions: manifest ? permissionNames.filter((permission) => listed.permissions.includes(permission) && manifest.permissions.includes(permission)) : [],
     hosts: manifest ? manifest.hosts.filter((host) => listed.hosts.includes(host)) : [],
     signedIn: !!manifest?.auth && listed.signedIn === true && listed.permissions.includes("auth"),
+    links: manifest?.permissions.includes("links") && listed.permissions.includes("links") ? (listed.links ?? null) : null,
     problem,
   };
 }

@@ -38,3 +38,9 @@ clumsy.sources.register("shelf", {
     return { version: response.headers["x-version"] };
   },
 });
+
+clumsy.links.register(async ({ path, query }) => {
+  if (path === "open" && query.ref) {
+    await clumsy.sources.open("shelf", query.ref);
+  }
+});

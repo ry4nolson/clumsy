@@ -7,6 +7,7 @@ export type HostMethod = {
   hosts?: boolean;
   sandbox?: boolean;
   internal?: boolean;
+  link?: boolean;
 };
 
 export const hostMethods = {
@@ -15,21 +16,22 @@ export const hostMethods = {
   "document.fingerprint": { permission: "document.fingerprint" },
   wait: { permission: null, sandbox: true },
   randomId: { permission: null, sandbox: true },
-  "http.request": { permission: null, hosts: true },
-  "auth.status": { permission: "auth" },
-  "auth.signIn": { permission: "auth", prompt: true },
+  "http.request": { permission: null, hosts: true, link: true },
+  "auth.status": { permission: "auth", link: true },
+  "auth.signIn": { permission: "auth", prompt: true, link: true },
   "auth.signOut": { permission: "auth" },
-  "ui.message": { permission: "ui", prompt: true },
+  "ui.message": { permission: "ui", prompt: true, link: true },
   "ui.confirm": { permission: "ui", prompt: true },
   "ui.form": { permission: "ui", prompt: true },
-  "ui.progress": { permission: "ui" },
-  "ui.progress.done": { permission: "ui", internal: true, idle: true },
+  "ui.progress": { permission: "ui", link: true },
+  "ui.progress.done": { permission: "ui", internal: true, idle: true, link: true },
   "ui.bar": { permission: "ui" },
-  "storage.get": { permission: "storage" },
+  "storage.get": { permission: "storage", link: true },
   "storage.set": { permission: "storage" },
   openExternal: { permission: null, hosts: true },
   "sources.register": { permission: null, sandbox: true },
-  "sources.open": { permission: "sources" },
+  "sources.open": { permission: "sources", link: true },
+  "links.register": { permission: null, sandbox: true },
 } as const satisfies Record<string, HostMethod>;
 
 export type HostMethodName = keyof typeof hostMethods;
@@ -53,6 +55,18 @@ export function refusal(method: string, grant: PluginGrant, commandRunning: bool
   }
   if (!idle && !sandbox && !commandRunning) {
     return `clumsy.${method} only works while a command someone ran is in progress.`;
+  }
+  return null;
+}
+
+export function linkRefusal(method: string, args: unknown[]): string | null {
+  if (!isHostMethod(method) || !(hostMethods[method] as HostMethod).link) {
+    return `clumsy.${method} can't be used from a link.`;
+  }
+  const options = method === "http.request" && typeof args[0] === "object" && args[0] !== null ? (args[0] as Record<string, unknown>) : null;
+  const verb = typeof options?.method === "string" ? options.method.toUpperCase() : "GET";
+  if (options && (verb !== "GET" || options.body !== undefined || options.multipart !== undefined)) {
+    return "A plugin can only make GET requests from a link.";
   }
   return null;
 }
