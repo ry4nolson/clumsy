@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-09
+
 ### Added
 
 - **Open documents from a service, through a plugin.** A plugin can now add a place to open documents from: it appears under the new File > Open From submenu, on the Start tab, and in the Command Palette. Pick a document from the plugin's list (with folders, search, and Show More) and it opens as a tab marked with where it came from. Save sends your changes back when the plugin supports it, and if the document changed on the service since you opened it, Clumsy won't replace the newer version and offers Save a Copy instead; Save As makes an ordinary file. These tabs survive moving between windows and a restart that keeps your session. For plugin authors: the `sources` permission, `contributes.sources`, `clumsy.sources`, and `download: true` on requests, in `docs/plugin-api.md`, with a sample in `examples/plugins/shelf`. A plugin loaded from a folder may also talk to a program on this computer (`localhost` with a port) while you develop it
