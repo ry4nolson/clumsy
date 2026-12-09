@@ -1,9 +1,6 @@
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { isDesktop } from "./platform";
 
-export const NO_IDENTITY =
-  "Digital signatures use a certificate from your organization or a certificate authority. Add one to Keychain Access or connect your security key.";
-
 export const ENCRYPTED_REFUSAL = "Password-protected PDFs can't be signed digitally yet.";
 
 export const ENCRYPTED_UPDATE_REFUSAL = "Clumsy can't add validation data or timestamps to password-protected PDFs yet.";

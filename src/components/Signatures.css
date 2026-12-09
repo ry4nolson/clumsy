@@ -193,12 +193,40 @@
   font-size: 12px;
 }
 
-.sign-choice-detail.problem {
-  color: var(--danger);
-}
-
 .sign-choice-detail.warning {
   color: var(--diff-modified);
+}
+
+.sign-single,
+.sign-none {
+  padding-top: 6px;
+}
+
+.sign-none {
+  margin: 0;
+}
+
+.sign-rejected summary {
+  color: var(--ash);
+  font-size: 12px;
+  cursor: default;
+}
+
+.sign-rejected ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 132px;
+  margin: 6px 0 0;
+  padding: 0 0 0 14px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.sign-rejected li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .sign-appearances {
