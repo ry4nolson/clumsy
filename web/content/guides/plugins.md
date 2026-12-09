@@ -19,6 +19,8 @@ Before anything is installed, Clumsy shows the plugin's name, who published it, 
 | **Send a fingerprint of your open documents to** *an address* | It can send a short code worked out from a file, which identifies the file without containing any of it |
 | **Read the names of your open documents** | Its commands see the name, page count, and a few facts about the document they're run on |
 | **Connect to** *an address* | It can talk to that address, without your documents |
+| **Sign you in at** *an address* **and make requests as you** | It can open that address in your browser for you to sign in, and then act with your account at the addresses it lists |
+| **Ask for your user name and password, send them to** *an address* | It signs in by asking for your user name and password in Clumsy. Only say yes if that address belongs to the service the plugin is for |
 | **Show messages and forms** | It can ask you things and show progress |
 
 A plugin can reach only the addresses listed, only over a secure connection, and never sees where a file is on your computer. Still: install plugins only from people you trust, the same as any other software.
@@ -39,13 +41,25 @@ Nothing a plugin does happens by itself. It runs when you pick one of its comman
 
 When a command sends a document, it sends what Save would write right now, unsaved markup included, without saving the file.
 
+## Signing in
+
+Some plugins need your account with their service. A command that needs it signs you in the first time, in one of two ways, and the install sheet says which:
+
+- **In your browser.** Clumsy opens the service's own sign-in page. Sign in there the way you always do, and the page tells you when to go back to Clumsy. Nothing is typed into Clumsy. While it waits, a note in the corner of the window has a **Cancel** button; it gives up by itself after five minutes.
+- **With a user name and password.** A small sign-in window from {{mac: macOS}}{{win: Windows}} names the plugin and the address your details go to. Check that address before you type. Clumsy sends them there once and doesn't keep the password.
+
+Either way Clumsy keeps only the sign-in the service hands back, in {{mac: your Keychain}}{{win: Windows Credential Manager}} (on Linux, your desktop's password store), so you normally sign in once. Clumsy never hands the plugin the sign-in or your password: it adds the sign-in to the plugin's requests itself, and only to the addresses the install sheet named after "make requests as you to". Those addresses should all belong to the service you're signing in to.
+
+To sign out, open **Plugins > Manage Plugins…** and click **Sign Out** beside the plugin. Removing a plugin signs it out too.
+
 ## Manage plugins
 
 **Plugins > Manage Plugins…** lists every plugin with its version, publisher, and what it's allowed to do.
 
 - **On** turns a plugin off and back on without removing it. Its commands disappear while it's off.
 - **Log** shows what the plugin has reported in this window, including any errors. It's what a plugin's author will ask for if something goes wrong.
-- **Remove…** deletes the plugin and anything it had stored.
+- **Sign Out** is there when a plugin is signed in to its service.
+- **Remove…** deletes the plugin, anything it had stored, and its sign-in.
 
 If a plugin stops responding, Clumsy stops it, turns it off, and tells you. The window keeps working. Turn it back on in Manage Plugins if you want to try again; Clumsy asks first and lists what the plugin can do.
 

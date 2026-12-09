@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Plugins can sign you in.** A plugin for a service that needs your account can now sign in, either on the service's own page in your browser or, where a service only takes a user name and password, in a sign-in window from the operating system that names where your details go. The install sheet says which, and where. Clumsy keeps the sign-in in your computer's password store and adds it to the plugin's requests itself, only to the addresses the install sheet names, and never hands the plugin the sign-in or your password. Plugins > Manage Plugins… shows whether a plugin is signed in and has Sign Out. For plugin authors: the `auth` permission, the manifest's `auth` block, `clumsy.auth`, and `auth: true` on requests, in `docs/plugin-api.md`
+
 ## [0.31.0] - 2026-12-08
 
 ### Added

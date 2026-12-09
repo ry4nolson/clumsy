@@ -175,6 +175,19 @@
   pointer-events: none;
 }
 
+.plugin-progress-item .button {
+  pointer-events: auto;
+}
+
+.plugin-sign-in {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  color: var(--mist);
+  font-size: 12px;
+}
+
 .plugin-progress-item {
   display: flex;
   align-items: center;

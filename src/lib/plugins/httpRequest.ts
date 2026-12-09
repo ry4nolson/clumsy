@@ -2,7 +2,7 @@ export type BytesHandle = { id: string; size: number; sha256: string };
 
 export type DescribedPart = { name: string; value: string } | { name: string; filename: string; size: number };
 
-export type DescribedRequest = { url: string; method?: string; headers: Record<string, string>; multipart?: DescribedPart[] };
+export type DescribedRequest = { url: string; method?: string; headers: Record<string, string>; multipart?: DescribedPart[]; auth?: true };
 
 export type PreparedRequest = { described: DescribedRequest; body: Uint8Array | null };
 
@@ -22,15 +22,21 @@ export function joined(chunks: Uint8Array[]) {
   return body;
 }
 
-export function prepareRequest(options: unknown, bytesOf: (id: string) => Uint8Array | null): PreparedRequest {
+export function prepareRequest(options: unknown, bytesOf: (id: string) => Uint8Array | null, maySignIn = false): PreparedRequest {
   if (!isRecord(options) || typeof options.url !== "string") {
     throw new Error("clumsy.http.request needs a url.");
   }
-  if (options.auth) {
-    throw new Error("Signing in isn't available to plugins in this version of Clumsy, so a request can't set auth.");
+  if (options.auth && !maySignIn) {
+    throw new Error("A request with auth needs the “auth” permission in the plugin's manifest.");
   }
   const headers = Object.fromEntries(Object.entries(isRecord(options.headers) ? options.headers : {}).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+  if (options.auth && hasHeader(headers, "authorization")) {
+    throw new Error("A request with auth can't set its own authorization header.");
+  }
   const described: DescribedRequest = { url: options.url, headers };
+  if (options.auth) {
+    described.auth = true;
+  }
   if (typeof options.method === "string") {
     described.method = options.method;
   }

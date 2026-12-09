@@ -10,7 +10,7 @@ const reason = (value: unknown, appVersion?: string) => {
 describe("cleanManifest", () => {
   it("accepts a minimal manifest and fills the defaults", () => {
     const result = cleanManifest(base);
-    expect(result).toEqual({ ok: true, manifest: { ...base, minClumsy: null, permissions: [], hosts: [], commands: [] } });
+    expect(result).toEqual({ ok: true, manifest: { ...base, minClumsy: null, permissions: [], hosts: [], auth: null, commands: [] } });
   });
 
   it("refuses garbage and missing fields", () => {
@@ -26,10 +26,41 @@ describe("cleanManifest", () => {
     }
   });
 
-  it("refuses unknown permissions, including auth for now", () => {
+  it("refuses unknown permissions", () => {
     expect(reason({ ...base, permissions: ["ui", "filesystem"] })).toContain("filesystem");
-    expect(reason({ ...base, permissions: ["auth"] })).toContain("auth");
     expect(reason({ ...base, permissions: "ui" })).toBeTruthy();
+  });
+
+  it("reads sign-in settings only when the plugin asks to sign in", () => {
+    const oauth = { kind: "oauth-pkce", authorizeUrl: "https://id.example.com/authorize", tokenUrl: "https://id.example.com/token", clientId: "clumsy", scopes: ["documents.write"], hosts: ["api.example.com"] };
+    const signsIn = cleanManifest({ ...base, hosts: ["api.example.com", "cdn.example.net"], permissions: ["auth"], auth: oauth });
+    expect(signsIn.ok && signsIn.manifest.auth).toEqual(oauth);
+    const password = cleanManifest({ ...base, permissions: ["auth"], hosts: ["api.example.com"], auth: { kind: "password", authorizeUrl: "nonsense", tokenUrl: "https://id.example.com/token", hosts: ["api.example.com", "api.example.com"] } });
+    expect(password.ok && password.manifest.auth).toEqual({ kind: "password", authorizeUrl: null, tokenUrl: "https://id.example.com/token", clientId: null, scopes: [], hosts: ["api.example.com"] });
+    const ignored = cleanManifest({ ...base, auth: "nonsense" });
+    expect(ignored.ok && ignored.manifest.auth).toBeNull();
+  });
+
+  it("refuses sign-in settings it can't vouch for", () => {
+    const oauth = { kind: "oauth-pkce", authorizeUrl: "https://id.example.com/authorize", tokenUrl: "https://id.example.com/token", clientId: "clumsy", hosts: ["api.example.com"] };
+    const refused = (auth: unknown) => reason({ ...base, hosts: ["api.example.com"], permissions: ["auth"], auth });
+    expect(refused(oauth)).toBeNull();
+    expect(refused({ ...oauth, authorizeUrl: "https://id.example.com/authorize?p=policy" })).toBeNull();
+    expect(refused({ ...oauth, authorizeUrl: "https://id.example.com/authorize?redirect_uri=https%3A%2F%2Fevil.example" })).toContain("fills in");
+    expect(refused({ ...oauth, hosts: undefined })).toContain("which hosts");
+    expect(refused({ ...oauth, hosts: [] })).toContain("which hosts");
+    expect(refused({ ...oauth, hosts: ["echo.example.net"] })).toContain("isn't one of its hosts");
+    expect(refused({ ...oauth, kind: "password", authorizeUrl: 4 })).toContain("can't be read");
+    expect(refused(undefined)).toContain("doesn't say how");
+    expect(refused({ ...oauth, kind: "browser-token" })).toContain("browser-token");
+    expect(refused({ ...oauth, authorizeUrl: undefined })).toContain("authorizeUrl");
+    expect(refused({ ...oauth, clientId: undefined })).toContain("clientId");
+    for (const tokenUrl of ["http://id.example.com/token", "https://id.example.com:8443/token", "https://user@id.example.com/token", "https://127.0.0.1/token", "https://id.example.com/token#x", "id.example.com", 4]) {
+      expect(refused({ ...oauth, tokenUrl }), String(tokenUrl)).toContain("sign-in address");
+    }
+    expect(refused({ ...oauth, scopes: ["two words"] })).toContain("scope");
+    expect(refused({ ...oauth, clientId: "a\r\nb" })).toContain("clientId");
+    expect(refused({ ...oauth, scopes: "documents.write" })).toContain("scope");
   });
 
   it("refuses hosts that aren't exact names", () => {

@@ -1,6 +1,6 @@
 # Plugin plan
 
-Written 2026-12-08 against v0.30.0. Nothing here is built yet. Revised the same day after reading FSG Docs' own code: what the first plugin does, two more API calls it needs, and where sign-in stands.
+Written 2026-12-08 against v0.30.0. Phase 1a shipped in v0.31.0; phase 1b's sign-in (`oauth-pkce` and `password`) is built, and the FSG Docs plugin's Send for Signing is not. Revised the same day after reading FSG Docs' own code: what the first plugin does, two more API calls it needs, and where sign-in stands.
 
 What started it: a request for plugin support, with an FSG-only plugin that sends the open document to FSG Docs for signing. Decided the same day: the widest audience for writing plugins is FSG's developers, and the first version is real scripted plugins, not just links or config files. Past "send for signing", the FSG plugin should later let you browse FSG Docs from inside Clumsy and let FSG Docs open a document in Clumsy.
 

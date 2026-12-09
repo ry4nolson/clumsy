@@ -60,6 +60,7 @@ Anything else, including folders, makes Clumsy refuse the package.
 - `minClumsy`: optional. The plugin is listed but won't run on an older Clumsy.
 - `permissions`: any of the names in the table below. An unknown name makes Clumsy refuse the plugin, so a plugin can't quietly ask for something a later version adds.
 - `hosts`: exact host names the plugin may send requests to and open in the browser. Lowercase, at least two labels, no wildcards, ports, or IP addresses. HTTPS only.
+- `auth`: how the plugin signs in, needed with the `auth` permission and ignored without it. See Signing in.
 - `contributes.commands`: at most 50. A command `id` is letters, digits, `-`, and `_`, starting with a letter.
   - `menus`: where it appears: `plugins` (the Plugins menu), `tab` (the tab's right-click menu), `document` (the right-click menu on a PDF). Left out, it is `["plugins"]`. An empty list keeps it out of the menus; it is still in the Command Palette and usable from a bar.
   - `when`: `pdf`, `markdown`, `any` (any document tab, the default), or `always`.
@@ -71,6 +72,7 @@ Anything else, including folders, makes Clumsy refuse the package.
 | `document.read` | See the name, page count, and details of the document a command runs on |
 | `document.fingerprint` | Get a document's SHA-256 digest |
 | `document.send` | Get a document's content to send to its hosts |
+| `auth` | Sign the person in and send requests as them |
 | `ui` | Show messages, forms, progress, and a bar on a document |
 | `storage` | Keep up to 1 MB of its own settings |
 
@@ -137,7 +139,7 @@ const digest = await clumsy.document.fingerprint(document.key); // needs documen
 const response = await clumsy.http.request({
   url: "https://api.example.com/documents",
   method: "POST",
-  headers: { authorization: `Bearer ${token}` },
+  auth: true,
   body: { multipart: [{ name: "title", value: document.name }, { name: "file", file: content, filename: document.name }] },
 });
 if (response.status !== 200) { … }
@@ -149,7 +151,53 @@ const data = response.json();
 - `body`: a string, `{ json }` (sets `content-type: application/json` unless you set one), a content handle, or `{ multipart }` of text parts and file parts.
 - The response has `status`, `headers` (lowercase names), `text()`, and `json()`. A response over 8 MB fails, as does a request that takes over five minutes. A status such as 404 is a response, not an error.
 - `host`, `content-length`, `transfer-encoding`, `connection`, `upgrade`, and `proxy-authorization` can't be set.
-- Requests carry no cookies and no credentials of the person's. Signing in through Clumsy (`auth: true`) is planned and refused for now.
+- Requests carry no cookies and no credentials of the person's. With `auth: true`, Clumsy adds the signed-in token as `authorization: Bearer …`; see Signing in.
+
+### Signing in
+
+Needs the `auth` permission and an `auth` block in the manifest. Clumsy does the signing in, keeps the token in the computer's password store (Keychain, Windows Credential Manager, or the Secret Service on Linux), and adds it to requests to the hosts the `auth` block names. Clumsy never hands plugin code the token or a password. The hosts that receive the token are the service's to run, so name only hosts that belong to it: a host that sent the token back in a response would be giving it to the plugin, which is why the install confirmation names each one.
+
+```json
+"permissions": ["auth", "document.send", "ui"],
+"hosts": ["api.example.com"],
+"auth": {
+  "kind": "oauth-pkce",
+  "authorizeUrl": "https://id.example.com/oauth/authorize",
+  "tokenUrl": "https://id.example.com/oauth/token",
+  "clientId": "clumsy",
+  "scopes": ["documents.write"],
+  "hosts": ["api.example.com"]
+}
+```
+
+```js
+if ((await clumsy.auth.status()) === "signedOut") {
+  await clumsy.auth.signIn();
+}
+const response = await clumsy.http.request({ url: "https://api.example.com/documents", method: "POST", auth: true, body: content });
+if (response.status === 401) {
+  await clumsy.auth.signOut();
+}
+```
+
+Two kinds:
+
+- `oauth-pkce`, the one to use when the service has it: the standard sign-in for desktop apps (RFC 8252). `signIn()` opens `authorizeUrl` in the person's browser with a PKCE challenge and a redirect to `http://127.0.0.1:<port>/callback`, where the port changes each time, so register Clumsy with the identity provider as a public client that may use a loopback redirect on any port. Clumsy then trades the code at `tokenUrl`. Nothing is typed into Clumsy. `authorizeUrl`, `tokenUrl`, and `clientId` are required.
+- `password`: `signIn()` shows a prompt drawn by the operating system, not by the page, that names the plugin and the host of `tokenUrl`, and sends what's typed to `tokenUrl` as a password grant (`grant_type=password`, `username`, `password`, plus `client_id` and `scope` when the manifest has them). Only the token that comes back is kept. `tokenUrl` is required; `clientId` is optional.
+
+Both:
+
+- `auth.hosts` is required: the hosts, each also in the manifest's `hosts`, that signed-in requests go to. A request with `auth: true` to any other host is refused.
+- The addresses are `https`, with no port, user name, or fragment. They don't have to be in `hosts`, and the install confirmation names their hosts. `authorizeUrl` may carry a query of its own (a tenant or policy), but not `response_type`, `client_id`, `redirect_uri`, `state`, `code_challenge`, `code_challenge_method`, or `scope`, which Clumsy fills in. `clientId` and each of up to 20 `scopes` are 1 to 200 visible characters with no spaces, quotes, or backslashes.
+- The token address must answer with JSON holding `access_token`, and may add `expires_in` (a number, or a number as a string) and `refresh_token`. A `token_type` other than `Bearer` is refused. Clumsy is a public client and sends no client secret.
+- Opening the browser to sign in counts as one of the 3 pages a command may open.
+- `signIn()` resolves once the person is signed in and rejects when they cancel, when the service refuses, or after five minutes of waiting on the browser. While the browser is open a note with Cancel shows in the window. It counts as one of the 20 questions a plugin may ask while its commands run, and the time it waits isn't counted against the 10 minutes.
+- `status()` resolves to `"signedIn"` or `"signedOut"`. A token that has expired and can't be renewed reads as signed out.
+- A token with a refresh token is renewed by Clumsy shortly before it expires, at `tokenUrl`. When that fails, or a token without one expires, the next `auth: true` request fails with a message saying to sign in again, and the plugin is signed out.
+- Clumsy doesn't look at a response's status. On a 401, call `signOut()` and then `signIn()`.
+- A request with `auth: true` can't set its own `authorization` header. The token goes only to a host in `auth.hosts`, and isn't sent on to another host by a redirect.
+- Like every other call, all three only work while a command the person ran is in progress. The person can also sign out in Plugins > Manage Plugins.
+- Changing the `auth` block in an update signs the plugin out, and a plugin loaded from a folder can't sign in with a changed block until Reload Plugins from Folders has asked about it, which it does for any change to the block. Removing a plugin removes its sign-in.
 
 ### Interface
 
@@ -202,4 +250,4 @@ If a plugin keeps Clumsy from starting, start it with plugins off: hold Shift wh
 
 ## What isn't here yet
 
-Signing in through Clumsy with a token it keeps, opening documents from a service as tabs, sidebar panels, `clumsy:` links, keyboard shortcuts from a manifest, and plugins on Android and iOS.
+Other ways to sign in (a single-use token handed over by a page on the service's site, a pasted API key), opening documents from a service as tabs, sidebar panels, `clumsy:` links, keyboard shortcuts from a manifest, and plugins on Android and iOS.

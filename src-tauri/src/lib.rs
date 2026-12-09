@@ -8,10 +8,18 @@ mod images;
 #[cfg(target_os = "ios")]
 mod launch_urls;
 mod navigation;
+mod plugin_auth;
 mod plugin_hosts;
 mod plugin_http;
+#[cfg(desktop)]
+mod plugin_oauth;
 mod plugin_package;
+#[cfg(desktop)]
+mod plugin_prompt;
 mod plugin_runs;
+mod plugin_start;
+mod plugin_storage;
+mod plugin_vault;
 mod plugins;
 mod print;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -499,8 +507,12 @@ pub fn run() {
             plugins::set_plugin_enabled,
             plugins::remove_plugin,
             plugins::read_plugin_main,
-            plugins::plugin_storage_get,
-            plugins::plugin_storage_set,
+            plugin_storage::plugin_storage_get,
+            plugin_storage::plugin_storage_set,
+            plugin_auth::plugin_auth_status,
+            plugin_auth::plugin_auth_sign_in,
+            plugin_auth::plugin_auth_cancel,
+            plugin_auth::plugin_auth_sign_out,
             plugins::plugin_open_external,
             plugin_runs::plugin_run_started,
             plugin_runs::plugin_run_ended,

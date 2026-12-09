@@ -52,6 +52,14 @@ export const pluginStorageSet = (id: string, name: string, value: unknown) => in
 
 export const pluginOpenExternal = (id: string, url: string) => invoke<void>("plugin_open_external", { id, url });
 
+export const pluginAuthStatus = (id: string) => invoke<"signedIn" | "signedOut">("plugin_auth_status", { id });
+
+export const pluginAuthSignIn = (id: string) => invoke<void>("plugin_auth_sign_in", { id });
+
+export const pluginAuthCancel = (id: string) => invoke<void>("plugin_auth_cancel", { id });
+
+export const pluginAuthSignOut = (id: string) => invoke<void>("plugin_auth_sign_out", { id });
+
 export function pluginHttpRequest(id: string, { described, body }: PreparedRequest) {
   const headers: Record<string, string> = { "x-plugin": id, "x-request": encodeURIComponent(JSON.stringify(described)) };
   if (!body?.length) {

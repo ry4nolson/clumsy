@@ -71,8 +71,15 @@ describe("prepareRequest", () => {
     expect([...joined([new Uint8Array([1]), new Uint8Array(), new Uint8Array([2, 3])])]).toEqual([1, 2, 3]);
   });
 
-  it("refuses auth, missing urls, dropped handles, and unknown bodies", () => {
-    expect(() => prepareRequest({ url: "u", auth: true }, held)).toThrow("auth");
+  it("marks a request as signed in only for a plugin that may sign in", () => {
+    expect(() => prepareRequest({ url: "u", auth: true }, held)).toThrow("“auth” permission");
+    expect(prepareRequest({ url: "u", auth: true }, held, true).described).toEqual({ url: "u", headers: {}, auth: true });
+    expect(prepareRequest({ url: "u" }, held, true).described).toEqual({ url: "u", headers: {} });
+    expect(() => prepareRequest({ url: "u", auth: true, headers: { Authorization: "Bearer mine" } }, held, true)).toThrow("authorization");
+    expect(prepareRequest({ url: "u", headers: { Authorization: "Bearer mine" } }, held, true).described.headers).toEqual({ Authorization: "Bearer mine" });
+  });
+
+  it("refuses missing urls, dropped handles, and unknown bodies", () => {
     expect(() => prepareRequest({}, held)).toThrow("url");
     expect(() => prepareRequest({ url: "u", body: { id: "gone" } }, held)).toThrow("no longer held");
     expect(() => prepareRequest({ url: "u", body: { multipart: [{ name: "a" }] } }, held)).toThrow("value or a file");

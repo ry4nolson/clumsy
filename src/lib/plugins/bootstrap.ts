@@ -43,6 +43,11 @@ export const bootstrapSource = `(function (host, hostRandomId, hostLog) {
     http: {
       request: (options) => call("http.request", options).then(response),
     },
+    auth: {
+      status: () => call("auth.status"),
+      signIn: () => quiet("auth.signIn"),
+      signOut: () => quiet("auth.signOut"),
+    },
     ui: {
       message: (text) => quiet("ui.message", text),
       confirm: (text, action) => call("ui.confirm", text, action),

@@ -20,6 +20,11 @@ export function PluginSheets({ plugins }: { plugins: PluginsApi }) {
             <span key={`${item.pluginId}:${item.id}`} className="plugin-progress-item">
               <span className="plugin-spinner" aria-hidden="true" />
               {item.label}
+              {item.cancel && (
+                <button type="button" className="button small" onClick={item.cancel}>
+                  Cancel
+                </button>
+              )}
             </span>
           ))}
         </div>

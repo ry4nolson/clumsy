@@ -22,6 +22,7 @@ declare namespace ClumsyPlugin {
     url: string;
     method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
     headers?: Record<string, string>;
+    auth?: boolean;
     body?: string | { json: unknown } | BytesHandle | { multipart: MultipartPart[] };
   };
 
@@ -43,6 +44,7 @@ declare namespace ClumsyPlugin {
     wait(ms: number): Promise<void>;
     randomId(): string;
     http: { request(options: HttpRequest): Promise<HttpResponse> };
+    auth: { status(): Promise<"signedIn" | "signedOut">; signIn(): Promise<void>; signOut(): Promise<void> };
     ui: {
       message(text: string): Promise<void>;
       confirm(text: string, action: string): Promise<boolean>;

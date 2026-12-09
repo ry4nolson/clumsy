@@ -7,7 +7,7 @@ import type { LogLevel } from "./sandbox";
 export type PluginBarSpec = { plugin: string; text: string; actions: Array<{ title: string; command: string }> };
 export type LogLine = { level: LogLevel; text: string; at: number };
 export type FormRequest = { pluginId: string; pluginName: string; spec: FormSpec; answer: (values: FormValues | null) => void };
-export type ProgressItem = { id: string; pluginId: string; label: string };
+export type ProgressItem = { id: string; pluginId: string; label: string; cancel?: () => void };
 
 export type PluginUiState = {
   bars: Record<string, Record<string, PluginBarSpec>>;

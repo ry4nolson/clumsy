@@ -94,12 +94,28 @@ describe("generated commands", () => {
   });
 });
 
+describe("sign-in state", () => {
+  const auth = { kind: "oauth-pkce", authorizeUrl: "https://id.example.com/authorize", tokenUrl: "https://id.example.com/token", clientId: "clumsy", hosts: ["api.example.com"] };
+  const manifest = { id: "com.example.hello", name: "Hello", version: "1.0.0", publisher: "Example", api: 1, permissions: ["auth"], hosts: ["api.example.com"], auth };
+  const listed = { id: manifest.id, manifest, enabled: true, folder: null, grants: [], permissions: ["auth"], hosts: ["api.example.com"], problem: null };
+
+  it("reads as signed in only when Clumsy says so and the plugin may sign in", () => {
+    expect(pluginEntry({ ...listed, signedIn: true }).signedIn).toBe(true);
+    expect(pluginEntry(listed).signedIn).toBe(false);
+    const unapproved = pluginEntry({ ...listed, permissions: [], signedIn: true });
+    expect([unapproved.signedIn, unapproved.permissions]).toEqual([false, []]);
+  });
+});
+
 describe("host API", () => {
   const everything = { permissions: [...permissionNames], hosts: ["api.example.com"] };
   const names = Object.keys(hostMethods) as HostMethodName[];
 
   it("has the surface this version documents", () => {
     expect(publicMethods()).toEqual([
+      "auth.signIn",
+      "auth.signOut",
+      "auth.status",
       "commands.register",
       "document.content",
       "document.fingerprint",
@@ -145,7 +161,7 @@ describe("host API", () => {
   });
 
   it("refuses methods that don't exist", () => {
-    expect(refusal("auth.signIn", everything, true)).toContain("doesn't exist");
+    expect(refusal("auth.token", everything, true)).toContain("doesn't exist");
     expect(refusal("constructor", everything, true)).toContain("doesn't exist");
   });
 });

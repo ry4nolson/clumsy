@@ -7,6 +7,10 @@ import {
   listPlugins,
   loadPluginFolder,
   onPluginsChanged,
+  pluginAuthCancel,
+  pluginAuthSignIn,
+  pluginAuthSignOut,
+  pluginAuthStatus,
   pluginHttpRequest,
   pluginOpenExternal,
   pluginRunEnded,
@@ -96,7 +100,22 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
       case "document.fingerprint":
         return documentFingerprint(api, tabOf(pluginId, args[0]));
       case "http.request":
-        return pluginHttpRequest(pluginId, prepareRequest(args[0], (id) => held.current.get(pluginId)?.get(id)?.bytes ?? null));
+        return pluginHttpRequest(pluginId, prepareRequest(args[0], (id) => held.current.get(pluginId)?.get(id)?.bytes ?? null, !!entryOf(pluginId)?.permissions.includes("auth")));
+      case "auth.status":
+        return pluginAuthStatus(pluginId);
+      case "auth.signIn": {
+        const waiting = `sign-in-${crypto.randomUUID()}`;
+        if (entryOf(pluginId)?.manifest?.auth?.kind === "oauth-pkce") {
+          pluginUi.startProgress({ id: waiting, pluginId, label: `${name}: Finish signing in in your browser`, cancel: () => void pluginAuthCancel(pluginId).catch(() => undefined) });
+        }
+        try {
+          return await pluginAuthSignIn(pluginId);
+        } finally {
+          pluginUi.endProgress(pluginId, waiting);
+        }
+      }
+      case "auth.signOut":
+        return pluginAuthSignOut(pluginId);
       case "ui.message":
         return showMessage(plainText(args[0], MAX_MESSAGE), titled(name));
       case "ui.confirm":
@@ -291,6 +310,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
       }),
     setEnabled: (id: string, enabled: boolean) => guarded(() => setPluginEnabled(id, enabled)),
     remove: (id: string) => guarded(() => removePlugin(id)),
+    signOut: (id: string) => guarded(() => pluginAuthSignOut(id)),
   };
 }
 
