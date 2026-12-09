@@ -91,6 +91,7 @@ fn deliver(app: &AppHandle, link: Link) {
     }
     if let Some(window) = app.state::<crate::FocusTracker>().target(app) {
         let _ = window.emit_to(window.label(), "plugin-links", ());
+        #[cfg(desktop)]
         let _ = window.unminimize();
         let _ = window.set_focus();
     }
