@@ -122,6 +122,8 @@ describe("host API", () => {
       "http.request",
       "openExternal",
       "randomId",
+      "sources.open",
+      "sources.register",
       "storage.get",
       "storage.set",
       "ui.bar",
@@ -150,7 +152,7 @@ describe("host API", () => {
   });
 
   it("refuses everything that reaches outside the sandbox once no command someone ran is in progress", () => {
-    const local = ["commands.register", "wait", "randomId", "ui.progress.done"];
+    const local = ["commands.register", "sources.register", "wait", "randomId", "ui.progress.done"];
     for (const name of Object.keys(hostMethods) as HostMethodName[]) {
       if (local.includes(name)) {
         expect(refusal(name, everything, false)).toBeNull();

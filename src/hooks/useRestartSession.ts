@@ -27,7 +27,7 @@ async function reopen(transfer: TabTransfer, failed: string[]): Promise<Tab | nu
     return createStartTab();
   }
   try {
-    return createFileTab(await transferSource(transfer), { view: transfer.view, carriedChanges: transfer.modified });
+    return createFileTab(await transferSource(transfer), { view: transfer.view, carriedChanges: transfer.modified, remote: transfer.remote });
   } catch {
     failed.push(transfer.name);
     return null;

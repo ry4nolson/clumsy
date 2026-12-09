@@ -2,19 +2,19 @@ import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { acceleratorFor, commandById, contentAvailable, documentAvailable, needsContent, platformSupports, themeCommandId, type Command, type CommandId, type MenuName, type PlatformAbilities } from "./commands";
 import { arrangeCommands } from "./markupArrange";
-import { type PluginCommandId, type PluginMenuGroup, type TabKind, whenMatches } from "./plugins/registry";
+import { type PluginCommandId, type PluginMenuGroup, type PluginMenuItem, type TabKind, whenMatches } from "./plugins/registry";
 import type { RecentEntry } from "./recent";
 import { themeChoices, type ThemeChoice } from "./themes";
 import type { ScrollModeName, SpreadModeName, ViewModes } from "./viewModes";
 
 type Predefined = "Services" | "Hide" | "HideOthers" | "ShowAll" | "Cut" | "Copy" | "Paste" | "SelectAll" | "Fullscreen" | "Minimize" | "Maximize" | "BringAllToFront";
-type Slot = CommandId | "-" | "recent" | { predefined: Predefined } | { submenu: string; slots: CommandId[] };
+type Slot = CommandId | "-" | "recent" | "sources" | { predefined: Predefined } | { submenu: string; slots: CommandId[] };
 
 const themeSlots = themeChoices.map((choice) => themeCommandId(choice.id));
 const arrangeSlots = Object.keys(arrangeCommands) as CommandId[];
 
 export const layoutCommands = (slots: Slot[]): CommandId[] =>
-  slots.flatMap((slot) => (typeof slot === "object" ? ("submenu" in slot ? slot.slots : []) : slot === "-" || slot === "recent" ? [] : [slot]));
+  slots.flatMap((slot) => (typeof slot === "object" ? ("submenu" in slot ? slot.slots : []) : slot === "-" || slot === "recent" || slot === "sources" ? [] : [slot]));
 
 const RECENT_LIMIT = 10;
 
@@ -43,6 +43,7 @@ export const menuLayout: Array<[MenuName, Slot[]]> = [
       "newWindow",
       "open",
       "recent",
+      "sources",
       "newPdfFromImages",
       "combineFiles",
       "compareWithFile",
@@ -230,7 +231,7 @@ const popupPredefined = new Set<Predefined>(["Cut", "Copy", "Paste", "SelectAll"
 
 export function visibleSlots(slots: Slot[], platform: PlatformAbilities, popup = false) {
   const shown = slots.filter((slot) =>
-    typeof slot === "object" ? "submenu" in slot || !popup || popupPredefined.has(slot.predefined) : slot === "-" || slot === "recent" || platformSupports(commandById.get(slot)!, platform),
+    typeof slot === "object" ? "submenu" in slot || !popup || popupPredefined.has(slot.predefined) : slot === "-" || slot === "recent" || slot === "sources" || platformSupports(commandById.get(slot)!, platform),
   );
   const result: Slot[] = [];
   for (const slot of shown) {
@@ -307,7 +308,7 @@ export type AppMenu = {
   popup: (x: number, y: number) => Promise<void>;
   setState: (state: MenuState) => Promise<void>;
   setRecent: (entries: RecentEntry[]) => Promise<void>;
-  setPlugins: (groups: PluginMenuGroup[], kind: TabKind) => Promise<void>;
+  setPlugins: (groups: PluginMenuGroup[], kind: TabKind, sources: PluginMenuItem[]) => Promise<void>;
 };
 
 type MenuCallbacks = {
@@ -327,6 +328,7 @@ export async function installAppMenu(callbacks: MenuCallbacks): Promise<AppMenu>
   const comparisonItems: [Command, MenuItem][] = [];
   const contentItems: Array<[Command, MenuItem | CheckMenuItem]> = [];
   const recentMenu = await Submenu.new({ text: "Open Recent", items: [] });
+  const sourcesMenu = await Submenu.new({ text: "Open From", items: [await MenuItem.new({ text: "No Plugin Sources", enabled: false })] });
 
   const commandItem = async (id: CommandId) => {
     const command = commandById.get(id)!;
@@ -371,8 +373,8 @@ export async function installAppMenu(callbacks: MenuCallbacks): Promise<AppMenu>
     if (slot === "-") {
       return PredefinedMenuItem.new({ item: "Separator" });
     }
-    if (slot === "recent") {
-      return Promise.resolve(recentMenu);
+    if (slot === "recent" || slot === "sources") {
+      return Promise.resolve(slot === "recent" ? recentMenu : sourcesMenu);
     }
     if (typeof slot === "object") {
       return "submenu" in slot ? submenuItem(slot.submenu, slot.slots) : PredefinedMenuItem.new({ item: slot.predefined });
@@ -422,7 +424,12 @@ export async function installAppMenu(callbacks: MenuCallbacks): Promise<AppMenu>
         ...[...checkItems].map(([id, item]) => item.setChecked(checked.has(id))),
       ]);
     },
-    async setPlugins(groups, kind) {
+    async setPlugins(groups, kind, sources) {
+      for (const item of await sourcesMenu.items()) {
+        await sourcesMenu.remove(item);
+      }
+      const from = sources.map(({ id, label }) => MenuItem.new({ text: `${label}…`, action: () => callbacks.onPluginCommand(id) }));
+      await sourcesMenu.append(await Promise.all(from.length ? from : [MenuItem.new({ text: "No Plugin Sources", enabled: false })]));
       if (!pluginsMenu) {
         return;
       }

@@ -3,6 +3,7 @@ export const bootstrapSource = `(function (host, hostRandomId, hostLog) {
   const call = (method, ...args) => host(method, JSON.stringify(args)).then((text) => JSON.parse(text));
   const quiet = (method, ...args) => call(method, ...args).then(() => undefined);
   const handlers = new Map();
+  const sources = new Map();
   let progressCount = 0;
 
   const show = (value) => {
@@ -23,6 +24,7 @@ export const bootstrapSource = `(function (host, hostRandomId, hostLog) {
     headers: Object.freeze(raw.headers),
     text: () => raw.body,
     json: () => JSON.parse(raw.body),
+    ...(raw.content ? { content: Object.freeze(raw.content) } : {}),
   });
 
   const clumsy = {
@@ -75,6 +77,15 @@ export const bootstrapSource = `(function (host, hostRandomId, hostLog) {
       set: (name, value) => quiet("storage.set", name, value === undefined ? null : value),
     },
     openExternal: (url) => quiet("openExternal", url),
+    sources: {
+      register(id, source) {
+        if (typeof id !== "string" || !source || typeof source.list !== "function" || typeof source.open !== "function") {
+          throw new TypeError("clumsy.sources.register takes a source id and an object with list and open functions");
+        }
+        sources.set(id, { target: source, list: source.list, open: source.open, save: typeof source.save === "function" ? source.save : undefined });
+      },
+      open: (source, ref) => quiet("sources.open", source, ref),
+    },
   };
 
   const freeze = (value) => {
@@ -91,6 +102,15 @@ export const bootstrapSource = `(function (host, hostRandomId, hostLog) {
 
   return {
     commands: () => JSON.stringify([...handlers.keys()]),
+    sources: () => JSON.stringify([...sources].map(([id, source]) => ({ id, save: !!source.save }))),
+    ask: (id, method, requestText) => {
+      const source = sources.get(id);
+      const handler = source && ["list", "open", "save"].includes(method) ? source[method] : undefined;
+      if (!handler) {
+        return Promise.reject(new Error("This plugin didn't register “" + method + "” for the source “" + id + "”."));
+      }
+      return new Promise((resolve) => resolve(handler.call(source.target, JSON.parse(requestText)))).then((value) => JSON.stringify(value === undefined ? null : value));
+    },
     surface: () => {
       const names = [];
       const walk = (value, prefix) => {

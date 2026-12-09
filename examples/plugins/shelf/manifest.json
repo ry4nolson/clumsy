@@ -1,0 +1,13 @@
+{
+  "id": "app.getclumsy.shelf",
+  "name": "Shelf",
+  "version": "1.0.0",
+  "publisher": "Clumsy",
+  "api": 1,
+  "permissions": ["sources"],
+  "hosts": ["localhost:8787"],
+  "contributes": {
+    "commands": [],
+    "sources": [{ "id": "shelf", "title": "Shelf" }]
+  }
+}

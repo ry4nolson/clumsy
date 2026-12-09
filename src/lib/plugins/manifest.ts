@@ -2,7 +2,7 @@ import { plainText } from "./runScope";
 export const PLUGIN_API = 1;
 export const PLUGIN_EXTENSION = "clumsyplugin";
 
-export const permissionNames = ["document.read", "document.fingerprint", "document.send", "ui", "storage", "auth"] as const;
+export const permissionNames = ["document.read", "document.fingerprint", "document.send", "ui", "storage", "auth", "sources"] as const;
 export type Permission = (typeof permissionNames)[number];
 
 export const authKinds = ["oauth-pkce", "password"] as const;
@@ -20,6 +20,8 @@ export type CommandWhen = (typeof commandWhens)[number];
 
 export type ManifestCommand = { id: string; title: string; menus: CommandMenu[]; when: CommandWhen };
 
+export type ManifestSource = { id: string; title: string };
+
 export type PluginManifest = {
   id: string;
   name: string;
@@ -31,11 +33,13 @@ export type PluginManifest = {
   hosts: string[];
   auth: PluginAuth | null;
   commands: ManifestCommand[];
+  sources: ManifestSource[];
 };
 
 export type ManifestResult = { ok: true; manifest: PluginManifest } | { ok: false; reason: string };
 
 const MAX_COMMANDS = 50;
+const MAX_SOURCES = 5;
 const MAX_HOSTS = 16;
 const MAX_SCOPES = 20;
 const authText = /^[\x21\x23-\x5b\x5d-\x7e]{1,200}$/;
@@ -56,6 +60,8 @@ export function isPluginHost(host: unknown): host is string {
   const labels = host.split(".");
   return labels.length >= 2 && labels.every((label) => hostLabel.test(label)) && /[a-z]/.test(labels[labels.length - 1]);
 }
+
+export const isLocalHost = (host: unknown): host is string => typeof host === "string" && /^localhost:[1-9]\d{0,4}$/.test(host) && Number(host.slice(10)) <= 65535;
 
 export function authAddressHost(value: unknown) {
   if (typeof value !== "string") {
@@ -99,6 +105,9 @@ export function cleanAuth(value: unknown, hosts: string[] = []): PluginAuth | st
   const other = signed.find((host) => !hosts.includes(host));
   if (other !== undefined) {
     return `Its sign-in is for “${other}”, which isn't one of its hosts.`;
+  }
+  if (signed.some(isLocalHost)) {
+    return "Its sign-in can't be for a program on this computer.";
   }
   const clientId = value.clientId ?? null;
   if (clientId === null && kind !== "password") {
@@ -158,6 +167,31 @@ function cleanCommands(value: unknown): ManifestCommand[] | string {
   return commands;
 }
 
+function cleanSources(value: unknown, permitted: boolean): ManifestSource[] | string {
+  const listed = isRecord(value) ? value.sources : undefined;
+  if (listed === undefined) {
+    return [];
+  }
+  if (!Array.isArray(listed) || listed.length > MAX_SOURCES) {
+    return `Its sources must be a list of at most ${MAX_SOURCES}.`;
+  }
+  if (listed.length && !permitted) {
+    return "It lists a source but doesn't ask for the “sources” permission.";
+  }
+  const sources: ManifestSource[] = [];
+  for (const entry of listed) {
+    if (!isRecord(entry) || typeof entry.id !== "string" || !commandIdPattern.test(entry.id) || sources.some((source) => source.id === entry.id)) {
+      return "One of its sources has no usable id, or an id it already used.";
+    }
+    const title = label(entry.title, 60);
+    if (!title) {
+      return `Its source “${entry.id}” has no title.`;
+    }
+    sources.push({ id: entry.id, title });
+  }
+  return sources;
+}
+
 export function cleanManifest(value: unknown, appVersion?: string): ManifestResult {
   if (!isRecord(value)) {
     return refuse("Its manifest isn't an object.");
@@ -204,7 +238,7 @@ export function cleanManifest(value: unknown, appVersion?: string): ManifestResu
   if (!Array.isArray(hosts) || hosts.length > MAX_HOSTS) {
     return refuse("Its hosts must be a short list of host names.");
   }
-  const badHost = hosts.find((host) => !isPluginHost(host));
+  const badHost = hosts.find((host) => !isPluginHost(host) && !isLocalHost(host));
   if (badHost !== undefined) {
     return refuse(`“${String(badHost)}” isn't a host it can name. Hosts are exact names like api.example.com, with no wildcards.`);
   }
@@ -215,6 +249,10 @@ export function cleanManifest(value: unknown, appVersion?: string): ManifestResu
   const commands = cleanCommands(value.contributes);
   if (typeof commands === "string") {
     return refuse(commands);
+  }
+  const sources = cleanSources(value.contributes, asked.includes("sources"));
+  if (typeof sources === "string") {
+    return refuse(sources);
   }
   return {
     ok: true,
@@ -229,6 +267,7 @@ export function cleanManifest(value: unknown, appVersion?: string): ManifestResu
       hosts: [...new Set(hosts as string[])].sort(),
       auth,
       commands,
+      sources,
     },
   };
 }

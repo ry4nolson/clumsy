@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanManifest, compareVersions, isPluginHost, isPluginId } from "../src/lib/plugins/manifest";
+import { cleanManifest, compareVersions, isLocalHost, isPluginHost, isPluginId } from "../src/lib/plugins/manifest";
 
 const base = { id: "com.example.hello", name: "Hello", version: "1.2.3", publisher: "Example", api: 1 };
 const reason = (value: unknown, appVersion?: string) => {
@@ -10,7 +10,7 @@ const reason = (value: unknown, appVersion?: string) => {
 describe("cleanManifest", () => {
   it("accepts a minimal manifest and fills the defaults", () => {
     const result = cleanManifest(base);
-    expect(result).toEqual({ ok: true, manifest: { ...base, minClumsy: null, permissions: [], hosts: [], auth: null, commands: [] } });
+    expect(result).toEqual({ ok: true, manifest: { ...base, minClumsy: null, permissions: [], hosts: [], auth: null, commands: [], sources: [] } });
   });
 
   it("refuses garbage and missing fields", () => {
@@ -24,6 +24,31 @@ describe("cleanManifest", () => {
       expect(isPluginId(id)).toBe(false);
       expect(reason({ ...base, id })).toContain("id");
     }
+  });
+
+  it("reads sources, which need the sources permission", () => {
+    const sources = [{ id: "docs", title: "Example\u202e Docs" }];
+    const result = cleanManifest({ ...base, permissions: ["sources"], contributes: { sources } });
+    expect(result.ok && result.manifest.sources).toEqual([{ id: "docs", title: "Example Docs" }]);
+    expect(reason({ ...base, contributes: { sources } })).toContain("sources");
+    const withSources = (list: unknown) => reason({ ...base, permissions: ["sources"], contributes: { sources: list } });
+    expect(withSources("docs")).toBeTruthy();
+    expect(withSources([{ id: "1docs", title: "Docs" }])).toContain("id");
+    expect(withSources([sources[0], sources[0]])).toContain("id");
+    expect(withSources([{ id: "docs", title: " " }])).toContain("title");
+    expect(withSources(Array.from({ length: 6 }, (_, index) => ({ id: `s${index}`, title: "Docs" })))).toContain("5");
+  });
+
+  it("takes a program on this computer as a host only by its port", () => {
+    for (const host of ["localhost:8787", "localhost:1", "localhost:65535"]) {
+      expect(isLocalHost(host)).toBe(true);
+      expect(cleanManifest({ ...base, hosts: [host] }).ok).toBe(true);
+    }
+    for (const host of ["localhost", "localhost:", "localhost:0", "localhost:080", "localhost:65536", "localhost:80a", "127.0.0.1:80", "example.com:80", 8787]) {
+      expect(isLocalHost(host)).toBe(false);
+    }
+    const auth = { kind: "password", tokenUrl: "https://id.example.com/token", clientId: "x", hosts: ["localhost:8787"] };
+    expect(reason({ ...base, permissions: ["auth"], hosts: ["localhost:8787"], auth })).toContain("this computer");
   });
 
   it("refuses unknown permissions", () => {

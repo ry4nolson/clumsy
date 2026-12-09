@@ -179,6 +179,9 @@ describe("byte helpers", () => {
   it("spots files that may carry signatures", () => {
     expect(mayHaveSignatures(encoder.encode("<< /ByteRange [0 1 2 3] >>"))).toBe(true);
     expect(mayHaveSignatures(encoder.encode("<< /ByteRang [0 1 2 3] >>"))).toBe(false);
+    const handedOff = encoder.encode("<< /ByteRange [0 1 2 3] >>");
+    structuredClone(handedOff.buffer, { transfer: [handedOff.buffer] });
+    expect(mayHaveSignatures(handedOff)).toBe(false);
   });
 });
 

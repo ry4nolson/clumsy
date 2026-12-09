@@ -29,6 +29,37 @@ describe("the plugin sandbox", () => {
     sandbox.dispose();
   });
 
+  it("registers a source and hands its answers back", async () => {
+    const { host, calls } = recordingHost({
+      "http.request": () => ({ status: 200, headers: { "x-version": "7" }, body: "", content: { id: "download-1", size: 9, sha256: "abc", type: "application/pdf" } }),
+    });
+    const source = `clumsy.sources.register("docs", {
+      list: ({ folder, query, cursor }) => ({ items: [{ ref: "a", name: [folder, query, cursor].join("|") }], searchable: true }),
+      async open({ ref }) {
+        const response = await clumsy.http.request({ url: "https://api.example.com/" + ref, download: true });
+        return { name: "Plan.pdf", content: response.content, version: response.headers["x-version"] };
+      },
+    });
+    clumsy.sources.register("saves", { list: () => ({ items: [] }), open: () => ({}), save: () => undefined });
+    clumsy.sources.register("own", { base: "shelf", list() { return { items: [{ ref: this.base, name: this.base }] }; }, open() { return {}; } });`;
+    const sandbox = await createSandbox(source, host);
+    expect(sandbox.sources()).toEqual([{ id: "docs", save: false }, { id: "saves", save: true }, { id: "own", save: false }]);
+    expect(await sandbox.ask("docs", "list", { folder: "f", query: "q", cursor: null })).toEqual({ items: [{ ref: "a", name: "f|q|" }], searchable: true });
+    expect(await sandbox.ask("docs", "open", { ref: "42" })).toEqual({ name: "Plan.pdf", content: { id: "download-1", size: 9, sha256: "abc", type: "application/pdf" }, version: "7" });
+    expect(calls[0][1]).toEqual([{ url: "https://api.example.com/42", download: true }]);
+    expect(await sandbox.ask("saves", "save", {})).toBeNull();
+    expect(await sandbox.ask("own", "list", {})).toEqual({ items: [{ ref: "shelf", name: "shelf" }] });
+    await expect(sandbox.ask("docs", "save", {})).rejects.toThrow("save");
+    await expect(sandbox.ask("other", "list", {})).rejects.toThrow("other");
+    await expect(sandbox.ask("docs", "constructor", {})).rejects.toThrow("constructor");
+    sandbox.dispose();
+  });
+
+  it("refuses a source without list and open functions", async () => {
+    const { host } = recordingHost();
+    await expect(createSandbox(`clumsy.sources.register("docs", { list: () => ({ items: [] }) });`, host)).rejects.toThrow("list and open");
+  });
+
   it("awaits host calls and hands their answers back", async () => {
     const { host, calls, logs } = recordingHost({
       "storage.get": () => ({ count: 2 }),

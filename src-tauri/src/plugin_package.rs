@@ -5,12 +5,14 @@ use serde::{Deserialize, Serialize};
 use tauri::Url;
 
 use crate::files::has_extension;
+use crate::plugin_hosts::is_local_host;
 
 pub const API: u64 = 1;
 pub const MAX_PACKAGE: usize = 2 * 1024 * 1024;
 const MAX_FILE: usize = 4 * 1024 * 1024;
 const FILES: [&str; 4] = ["manifest.json", "main.js", "icon.svg", "README.md"];
-const PERMISSIONS: [&str; 6] = ["document.read", "document.fingerprint", "document.send", "ui", "storage", "auth"];
+const PERMISSIONS: [&str; 7] = ["document.read", "document.fingerprint", "document.send", "ui", "storage", "auth", "sources"];
+const MAX_SOURCES: usize = 5;
 const AUTH_KINDS: [&str; 2] = ["oauth-pkce", "password"];
 const MAX_SCOPES: usize = 20;
 const MAX_AUTH_TEXT: usize = 200;
@@ -32,6 +34,39 @@ struct RawManifest {
     hosts: Vec<String>,
     #[serde(default)]
     auth: Option<serde_json::Value>,
+    #[serde(default)]
+    contributes: Contributes,
+}
+
+#[derive(Deserialize, Default)]
+struct Contributes {
+    #[serde(default)]
+    sources: Vec<Source>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Source {
+    pub id: String,
+    pub title: String,
+}
+
+fn checked_sources(sources: Vec<Source>, permitted: bool) -> Result<Vec<Source>, String> {
+    if !sources.is_empty() && !permitted {
+        return Err("It lists a source but doesn't ask for the “sources” permission.".into());
+    }
+    if sources.len() > MAX_SOURCES {
+        return Err(format!("It lists more than {MAX_SOURCES} sources."));
+    }
+    let named = |id: &str| id.len() <= 64 && id.starts_with(|first: char| first.is_ascii_alphabetic()) && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
+    let mut checked: Vec<Source> = Vec::new();
+    for source in sources {
+        if !named(&source.id) || checked.iter().any(|known| known.id == source.id) {
+            return Err("One of its sources has no usable id, or an id it already used.".into());
+        }
+        let title = label(&source.title, 60).ok_or(format!("Its source “{}” has no title.", source.id))?;
+        checked.push(Source { id: source.id, title });
+    }
+    Ok(checked)
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -76,6 +111,7 @@ pub struct Summary {
     pub permissions: Vec<String>,
     pub hosts: Vec<String>,
     pub auth: Option<Auth>,
+    pub sources: Vec<Source>,
 }
 
 pub fn valid_id(id: &str) -> bool {
@@ -133,21 +169,14 @@ pub fn checked_auth(value: Option<serde_json::Value>, hosts: &[String]) -> Resul
     if let Some(other) = signed.iter().find(|host| !hosts.contains(host)) {
         return Err(format!("Its sign-in is for “{other}”, which isn't one of its hosts."));
     }
+    if signed.iter().any(|host| is_local_host(host)) {
+        return Err("Its sign-in can't be for a program on this computer.".into());
+    }
     Ok(Auth { authorize_url, token_url, hosts: signed, ..auth })
 }
 
 fn presets_query(url: &str) -> bool {
     Url::parse(url).is_ok_and(|parsed| parsed.query_pairs().any(|(name, _)| RESERVED_QUERY.contains(&name.as_ref())))
-}
-
-pub fn sign_in_line(plugin: &Summary) -> Option<String> {
-    let auth = plugin.auth.as_ref().filter(|_| plugin.permissions.iter().any(|permission| permission == "auth"))?;
-    let as_you = format!("make requests as you to {}", listed(&auth.hosts));
-    Some(if auth.asks_password() {
-        format!("Ask for your user name and password, send them to {}, and {as_you}", auth.token_host())
-    } else {
-        format!("Sign you in at {} and {as_you}", listed(&auth.sign_in_hosts()))
-    })
 }
 
 pub(crate) fn label(text: &str, limit: usize) -> Option<String> {
@@ -185,85 +214,18 @@ pub fn summary(manifest: &[u8]) -> Result<Summary, String> {
     if raw.hosts.len() > 16 {
         return Err("It names too many hosts.".into());
     }
-    if let Some(bad) = raw.hosts.iter().find(|host| !valid_host(host)) {
+    if let Some(bad) = raw.hosts.iter().find(|host| !valid_host(host) && !is_local_host(host)) {
         return Err(format!("“{bad}” isn't a host it can name. Hosts are exact names like api.example.com, with no wildcards."));
     }
     let auth = if raw.permissions.iter().any(|permission| permission == "auth") { Some(checked_auth(raw.auth, &raw.hosts)?) } else { None };
+    let sources = checked_sources(raw.contributes.sources, raw.permissions.iter().any(|permission| permission == "sources"))?;
     let mut permissions = raw.permissions;
     permissions.sort();
     permissions.dedup();
     let mut hosts = raw.hosts;
     hosts.sort();
     hosts.dedup();
-    Ok(Summary { id: raw.id, name, version: raw.version, publisher, permissions, hosts, auth })
-}
-
-fn listed(hosts: &[String]) -> String {
-    match hosts {
-        [] => String::new(),
-        [only] => only.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-    }
-}
-
-pub fn grant_lines(plugin: &Summary) -> Vec<String> {
-    let Summary { permissions, hosts, .. } = plugin;
-    let has = |name: &str| permissions.iter().any(|permission| permission == name);
-    let to_hosts = if hosts.is_empty() { String::new() } else { format!(" to {}", listed(hosts)) };
-    let mut lines = Vec::new();
-    if has("document.send") {
-        lines.push(format!("Send your open documents{to_hosts}"));
-    }
-    if has("document.fingerprint") {
-        lines.push(format!("Send a fingerprint of your open documents{to_hosts}"));
-    }
-    if has("document.read") {
-        lines.push("Read the names of your open documents".into());
-    }
-    let signed: &[String] = plugin.auth.as_ref().filter(|_| has("auth")).map_or(&[], |auth| &auth.hosts);
-    let unsigned: Vec<String> = hosts.iter().filter(|host| !signed.contains(host)).cloned().collect();
-    if !unsigned.is_empty() && !has("document.send") && !has("document.fingerprint") {
-        lines.push(format!("Connect to {}", listed(&unsigned)));
-    }
-    lines.extend(sign_in_line(plugin));
-    if has("ui") {
-        lines.push("Show messages and forms".into());
-    }
-    if has("storage") {
-        lines.push("Keep its own settings on this computer".into());
-    }
-    lines.push("Add commands to the Plugins menu".into());
-    lines
-}
-
-pub fn new_lines(before: &Summary, after: &Summary) -> Vec<String> {
-    let old = grant_lines(before);
-    grant_lines(after).into_iter().filter(|line| !old.contains(line)).collect()
-}
-
-pub fn bullets(lines: &[String]) -> String {
-    lines.iter().map(|line| format!("• {line}")).collect::<Vec<_>>().join("\n")
-}
-
-const TRUST_NOTE: &str = "Clumsy doesn't review plugins and can't check who made one. Only install one from people you trust.";
-
-pub fn install_prompt(plugin: &Summary, installed: Option<&Summary>) -> String {
-    match installed {
-        None => format!(
-            "Install “{}” {}?\n\nIt says it comes from {}.\n\nThis plugin will be able to:\n{}\n\n{TRUST_NOTE}",
-            plugin.name,
-            plugin.version,
-            plugin.publisher,
-            bullets(&grant_lines(plugin))
-        ),
-        Some(current) => {
-            let added = new_lines(current, plugin);
-            let change = if added.is_empty() { "It asks for nothing new.".to_string() } else { format!("This version also asks to:\n{}", bullets(&added)) };
-            let versions = if current.version == plugin.version { format!("Replace “{}” {} with this copy?", plugin.name, plugin.version) } else { format!("Update “{}” from {} to {}?", plugin.name, current.version, plugin.version) };
-            let source = if current.publisher == plugin.publisher { String::new() } else { format!("\n\nThis copy says it comes from {}. The one you have says {}, and what that one saved is removed.", plugin.publisher, current.publisher) };
-            format!("{versions}{source}\n\n{change}\n\n{TRUST_NOTE}")
-        }
-    }
+    Ok(Summary { id: raw.id, name, version: raw.version, publisher, permissions, hosts, auth, sources })
 }
 
 #[derive(Debug)]
@@ -309,6 +271,7 @@ mod tests {
     use zip::write::SimpleFileOptions;
 
     use super::*;
+    use crate::plugin_grants::{grant_lines, install_prompt, new_lines};
 
     const MANIFEST: &str = r#"{"id":"com.example.hello","name":"Hello","version":"0.1.0","publisher":"Example","api":1,"permissions":["ui","document.send"],"hosts":["api.example.com"]}"#;
 
@@ -332,6 +295,23 @@ mod tests {
             value["permissions"] = serde_json::json!(["auth"]);
             value["auth"] = auth.clone();
         })
+    }
+
+    fn with_sources(sources: serde_json::Value) -> Vec<u8> {
+        manifest_with(|value| {
+            value["permissions"] = serde_json::json!(["sources"]);
+            value["contributes"] = serde_json::json!({"sources": sources.clone()});
+        })
+    }
+
+    #[test]
+    fn reads_sources_and_words_what_they_allow() {
+        let plugin = summary(&with_sources(serde_json::json!([{"id": "docs", "title": "Example\u{202e} Docs"}]))).unwrap();
+        assert_eq!(plugin.sources, [Source { id: "docs".into(), title: "Example Docs".into() }]);
+        assert_eq!(grant_lines(&plugin)[0], "Open documents from api.example.com in Clumsy, and save them back");
+        let local = summary(&manifest_with(|value| value["hosts"] = serde_json::json!(["api.example.com", "localhost:8787"]))).unwrap();
+        assert_eq!(grant_lines(&local)[..2], ["Send your open documents to api.example.com and localhost:8787".to_string(), "Talk to a program on this computer (localhost:8787)".to_string()]);
+        assert_eq!(new_lines(&summary(MANIFEST.as_bytes()).unwrap(), &local).len(), 2);
     }
 
     fn oauth() -> serde_json::Value {
@@ -436,6 +416,17 @@ mod tests {
             manifest_with(|value| value["hosts"] = serde_json::json!(["127.0.0.1"])),
             manifest_with(|value| value["hosts"] = serde_json::json!(["localhost"])),
             manifest_with(|value| value["hosts"] = serde_json::json!(["API.example.com"])),
+            manifest_with(|value| value["hosts"] = serde_json::json!(["localhost:0"])),
+            manifest_with(|value| value["contributes"] = serde_json::json!({"sources": [{"id": "docs", "title": "Docs"}]})),
+            with_sources(serde_json::json!([{"id": "docs", "title": "Docs"}, {"id": "docs", "title": "Again"}])),
+            with_sources(serde_json::json!([{"id": "1docs", "title": "Docs"}])),
+            with_sources(serde_json::json!([{"id": "docs", "title": " "}])),
+            with_sources(serde_json::json!((0..6).map(|index| serde_json::json!({"id": format!("s{index}"), "title": "Docs"})).collect::<Vec<_>>())),
+            manifest_with(|value| {
+                value["permissions"] = serde_json::json!(["auth"]);
+                value["hosts"] = serde_json::json!(["localhost:8787"]);
+                value["auth"] = serde_json::json!({"kind": "password", "tokenUrl": "https://id.example.com/token", "hosts": ["localhost:8787"]});
+            }),
             b"[]".to_vec(),
         ];
         for manifest in bad {

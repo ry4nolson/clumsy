@@ -1,4 +1,5 @@
 export const MAX_OPENED = 3;
+export const MAX_SOURCE_OPENS = 10;
 export const MAX_MESSAGE = 4000;
 export const MAX_ACTION = 40;
 
@@ -6,13 +7,13 @@ const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿
 
 export const plainText = (value: unknown, limit: number) => String(value ?? "").replace(HIDDEN, "").slice(0, limit);
 
-type Scope = { documents: Map<string, { tabId: string; runs: number }>; opened: number };
+type Scope = { documents: Map<string, { tabId: string; runs: number }>; opened: number; tabs: number };
 
 export function createRunScope() {
   const scopes = new Map<string, Scope>();
   const pending = new Map<string, Set<Promise<unknown>>>();
   const scopeOf = (pluginId: string) => {
-    const scope = scopes.get(pluginId) ?? { documents: new Map(), opened: 0 };
+    const scope = scopes.get(pluginId) ?? { documents: new Map(), opened: 0, tabs: 0 };
     scopes.set(pluginId, scope);
     return scope;
   };
@@ -44,10 +45,16 @@ export function createRunScope() {
       scope.opened += 1;
       return scope.opened <= MAX_OPENED;
     },
+    mayOpenTab(pluginId: string) {
+      const scope = scopeOf(pluginId);
+      scope.tabs += 1;
+      return scope.tabs <= MAX_SOURCE_OPENS;
+    },
     idle(pluginId: string) {
       const scope = scopes.get(pluginId);
       if (scope) {
         scope.opened = 0;
+        scope.tabs = 0;
       }
     },
     forget: (pluginId: string) => void scopes.delete(pluginId),

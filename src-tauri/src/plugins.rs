@@ -10,7 +10,8 @@ use tauri::{AppHandle, Emitter, Manager, Window};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::plugin_package::{Auth, MAX_PACKAGE, Summary, bullets, grant_lines, install_prompt, is_plugin_package, new_lines, summary, unpack, valid_id};
+use crate::plugin_grants::{bullets, grant_lines, install_prompt, new_lines, sign_in_line};
+use crate::plugin_package::{Auth, MAX_PACKAGE, Summary, is_plugin_package, summary, unpack, valid_id};
 use crate::plugin_start::{safe_reason, shift_held};
 use crate::{file_dialog, lock, readable_path};
 
@@ -53,6 +54,7 @@ pub struct Grant {
     pub permissions: Vec<String>,
     pub hosts: Vec<String>,
     pub auth: Option<Auth>,
+    pub sources: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -177,7 +179,12 @@ pub fn grant(app: &AppHandle, id: &str) -> Result<Grant, String> {
         return Err("That plugin's id has changed.".into());
     }
     let plugin = allowed(plugin, &entry);
-    Ok(Grant { name: plugin.name, permissions: plugin.permissions, hosts: plugin.hosts, auth: plugin.auth })
+    let sources = if plugin.permissions.iter().any(|permission| permission == "sources") { plugin.sources.iter().map(|source| source.id.clone()).collect() } else { Vec::new() };
+    Ok(Grant { name: plugin.name, permissions: plugin.permissions, hosts: plugin.hosts, auth: plugin.auth, sources })
+}
+
+pub(crate) fn has_source(app: &AppHandle, id: &str, source: &str) -> bool {
+    grant(app, id).is_ok_and(|granted| granted.sources.iter().any(|known| known == source))
 }
 
 pub(crate) fn permitted(app: &AppHandle, id: &str, permission: &str) -> Result<(), String> {
@@ -302,6 +309,9 @@ pub async fn install_plugin(app: AppHandle, window: Window, path: Option<String>
     let bytes = read_capped(&path, MAX_PACKAGE as u64).map_err(|_| refused("It's larger than 2 MB, or it can't be read.".into()))?;
     let package = unpack(&bytes).map_err(refused)?;
     let plugin = &package.summary;
+    if plugin.hosts.iter().any(|host| crate::plugin_hosts::is_local_host(host)) {
+        return Err(refused("It talks to a program on this computer, which only a plugin loaded from a folder may do.".into()));
+    }
     let current = lock(&app.state::<Plugins>().stored).plugins.get(&plugin.id).cloned();
     let installed = current.as_ref().and_then(|entry| approved_summary(&app, &plugin.id, entry));
     let action = if installed.is_some() { "Update" } else { "Install" };
@@ -361,7 +371,7 @@ pub async fn reload_plugin_folders(app: AppHandle, window: Window) -> Result<(),
         let approved = Summary { permissions: entry.permissions.clone(), hosts: entry.hosts.clone(), auth: entry.auth.clone(), ..plugin.clone() };
         let mut added = new_lines(&approved, &plugin);
         let resigned = plugin.auth != entry.auth && added.is_empty();
-        added.extend(crate::plugin_package::sign_in_line(&plugin).filter(|_| resigned));
+        added.extend(sign_in_line(&plugin).filter(|_| resigned));
         let asks = if resigned { "changed how it signs in and asks again to" } else { "now asks to" };
         let prompt = format!("“{}” {asks}:\n{}\n\nAllow this?", plugin.name, added.iter().map(|line| format!("• {line}")).collect::<Vec<_>>().join("\n"));
         if added.is_empty() || confirm(&app, &window, "Reload Plugins", prompt, "Allow") {
@@ -455,7 +465,7 @@ mod tests {
     #[test]
     fn a_plugin_signs_in_only_with_the_settings_that_were_approved() {
         let auth = Auth { kind: "oauth-pkce".into(), authorize_url: Some("https://id.example.com/authorize".into()), token_url: "https://id.example.com/token".into(), client_id: Some("clumsy".into()), scopes: vec![], hosts: vec!["api.example.com".into()] };
-        let plugin = Summary { id: "com.example.hello".into(), name: "Hello".into(), version: "1.0.0".into(), publisher: "Example".into(), permissions: vec!["auth".into(), "ui".into()], hosts: vec!["api.example.com".into()], auth: Some(auth.clone()) };
+        let plugin = Summary { id: "com.example.hello".into(), name: "Hello".into(), version: "1.0.0".into(), publisher: "Example".into(), permissions: vec!["auth".into(), "ui".into()], hosts: vec!["api.example.com".into()], auth: Some(auth.clone()), sources: vec![] };
         let entry = |auth: Option<Auth>, permissions: &[&str]| Entry { enabled: true, permissions: permissions.iter().map(|name| name.to_string()).collect(), hosts: plugin.hosts.clone(), auth, ..Entry::default() };
         let approved = allowed(plugin.clone(), &entry(Some(auth.clone()), &["auth", "ui"]));
         assert_eq!((approved.auth, approved.permissions), (Some(auth.clone()), vec!["auth".to_string(), "ui".to_string()]));

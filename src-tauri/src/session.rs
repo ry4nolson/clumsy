@@ -33,6 +33,8 @@ pub struct SessionTab {
     transfer_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     view: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    remote: Option<Value>,
     #[serde(skip_serializing)]
     read_only: bool,
 }
@@ -93,6 +95,15 @@ pub struct RestartSession {
     restored: Mutex<Vec<Option<SessionWindow>>>,
 }
 
+const MAX_REMOTE_TEXT: usize = 500;
+
+pub fn remote_source(remote: &Value) -> Option<(&str, &str)> {
+    let text = |name: &str| remote.get(name).and_then(Value::as_str).filter(|text| !text.is_empty() && text.len() <= MAX_REMOTE_TEXT);
+    let version = remote.get("version").is_none_or(|version| version.is_null() || version.as_str().is_some_and(|text| text.len() <= MAX_REMOTE_TEXT));
+    let plain = remote.as_object().is_some_and(|fields| fields.len() <= 6) && remote.get("canSave").is_some_and(Value::is_boolean) && version;
+    Some((text("pluginId")?, text("source")?)).filter(|(plugin, _)| plain && text("ref").is_some() && text("from").is_some() && crate::plugin_package::valid_id(plugin))
+}
+
 fn tabs_mut(window: &mut SessionWindow) -> impl Iterator<Item = &mut SessionTab> {
     window.panes.iter_mut().flat_map(|pane| pane.tabs.iter_mut())
 }
@@ -101,6 +112,7 @@ pub fn accept_window(mut window: SessionWindow, access: impl Fn(&str) -> Access)
     for pane in &mut window.panes {
         pane.tabs.retain_mut(|tab| {
             tab.read_only = false;
+            tab.remote = tab.remote.take().filter(|remote| tab.path.is_none() && remote_source(remote).is_some());
             let Some(path) = tab.path.as_deref() else {
                 return tab.kind == "start" || tab.transfer_id.is_some();
             };
@@ -298,6 +310,7 @@ pub fn load(app: &AppHandle) -> bool {
                     };
                     tab.transfer_id = Some(transfers.restore(bytes));
                 }
+                tab.remote = tab.remote.take().filter(|remote| remote_source(remote).is_some_and(|(plugin, source)| crate::plugins::has_source(app, plugin, source)));
                 let Some(path) = tab.path.as_deref().map(PathBuf::from) else {
                     return true;
                 };
@@ -375,6 +388,23 @@ mod tests {
         assert!(!tabs[0].read_only && tabs[1].read_only);
         assert_eq!(tabs[3], start);
         assert_eq!(tabs[4].transfer_id.as_deref(), Some("t-2"));
+    }
+
+    #[test]
+    fn a_remote_tab_keeps_where_it_came_from_only_when_that_is_well_formed() {
+        let remote = serde_json::json!({"pluginId": "com.example.shelf", "source": "docs", "ref": "42", "version": "3", "canSave": true, "from": "Shelf"});
+        assert_eq!(remote_source(&remote), Some(("com.example.shelf", "docs")));
+        let mut bad = vec![serde_json::json!("docs"), serde_json::json!({})];
+        for (name, value) in [("pluginId", serde_json::json!("../x")), ("ref", serde_json::json!("x".repeat(501))), ("version", serde_json::json!(3)), ("canSave", serde_json::json!("yes")), ("extra", serde_json::json!(1))] {
+            let mut changed = remote.clone();
+            changed[name] = value;
+            bad.push(changed);
+        }
+        assert!(bad.iter().all(|remote| remote_source(remote).is_none()));
+        let with = |path: Option<&str>, remote: &Value| SessionTab { remote: Some(remote.clone()), ..tab(path, Some("t-1")) };
+        let accepted = accept_window(window(vec![with(None, &remote), with(Some("/a.pdf"), &remote), with(None, &bad[1])]), |_| Access::Writable);
+        let kept: Vec<bool> = accepted.panes[0].tabs.iter().map(|tab| tab.remote.is_some()).collect();
+        assert_eq!(kept, [true, false, false]);
     }
 
     #[test]

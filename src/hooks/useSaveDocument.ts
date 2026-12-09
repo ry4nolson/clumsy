@@ -17,8 +17,10 @@ import {
 import { encryptPdfOffThread, signaturesRemovedBy } from "../lib/pageEditWorker";
 import { ANNOTATIONS_REWRITE_ACTION } from "../lib/signatureBytes";
 import { confirmSignatureRemoval } from "../lib/signatureWarning";
+import { remoteSaver } from "../lib/plugins/remoteSave";
 import { bytesForDisk, hasEncryptEntry } from "../lib/protection";
-import { isFileTab, isMarkdownView, type DocTab, type MarkdownDocTab } from "../lib/tabs";
+import { isFileTab, isMarkdownView, type DocTab, type FileTab, type MarkdownDocTab } from "../lib/tabs";
+import { encodeText } from "../lib/textFile";
 import * as ws from "../lib/workspace";
 import type { WorkspaceApi } from "./useWorkspace";
 
@@ -37,6 +39,11 @@ async function writeTo(name: string, path: string, expectedStamp: string | null,
     const picked = await pick(name);
     return picked ? { path: picked, stamp: await write(picked) } : null;
   }
+}
+
+async function saveToSource(tab: FileTab, saveAs: boolean, bytes: () => Uint8Array) {
+  const saver = remoteSaver();
+  return saveAs || tab.path || !saver?.canSave(tab) ? ("local" as const) : saver.save(tab, bytes());
 }
 
 export async function writePdfFor(tab: DocTab, bytes: Uint8Array, saveAs: boolean) {
@@ -71,7 +78,7 @@ export function useWriteAndReload({ workspaceRef, viewStateOf, update }: Workspa
         }
         const view = viewStateOf(latest);
         const source = { name, path, data: bytes.slice(), stamp };
-        return ws.replaceTab(current, { ...latest, source, name, path, stamp, carriedChanges: false, protection: undefined, view: view && !isMarkdownView(view) ? view : latest.view });
+        return ws.replaceTab(current, { ...latest, source, name, path, stamp, carriedChanges: false, protection: undefined, remote: undefined, view: view && !isMarkdownView(view) ? view : latest.view });
       });
       recordRecentFile(path);
       return true;
@@ -94,6 +101,18 @@ export function useSaveDocument({ workspaceRef, handles, markdownHandles, update
       handle.markSaved(content.text);
       return;
     }
+    const remote = await saveToSource(tab, saveAs, () => encodeText(content.text, content.format));
+    if (remote === "cancelled") {
+      return;
+    }
+    if (remote === "saved") {
+      handle.markSaved(content.text);
+      update((current) => {
+        const latest = current.tabs[tab.id];
+        return latest?.kind === "markdown" ? ws.replaceTab(current, { ...latest, carriedChanges: false }) : current;
+      });
+      return;
+    }
     const chosen = saveAs || !tab.path ? await pickMarkdownSavePath(tab.name) : tab.path;
     if (!chosen) {
       return;
@@ -106,7 +125,7 @@ export function useSaveDocument({ workspaceRef, handles, markdownHandles, update
     handle.markSaved(content.text);
     update((current) => {
       const latest = current.tabs[tab.id];
-      return latest?.kind === "markdown" ? ws.replaceTab(current, { ...latest, name: fileNameFromPath(path), path, carriedChanges: false, stamp }) : current;
+      return latest?.kind === "markdown" ? ws.replaceTab(current, { ...latest, name: fileNameFromPath(path), path, carriedChanges: false, stamp, remote: undefined }) : current;
     });
     recordRecentFile(path);
   };
@@ -161,11 +180,14 @@ export function useSaveDocument({ workspaceRef, handles, markdownHandles, update
         handle.viewer.markSaved();
         return;
       }
-      const written = await writePdfFor(tab, bytes, saveAs);
-      if (!written) {
+      const remote = await saveToSource(tab, saveAs, () => bytes);
+      if (remote === "cancelled") {
         return;
       }
-      const { path, stamp } = written;
+      const written = remote === "saved" ? null : await writePdfFor(tab, bytes, saveAs || remote === "copy");
+      if (remote !== "saved" && !written) {
+        return;
+      }
       const latestTab = workspaceRef.current.tabs[tab.id];
       const unchanged = latestTab?.kind === "document" && latestTab.source === tab.source;
       if (unchanged) {
@@ -173,11 +195,15 @@ export function useSaveDocument({ workspaceRef, handles, markdownHandles, update
       }
       update((current) => {
         const latest = current.tabs[tab.id];
-        return latest?.kind === "document"
-          ? ws.replaceTab(current, { ...latest, name: fileNameFromPath(path), path, carriedChanges: latest.carriedChanges && !unchanged, stamp })
-          : current;
+        if (latest?.kind !== "document") {
+          return current;
+        }
+        const kept = { ...latest, carriedChanges: latest.carriedChanges && !unchanged };
+        return ws.replaceTab(current, written ? { ...kept, name: fileNameFromPath(written.path), path: written.path, stamp: written.stamp, remote: undefined } : kept);
       });
-      recordRecentFile(path);
+      if (written) {
+        recordRecentFile(written.path);
+      }
       void handle.viewer.editorUi?.scripting.runAction("DidSave");
     } catch (error) {
       await showError(`Could not save.\n\n${error instanceof Error ? error.message : String(error)}`);

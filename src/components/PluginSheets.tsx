@@ -3,6 +3,7 @@ import type { PluginsApi } from "../hooks/usePlugins";
 import { pluginUi } from "../lib/plugins/uiStore";
 import { PluginFormSheet } from "./PluginFormSheet";
 import { PluginsDialog } from "./PluginsDialog";
+import { SourceSheet } from "./SourceSheet";
 import "./Plugins.css";
 
 export function PluginSheets({ plugins }: { plugins: PluginsApi }) {
@@ -14,6 +15,7 @@ export function PluginSheets({ plugins }: { plugins: PluginsApi }) {
     <>
       <PluginsDialog plugins={plugins} />
       <PluginFormSheet request={forms[0] ?? null} />
+      <SourceSheet sources={plugins.sources} />
       {progress.length > 0 && (
         <div className="plugin-progress" role="status" aria-live="polite">
           {progress.map((item) => (

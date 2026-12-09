@@ -19,6 +19,8 @@ Before anything is installed, Clumsy shows the plugin's name, who published it, 
 | **Send a fingerprint of your open documents to** *an address* | It can send a short code worked out from a file, which identifies the file without containing any of it |
 | **Read the names of your open documents** | Its commands see the name, page count, and a few facts about the document they're run on |
 | **Connect to** *an address* | It can talk to that address, without your documents |
+| **Open documents from** *an address* **in Clumsy, and save them back** | It adds a place to open documents from. Saving one of those documents sends it back to that address |
+| **Talk to a program on this computer** | It reaches a program running on your own computer. Only a plugin loaded from a folder, for development, can ask for this |
 | **Sign you in at** *an address* **and make requests as you** | It can open that address in your browser for you to sign in, and then act with your account at the addresses it lists |
 | **Ask for your user name and password, send them to** *an address* | It signs in by asking for your user name and password in Clumsy. Only say yes if that address belongs to the service the plugin is for |
 | **Show messages and forms** | It can ask you things and show progress |
@@ -40,6 +42,22 @@ A command that needs a PDF is dimmed on a Markdown tab, and the other way round.
 Nothing a plugin does happens by itself. It runs when you pick one of its commands, it can use only the document you ran the command on, and it can't read, send, or show anything once that command has finished. A command that runs for more than 10 minutes is stopped. A plugin's bars and sheets always carry its name. While it works you may see a small progress note in the corner of the window, a sheet asking for details, or a bar along the bottom of the document with a status and a button or two. Close a bar with its **×**.
 
 When a command sends a document, it sends what Save would write right now, unsaved markup included, without saving the file.
+
+## Open documents from a service
+
+A plugin can add a place to open documents from, such as your company's document system. It appears under **File > Open From**, on the Start tab under your recent files, and in the Command Palette as "Open from *Name* (plugin)…".
+
+Choosing it opens a sheet with the documents the plugin lists. Click a folder to go into it and use the trail above the list to go back. If there's a search field, type and press Return. **Show More** loads the next batch. Click a document to open it in a tab.
+
+The tab works like any other, with a few differences:
+
+- Its icon is a cloud, and its tooltip says where it came from.
+- **Save** sends your changes back to the service, if the plugin supports that. If the document changed there since you opened it, Clumsy doesn't replace the newer version: it tells you and offers **Save a Copy…**, which saves yours as a file on your computer.
+- If the plugin can't save back, **Save** asks where to put a file, like Save As.
+- **Save As** always makes an ordinary file on your computer, and the tab stops being connected to the service.
+- It isn't added to your recent files. Opening the same document again goes to the tab that already has it.
+
+If you turn the plugin off or remove it while one of its documents is open, the tab stays open and Save asks where to put a file.
 
 ## Signing in
 

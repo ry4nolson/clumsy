@@ -1,6 +1,6 @@
 import type { PluginWorkerMessage, PluginWorkerRequest } from "./workerMain";
 import { type PluginGrant, MAX_PROMPTS, PROMPT_LIMIT_MESSAGE, refusal, RUN_LIMIT_MESSAGE, RUN_LIMIT_MS, STUCK_MESSAGE, waitsOnPerson } from "./hostApi";
-import type { LogLevel } from "./sandbox";
+import type { LogLevel, SandboxSource } from "./sandbox";
 
 export const PING_MS = 2000;
 export const MISSED_PINGS = 4;
@@ -24,8 +24,8 @@ export type PluginHostHooks = {
 
 type Session = {
   worker: WorkerLike;
-  ready: Promise<string[]>;
-  runs: Map<number, { resolve: () => void; reject: (reason: Error) => void }>;
+  ready: Promise<SandboxSource[]>;
+  runs: Map<number, { resolve: (value: unknown) => void; reject: (reason: Error) => void }>;
   fail: (reason: Error) => void;
   missed: number;
   timer: ReturnType<typeof setInterval>;
@@ -116,9 +116,9 @@ export function createPluginHost(hooks: PluginHostHooks) {
 
   const begin = (pluginId: string) => {
     const worker = hooks.spawn();
-    let started: (commands: string[]) => void = () => undefined;
+    let started: (sources: SandboxSource[]) => void = () => undefined;
     let fail: (reason: Error) => void = () => undefined;
-    const ready = new Promise<string[]>((resolve, reject) => {
+    const ready = new Promise<SandboxSource[]>((resolve, reject) => {
       started = resolve;
       fail = reject;
     });
@@ -146,7 +146,7 @@ export function createPluginHost(hooks: PluginHostHooks) {
     worker.onmessage = ({ data }) => {
       session.missed = 0;
       if (data.type === "ready") {
-        started(data.commands);
+        started(data.sources ?? []);
       } else if (data.type === "failed") {
         hooks.log(pluginId, "error", data.message);
         stop(pluginId, data.message);
@@ -158,7 +158,7 @@ export function createPluginHost(hooks: PluginHostHooks) {
         const run = session.runs.get(data.run);
         session.runs.delete(data.run);
         if (data.error === undefined) {
-          run?.resolve();
+          run?.resolve(data.value ?? null);
         } else {
           run?.reject(new Error(data.error));
         }
@@ -180,18 +180,18 @@ export function createPluginHost(hooks: PluginHostHooks) {
     return session;
   };
 
-  const run = async (pluginId: string, command: string, context: unknown) => {
+  const invoke = async (pluginId: string, message: (run: number) => PluginWorkerRequest) => {
     const session = sessions.get(pluginId) ?? begin(pluginId);
     const id = ++nextRun;
-    const finished = new Promise<void>((resolve, reject) => session.runs.set(id, { resolve, reject }));
+    const finished = new Promise<unknown>((resolve, reject) => session.runs.set(id, { resolve, reject }));
     finished.catch(() => undefined);
     rearm(pluginId, session);
     try {
       await session.ready;
       if (sessions.get(pluginId) === session) {
-        session.worker.postMessage({ op: "run", run: id, command, context });
+        session.worker.postMessage(message(id));
       }
-      await finished;
+      return await finished;
     } catch (error) {
       session.runs.delete(id);
       rearm(pluginId, session);
@@ -204,7 +204,9 @@ export function createPluginHost(hooks: PluginHostHooks) {
   };
 
   return {
-    run,
+    run: (pluginId: string, command: string, context: unknown) => invoke(pluginId, (run) => ({ op: "run", run, command, context })).then(() => undefined),
+    ask: (pluginId: string, source: string, method: string, request: unknown) => invoke(pluginId, (run) => ({ op: "ask", run, source, method, request })),
+    sources: (pluginId: string) => (sessions.get(pluginId) ?? begin(pluginId)).ready,
     stop,
     stopAll: () => [...sessions.keys()].forEach((pluginId) => stop(pluginId)),
     running: (pluginId: string) => sessions.get(pluginId)?.runs.size ?? 0,

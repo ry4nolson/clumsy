@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createRunScope, MAX_OPENED, plainText } from "../src/lib/plugins/runScope";
+import { createRunScope, MAX_OPENED, MAX_SOURCE_OPENS, plainText } from "../src/lib/plugins/runScope";
 
 describe("plugin run scope", () => {
   it("lets a plugin reach a document only while a command started on it runs", () => {
@@ -40,6 +40,10 @@ describe("plugin run scope", () => {
     expect(scope.mayOpen("q")).toBe(true);
     scope.idle("p");
     expect(scope.mayOpen("p")).toBe(true);
+    const tabs = Array.from({ length: MAX_SOURCE_OPENS + 1 }, () => scope.mayOpenTab("p"));
+    expect(tabs.filter(Boolean)).toHaveLength(MAX_SOURCE_OPENS);
+    scope.idle("p");
+    expect(scope.mayOpenTab("p")).toBe(true);
   });
 
   it("strips characters that hide or reorder text", () => {

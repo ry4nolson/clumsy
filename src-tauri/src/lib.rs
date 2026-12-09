@@ -9,6 +9,8 @@ mod images;
 mod launch_urls;
 mod navigation;
 mod plugin_auth;
+mod plugin_blobs;
+mod plugin_grants;
 mod plugin_hosts;
 mod plugin_http;
 #[cfg(desktop)]
@@ -517,6 +519,7 @@ pub fn run() {
             plugin_runs::plugin_run_started,
             plugin_runs::plugin_run_ended,
             plugin_runs::plugin_runs_reset,
+            plugin_runs::plugin_download_take,
             plugin_http::plugin_http_request
         ])
         .build(tauri::generate_context!())

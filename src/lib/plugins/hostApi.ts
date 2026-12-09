@@ -28,6 +28,8 @@ export const hostMethods = {
   "storage.get": { permission: "storage" },
   "storage.set": { permission: "storage" },
   openExternal: { permission: null, hosts: true },
+  "sources.register": { permission: null, sandbox: true },
+  "sources.open": { permission: "sources" },
 } as const satisfies Record<string, HostMethod>;
 
 export type HostMethodName = keyof typeof hostMethods;

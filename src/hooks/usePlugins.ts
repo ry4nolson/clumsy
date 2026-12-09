@@ -33,9 +33,11 @@ import { createPluginHost, type WorkerLike } from "../lib/plugins/host";
 import { STUCK_MESSAGE } from "../lib/plugins/hostApi";
 import { type BytesHandle, prepareRequest, sha256Hex } from "../lib/plugins/httpRequest";
 import { isRunnable, parsePluginCommand, pluginCommands, pluginEntry, type PluginEntry } from "../lib/plugins/registry";
-import { createRunScope, MAX_ACTION, MAX_MESSAGE, MAX_OPENED, plainText } from "../lib/plugins/runScope";
+import { createRunScope, MAX_ACTION, MAX_MESSAGE, MAX_OPENED, MAX_SOURCE_OPENS, plainText } from "../lib/plugins/runScope";
 import { cleanBar, PLUGIN_COMMAND_EVENT, type PluginCommandDetail, pluginUi, setListedCommands } from "../lib/plugins/uiStore";
 import { appVersion } from "../lib/updates";
+import { parseSourceCommand } from "../lib/plugins/sources";
+import { type HeldBytes, usePluginSources } from "./usePluginSources";
 import type { WorkspaceApi } from "./useWorkspace";
 
 const spawn = () => new Worker(new URL("../workers/plugin.worker.ts", import.meta.url), { type: "module" }) as unknown as WorkerLike;
@@ -65,7 +67,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
   const activeTabRef = useRef(activeTabId);
   activeTabRef.current = activeTabId;
   const scope = useRef(createRunScope());
-  const held = useRef(new Map<string, Map<string, { sha256: string; bytes: Uint8Array }>>());
+  const held = useRef<HeldBytes>(new Map());
   const versions = useRef(new Map<string, string>());
 
   const entryOf = (pluginId: string) => entriesRef.current.find((entry) => entry.id === pluginId && isRunnable(entry)) ?? null;
@@ -137,6 +139,11 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
         return pluginStorageGet(pluginId, String(args[0]));
       case "storage.set":
         return pluginStorageSet(pluginId, String(args[0]), args[1] ?? null);
+      case "sources.open":
+        if (!scope.current.mayOpenTab(pluginId)) {
+          throw new Error(`A command can open at most ${MAX_SOURCE_OPENS} documents from its sources.`);
+        }
+        return sourcesRef.current.openRemote({ pluginId, source: String(args[0]), ref: String(args[1]) });
       case "openExternal":
         if (!scope.current.mayOpen(pluginId)) {
           throw new Error(`A command can open at most ${MAX_OPENED} pages in the browser.`);
@@ -170,6 +177,16 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
       }),
     [],
   );
+
+  const began = useCallback((pluginId: string) => {
+    const version = entryOf(pluginId)?.manifest?.version;
+    if (version !== undefined) {
+      versions.current.set(pluginId, version);
+    }
+  }, []);
+  const sources = usePluginSources({ api, host, entries, safeMode: !!list.safeMode, scope, held, began });
+  const sourcesRef = useRef(sources);
+  sourcesRef.current = sources;
 
   const refresh = useCallback(async () => {
     try {
@@ -226,6 +243,11 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
 
   const run = useCallback(
     async (commandId: string, tabId = activeTabRef.current) => {
+      const from = parseSourceCommand(commandId);
+      if (from) {
+        sourcesRef.current.show(from.pluginId, from.source);
+        return;
+      }
       const parsed = parsePluginCommand(commandId);
       const entry = parsed && !safeModeRef.current ? entryOf(parsed.pluginId) : null;
       if (!parsed || !entry?.manifest) {
@@ -290,6 +312,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
     available: canUsePlugins,
     entries,
     commands,
+    sources,
     safeMode: list.safeMode,
     managing,
     manage: () => setManaging(true),

@@ -55,6 +55,7 @@ export async function captureTab(
       stamp: tab.stamp,
       modified,
       view: markdown.viewState(),
+      remote: tab.remote,
     };
   }
   const handle = handles.current.get(tabId);
@@ -75,6 +76,7 @@ export async function captureTab(
     stamp: tab.stamp,
     modified,
     view: handle.viewer.viewState() ?? undefined,
+    remote: tab.remote,
   };
 }
 
@@ -88,7 +90,7 @@ export function useTabTransfer(api: WorkspaceApi, settled: (tabId: string) => Pr
       }
       try {
         const protection = await transferProtection(transfer);
-        await openSource(await transferSource(transfer), { view: transfer.view, carriedChanges: transfer.modified, allowDuplicate: true, protection });
+        await openSource(await transferSource(transfer), { view: transfer.view, carriedChanges: transfer.modified, allowDuplicate: true, protection, remote: transfer.remote });
       } catch (error) {
         await showError(`Could not move “${transfer.name}” here.\n\n${error instanceof Error ? error.message : String(error)}`);
       }

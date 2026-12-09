@@ -1,8 +1,10 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use tauri::{AppHandle, Manager, Window};
 
 use crate::lock;
+use crate::plugin_blobs::Blobs;
 use crate::plugins::{Plugins, grant};
 
 pub const MAX_OPENED: u32 = 3;
@@ -15,6 +17,7 @@ struct Run {
     ids: HashSet<String>,
     opened: u32,
     requests: u32,
+    blobs: Blobs,
 }
 
 #[derive(Default)]
@@ -73,6 +76,10 @@ impl Runs {
         }
     }
 
+    fn blobs(&mut self, window: &str, plugin: &str) -> Option<&mut Blobs> {
+        self.0.get_mut(&(window.to_string(), plugin.to_string())).map(|entry| &mut entry.blobs)
+    }
+
     pub fn forget_window(&mut self, window: &str) {
         self.0.retain(|(owner, _), _| owner != window);
     }
@@ -91,6 +98,70 @@ pub fn running(app: &AppHandle, window: &Window, id: &str) -> Result<(), String>
 pub fn opening(app: &AppHandle, window: &Window, id: &str) -> Result<(), String> {
     running(app, window, id)?;
     if lock(&app.state::<Plugins>().runs).opening(window.label(), id) { Ok(()) } else { Err(format!("A command can open at most {MAX_OPENED} pages in the browser.")) }
+}
+
+const DOWNLOAD_GONE: &str = "That download is no longer held. Ask for it again in the command that uses it.";
+
+pub struct Downloading {
+    app: AppHandle,
+    window: String,
+    plugin: String,
+    reserved: usize,
+}
+
+impl Downloading {
+    pub fn grow(&mut self, more: usize) -> bool {
+        let fits = lock(&self.app.state::<Plugins>().runs).blobs(&self.window, &self.plugin).is_some_and(|blobs| blobs.reserve(self.reserved, more));
+        if fits {
+            self.reserved += more;
+        }
+        fits
+    }
+
+    pub fn keep(mut self, bytes: Vec<u8>) -> Result<String, String> {
+        let plugins = self.app.state::<Plugins>();
+        let mut runs = lock(&plugins.runs);
+        let blobs = runs.blobs(&self.window, &self.plugin).ok_or(NOT_RUNNING)?;
+        blobs.release(std::mem::take(&mut self.reserved));
+        blobs.keep(bytes)
+    }
+}
+
+impl Drop for Downloading {
+    fn drop(&mut self) {
+        if self.reserved > 0
+            && let Some(blobs) = lock(&self.app.state::<Plugins>().runs).blobs(&self.window, &self.plugin)
+        {
+            blobs.release(self.reserved);
+        }
+    }
+}
+
+pub fn downloading(app: &AppHandle, window: &Window, id: &str) -> Downloading {
+    Downloading { app: app.clone(), window: window.label().into(), plugin: id.into(), reserved: 0 }
+}
+
+pub fn download(app: &AppHandle, window: &Window, id: &str, blob: &str) -> Result<Arc<Vec<u8>>, String> {
+    lock(&app.state::<Plugins>().runs).blobs(window.label(), id).and_then(|blobs| blobs.get(blob)).ok_or(DOWNLOAD_GONE.into())
+}
+
+#[tauri::command]
+pub async fn plugin_download_take(app: AppHandle, window: Window, id: String, blob: String) -> Result<tauri::ipc::Response, String> {
+    grant(&app, &id)?;
+    let taken = lock(&app.state::<Plugins>().runs).blobs(window.label(), &id).and_then(|blobs| blobs.take(&blob)).ok_or(DOWNLOAD_GONE)?;
+    Ok(tauri::ipc::Response::new(Arc::try_unwrap(taken).unwrap_or_else(|shared| shared.as_ref().clone())))
+}
+
+const KINDS: [&str; 3] = ["command", "source", "save"];
+
+pub fn kind_allowed(kind: &str, permissions: &[String]) -> Result<(), String> {
+    if !KINDS.contains(&kind) {
+        return Err("That isn't a kind of run.".into());
+    }
+    if kind != "command" && !permissions.iter().any(|permission| permission == "sources") {
+        return Err("This plugin doesn't have the “sources” permission.".into());
+    }
+    Ok(())
 }
 
 pub struct Requesting {
@@ -115,8 +186,8 @@ pub fn requesting(app: &AppHandle, window: &Window, id: &str) -> Result<Requesti
 }
 
 #[tauri::command]
-pub async fn plugin_run_started(app: AppHandle, window: Window, id: String, run: String) -> Result<(), String> {
-    grant(&app, &id)?;
+pub async fn plugin_run_started(app: AppHandle, window: Window, id: String, run: String, kind: Option<String>) -> Result<(), String> {
+    kind_allowed(kind.as_deref().unwrap_or("command"), &grant(&app, &id)?.permissions)?;
     lock(&app.state::<Plugins>().runs).begin(window.label(), &id, &run)
 }
 
@@ -160,6 +231,30 @@ mod tests {
         assert!(runs.running("main", "p"));
         runs.end("main", "p", "b");
         assert!(!runs.running("main", "p"));
+    }
+
+    #[test]
+    fn downloads_last_as_long_as_the_runs_that_made_them() {
+        let mut runs = Runs::default();
+        assert!(runs.blobs("main", "p").is_none());
+        runs.begin("main", "p", "a").unwrap();
+        runs.begin("main", "p", "b").unwrap();
+        let id = runs.blobs("main", "p").unwrap().keep(vec![1, 2, 3]).unwrap();
+        assert!(runs.blobs("doc-1", "p").is_none());
+        runs.end("main", "p", "a");
+        assert!(runs.blobs("main", "p").unwrap().get(&id).is_some());
+        runs.end("main", "p", "b");
+        runs.begin("main", "p", "c").unwrap();
+        assert!(runs.blobs("main", "p").unwrap().get(&id).is_none());
+    }
+
+    #[test]
+    fn a_source_run_needs_the_sources_permission() {
+        let with = vec!["sources".to_string()];
+        assert!(kind_allowed("command", &[]).is_ok());
+        assert!(kind_allowed("source", &with).is_ok() && kind_allowed("save", &with).is_ok());
+        assert!(kind_allowed("source", &[]).is_err() && kind_allowed("save", &["ui".to_string()]).is_err());
+        assert!(kind_allowed("link", &with).is_err());
     }
 
     #[test]

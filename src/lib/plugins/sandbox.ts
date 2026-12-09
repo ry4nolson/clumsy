@@ -15,10 +15,14 @@ export type SandboxHost = {
 
 export type SandboxOptions = { wasmLocation?: string; memoryBytes?: number; stackBytes?: number; sliceMs?: number };
 
+export type SandboxSource = { id: string; save: boolean };
+
 export type Sandbox = {
   commands: () => string[];
+  sources: () => SandboxSource[];
   surface: () => string[];
   run: (command: string, context: unknown) => Promise<void>;
+  ask: (source: string, method: string, request: unknown) => Promise<unknown>;
   dispose: () => void;
 };
 
@@ -137,9 +141,37 @@ export async function createSandbox(source: string, host: SandboxHost, options: 
   log.dispose();
   const member = (name: string) => vm.getProp(api, name);
 
-  const text = (name: string) => {
+  const text = <T = string[]>(name: string) => {
     const result = member(name).consume((fn) => vm.callFunction(fn, vm.undefined));
-    return JSON.parse(vm.unwrapResult(result).consume((handle) => vm.getString(handle))) as string[];
+    return JSON.parse(vm.unwrapResult(result).consume((handle) => vm.getString(handle))) as T;
+  };
+
+  const invoke = async (name: string, texts: string[]) => {
+    const started = slice(() => {
+      const args = texts.map((value) => vm.newString(value));
+      const result = member(name).consume((fn) => vm.callFunction(fn, vm.undefined, ...args));
+      args.forEach((handle) => handle.dispose());
+      return result;
+    });
+    if (started.error) {
+      throw failed(started.error);
+    }
+    let stop: (reason: Error) => void = () => undefined;
+    const stopped = new Promise<never>((_, reject) => {
+      stop = reject;
+    });
+    waiting.add(stop);
+    try {
+      const settled = started.value.consume((promise) => vm.resolvePromise(promise));
+      drain();
+      const outcome = await Promise.race([settled, stopped]);
+      if (outcome.error) {
+        throw failed(outcome.error);
+      }
+      return outcome.value.consume((handle) => (vm.typeof(handle) === "string" ? vm.getString(handle) : null));
+    } finally {
+      waiting.delete(stop);
+    }
   };
 
   const loaded = slice(() => vm.evalCode(source, "main.js"));
@@ -153,33 +185,17 @@ export async function createSandbox(source: string, host: SandboxHost, options: 
 
   return {
     commands: () => text("commands"),
+    sources: () => text<SandboxSource[]>("sources"),
     surface: () => text("surface"),
     async run(command, context) {
-      const started = slice(() => {
-        const args = [vm.newString(command), vm.newString(JSON.stringify(context))];
-        const result = member("run").consume((fn) => vm.callFunction(fn, vm.undefined, ...args));
-        args.forEach((handle) => handle.dispose());
-        return result;
-      });
-      if (started.error) {
-        throw failed(started.error);
+      await invoke("run", [command, JSON.stringify(context)]);
+    },
+    async ask(source, method, request) {
+      const answer = await invoke("ask", [source, method, JSON.stringify(request ?? null)]);
+      if (answer !== null && answer.length > MAX_CALL_TEXT) {
+        throw new Error("That answer carries too much data.");
       }
-      let stop: (reason: Error) => void = () => undefined;
-      const stopped = new Promise<never>((_, reject) => {
-        stop = reject;
-      });
-      waiting.add(stop);
-      try {
-        const settled = started.value.consume((promise) => vm.resolvePromise(promise));
-        drain();
-        const outcome = await Promise.race([settled, stopped]);
-        if (outcome.error) {
-          throw failed(outcome.error);
-        }
-        outcome.value.dispose();
-      } finally {
-        waiting.delete(stop);
-      }
+      return answer === null ? null : (JSON.parse(answer) as unknown);
     },
     dispose() {
       alive = false;

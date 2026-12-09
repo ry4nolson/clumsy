@@ -3,7 +3,7 @@ import type { CommandId } from "../lib/commands";
 import { hasMenuButton, onWindowFocused, ownsAppMenu } from "../lib/documentWindows";
 import { installAppMenu, type AppMenu, type MenuState } from "../lib/menu";
 import { canPrint, canSetDefaultApp, canSignDigitally, clearRecentFiles, hasAppMenu } from "../lib/platform";
-import type { PluginCommandId, PluginMenuGroup, TabKind } from "../lib/plugins/registry";
+import type { PluginCommandId, PluginMenuGroup, PluginMenuItem, TabKind } from "../lib/plugins/registry";
 import type { RecentEntry } from "../lib/recent";
 
 type AppMenuCallbacks = {
@@ -12,7 +12,7 @@ type AppMenuCallbacks = {
   onPluginCommand: (id: PluginCommandId) => void;
 };
 
-export type PluginMenu = { groups: PluginMenuGroup[]; kind: TabKind };
+export type PluginMenu = { groups: PluginMenuGroup[]; kind: TabKind; sources: PluginMenuItem[] };
 
 export function useAppMenu(callbacks: AppMenuCallbacks, state: MenuState, recentFiles: RecentEntry[] | null, plugins: PluginMenu) {
   const menuRef = useRef<AppMenu | null>(null);
@@ -62,8 +62,8 @@ export function useAppMenu(callbacks: AppMenuCallbacks, state: MenuState, recent
   const pluginsKey = JSON.stringify(plugins);
 
   useEffect(() => {
-    const { groups, kind } = JSON.parse(pluginsKey) as PluginMenu;
-    menuRef.current?.setPlugins(groups, kind);
+    const { groups, kind, sources } = JSON.parse(pluginsKey) as PluginMenu;
+    menuRef.current?.setPlugins(groups, kind, sources);
   }, [menuReady, pluginsKey]);
 
   return (x: number, y: number) => void menuRef.current?.popup(x, y);
