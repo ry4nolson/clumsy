@@ -95,7 +95,7 @@ describe("the plugin sandbox", () => {
     const sandbox = await createSandbox(`clumsy.commands.register("hog", () => { const kept = []; for (;;) kept.push(new Array(100000).fill("x")); });`, host, { memoryBytes: 8 * 1024 * 1024, sliceMs: 10000 });
     await expect(sandbox.run("hog", { document: null })).rejects.toThrow(/memory|too long/);
     sandbox.dispose();
-  });
+  }, 30000);
 
   it("has no browser, network, or timers of its own", async () => {
     const { host, logs } = recordingHost();
