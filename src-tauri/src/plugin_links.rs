@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -15,6 +15,7 @@ const MAX_QUERY: usize = 2000;
 const MAX_PER_MINUTE: usize = 10;
 const MAX_PENDING: usize = 20;
 const MINUTE: Duration = Duration::from_secs(60);
+const KEPT: Duration = Duration::from_secs(60);
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Link {
@@ -25,9 +26,9 @@ pub struct Link {
 
 #[derive(Default)]
 pub struct Links {
-    pending: Mutex<Vec<Link>>,
+    pending: Mutex<Vec<(Instant, Link)>>,
     recent: Mutex<HashMap<String, VecDeque<Instant>>>,
-    asking: Mutex<HashSet<String>>,
+    asking: Mutex<HashMap<String, Vec<Link>>>,
 }
 
 fn visible(text: &str) -> bool {
@@ -81,10 +82,12 @@ fn deliver(app: &AppHandle, link: Link) {
     }
     {
         let mut pending = lock(&links.pending);
+        let now = Instant::now();
+        pending.retain(|(at, _)| now.duration_since(*at) < KEPT);
         if pending.len() >= MAX_PENDING {
             return;
         }
-        pending.push(link);
+        pending.push((now, link));
     }
     if let Some(window) = app.state::<crate::FocusTracker>().target(app) {
         let _ = window.emit_to(window.label(), "plugin-links", ());
@@ -100,12 +103,24 @@ async fn arrive(app: AppHandle, link: Link) {
     let allowed = match crate::plugins::links_choice(&app, &link.plugin) {
         Some(choice) => choice,
         None => {
-            if !lock(&app.state::<Links>().asking).insert(link.plugin.clone()) {
-                return;
+            {
+                let links = app.state::<Links>();
+                let mut asking = lock(&links.asking);
+                if let Some(waiting) = asking.get_mut(&link.plugin) {
+                    if waiting.len() < MAX_PENDING {
+                        waiting.push(link);
+                    }
+                    return;
+                }
+                asking.insert(link.plugin.clone(), Vec::new());
             }
             let choice = crate::plugins::ask_about_links(&app, &link.plugin);
-            lock(&app.state::<Links>().asking).remove(&link.plugin);
-            choice
+            let waiting = lock(&app.state::<Links>().asking).remove(&link.plugin).unwrap_or_default();
+            if choice {
+                deliver(&app, link);
+                waiting.into_iter().for_each(|later| deliver(&app, later));
+            }
+            return;
         }
     };
     if allowed {
@@ -119,9 +134,16 @@ pub fn receive(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
     }
 }
 
+fn take_known(pending: &mut Vec<(Instant, Link)>, known: &[String], now: Instant) -> Vec<Link> {
+    pending.retain(|(at, _)| now.duration_since(*at) < KEPT);
+    let (taken, kept) = std::mem::take(pending).into_iter().partition(|(_, link)| known.contains(&link.plugin));
+    *pending = kept;
+    taken.into_iter().map(|(_, link)| link).collect()
+}
+
 #[tauri::command]
-pub fn take_plugin_links(app: AppHandle) -> Vec<Link> {
-    std::mem::take(&mut *lock(&app.state::<Links>().pending))
+pub fn take_plugin_links(app: AppHandle, known: Vec<String>) -> Vec<Link> {
+    take_known(&mut lock(&app.state::<Links>().pending), &known, Instant::now())
 }
 
 #[cfg(test)]
@@ -166,6 +188,22 @@ mod tests {
     fn spots_link_arguments() {
         assert!(is_link("clumsy://plugin/x/y") && is_link("CLUMSY:x"));
         assert!(!is_link("clumsy.pdf") && !is_link("/tmp/clumsy:x") && !is_link("c"));
+    }
+
+    #[test]
+    fn hands_a_window_only_links_for_plugins_it_knows_and_drops_old_ones() {
+        let start = Instant::now();
+        let mut pending = vec![
+            (start, link("clumsy://plugin/com.example.a/x").unwrap()),
+            (start, link("clumsy://plugin/com.example.b/y").unwrap()),
+            (start + Duration::from_secs(30), link("clumsy://plugin/com.example.b/z").unwrap()),
+        ];
+        let taken = take_known(&mut pending, &["com.example.a".into()], start + Duration::from_secs(1));
+        assert_eq!(taken.iter().map(|link| link.path.as_str()).collect::<Vec<_>>(), ["x"]);
+        assert_eq!(pending.len(), 2);
+        let later = take_known(&mut pending, &["com.example.b".into()], start + KEPT);
+        assert_eq!(later.iter().map(|link| link.path.as_str()).collect::<Vec<_>>(), ["z"]);
+        assert!(pending.is_empty());
     }
 
     #[test]

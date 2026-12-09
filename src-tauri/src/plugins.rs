@@ -228,9 +228,19 @@ pub(crate) fn ask_about_links(app: &AppHandle, id: &str) -> bool {
     choose_links(app, id, allowed).is_ok() && allowed
 }
 
+fn may_follow(permissions: &[String], choice: Option<bool>) -> Result<(), String> {
+    if !permissions.iter().any(|permission| permission == "links") {
+        return Err("This plugin doesn't have the “links” permission.".into());
+    }
+    if choice == Some(true) { Ok(()) } else { Err("Links for this plugin aren't allowed.".into()) }
+}
+
+fn carried_links(previous: Option<&Entry>) -> Option<bool> {
+    previous.and_then(|entry| entry.links.filter(|_| entry.permissions.iter().any(|permission| permission == "links")))
+}
+
 pub(crate) fn links_allowed(app: &AppHandle, id: &str) -> Result<(), String> {
-    permitted(app, id, "links")?;
-    if links_choice(app, id) == Some(true) { Ok(()) } else { Err("Links for this plugin aren't allowed.".into()) }
+    may_follow(&grant(app, id)?.permissions, links_choice(app, id))
 }
 
 #[tauri::command]
@@ -309,7 +319,7 @@ fn record(app: &AppHandle, plugin: &Summary, folder: Option<String>) -> Result<(
         let _ = crate::plugin_auth::forget(app, &plugin.id);
     }
     let mut stored = lock(&plugins.stored);
-    let links = stored.plugins.get(&plugin.id).and_then(|entry| entry.links.filter(|_| entry.permissions.iter().any(|permission| permission == "links")));
+    let links = carried_links(stored.plugins.get(&plugin.id));
     stored.plugins.insert(plugin.id.clone(), Entry { enabled: true, permissions: plugin.permissions.clone(), hosts: plugin.hosts.clone(), folder, auth: plugin.auth.clone(), signed_in: kept, links });
     save(app, &stored)
 }
@@ -513,6 +523,24 @@ pub async fn plugin_open_external(app: AppHandle, window: Window, id: String, ur
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn follows_links_only_with_the_permission_and_an_allow() {
+        let with = vec!["links".to_string()];
+        assert!(may_follow(&with, Some(true)).is_ok());
+        assert!(may_follow(&with, Some(false)).is_err() && may_follow(&with, None).is_err());
+        assert!(may_follow(&["sources".to_string()], Some(true)).is_err());
+    }
+
+    #[test]
+    fn keeps_the_links_answer_only_from_an_approval_that_had_links() {
+        let previous = |permissions: &[&str], links| Entry { permissions: permissions.iter().map(|name| name.to_string()).collect(), links, ..Entry::default() };
+        assert_eq!(carried_links(Some(&previous(&["links"], Some(true)))), Some(true));
+        assert_eq!(carried_links(Some(&previous(&["links"], Some(false)))), Some(false));
+        assert_eq!(carried_links(Some(&previous(&["sources"], Some(true)))), None);
+        assert_eq!(carried_links(Some(&previous(&["links"], None))), None);
+        assert_eq!(carried_links(None), None);
+    }
 
     #[test]
     fn a_grant_never_exceeds_what_was_approved() {

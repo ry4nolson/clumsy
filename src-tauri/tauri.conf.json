@@ -87,6 +87,14 @@
     },
     "android": {
       "minSdkVersion": 35
+    },
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux/clumsy.desktop"
+      },
+      "rpm": {
+        "desktopTemplate": "linux/clumsy.desktop"
+      }
     }
   },
   "plugins": {

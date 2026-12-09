@@ -298,14 +298,14 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
     [api, host, interruptLink],
   );
 
-  const linking = useRef(new Set<string>());
-  const follow = useCallback(
+  const linkQueues = useRef(new Map<string, Promise<void>>());
+  const linkWarned = useRef(new Set<string>());
+  const followNow = useCallback(
     async (link: PluginLink) => {
       const entry = safeModeRef.current ? null : entryOf(link.plugin);
-      if (!entry?.manifest || !entry.permissions.includes("links") || linking.current.has(entry.id)) {
+      if (!entry?.manifest || !entry.permissions.includes("links")) {
         return;
       }
-      linking.current.add(entry.id);
       await scope.current.whenIdle(entry.id);
       const leave = scope.current.begin(entry.id, true);
       const runId = crypto.randomUUID();
@@ -317,11 +317,13 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
         await host.link(entry.id, { path: link.path, query: link.query });
       } catch (error) {
         if (messageOf(error) !== STUCK_MESSAGE && messageOf(error) !== LINK_INTERRUPTED) {
-          await showError(`This plugin couldn't open the link.\n\n${plainText(messageOf(error), 500)}`, titled(entry.name));
+          if (!linkWarned.current.has(entry.id)) {
+            linkWarned.current.add(entry.id);
+            void showError(`This plugin couldn't open the link.\n\n${plainText(messageOf(error), 500)}\n\nLater problems with its links go to its log in Plugins > Manage Plugins.`, titled(entry.name));
+          }
         }
       } finally {
         leave();
-        linking.current.delete(entry.id);
         if (!scope.current.busy(entry.id)) {
           host.stop(entry.id);
         }
@@ -333,13 +335,28 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
     [host],
   );
 
+  const follow = useCallback(
+    (link: PluginLink) => {
+      const queued = (linkQueues.current.get(link.plugin) ?? Promise.resolve()).then(() => followNow(link)).catch(() => undefined);
+      linkQueues.current.set(link.plugin, queued);
+      void queued.then(() => {
+        if (linkQueues.current.get(link.plugin) === queued) {
+          linkQueues.current.delete(link.plugin);
+        }
+      });
+    },
+    [followNow],
+  );
+
+  const linkable = useMemo(() => (list.safeMode ? [] : entries.filter((entry) => isRunnable(entry) && entry.permissions.includes("links")).map((entry) => entry.id)), [entries, list.safeMode]);
+
   useEffect(() => {
     if (!canUsePlugins || !loaded) {
       return;
     }
     let gone = false;
     let unlisten: (() => void) | undefined;
-    const drain = () => void takePluginLinks().then((links) => links.forEach((link) => void follow(link))).catch(() => undefined);
+    const drain = () => void takePluginLinks(linkable).then((links) => links.forEach(follow)).catch(() => undefined);
     void onPluginLinks(drain).then((stop) => {
       if (gone) {
         stop();
@@ -352,7 +369,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
       gone = true;
       unlisten?.();
     };
-  }, [follow, loaded]);
+  }, [follow, linkable, loaded]);
 
   useEffect(() => {
     const onCommand = (event: Event) => {

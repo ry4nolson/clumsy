@@ -98,8 +98,21 @@ fn queue_files(app: &AppHandle, paths: Vec<PathBuf>) {
     announce(app, paths.iter().map(|path| path.to_string_lossy().into_owned()).collect());
 }
 
+fn launch_path(arg: &str, cwd: &std::path::Path) -> Option<PathBuf> {
+    if plugin_links::is_link(arg) {
+        return None;
+    }
+    match arg.strip_prefix("file://") {
+        Some(rest) => {
+            let path = rest.strip_prefix("localhost").unwrap_or(rest);
+            path.starts_with('/').then(|| PathBuf::from(percent_encoding::percent_decode_str(path).decode_utf8_lossy().into_owned()))
+        }
+        None => Some(cwd.join(arg)),
+    }
+}
+
 fn launch_paths(args: impl IntoIterator<Item = String>, cwd: &std::path::Path) -> Vec<PathBuf> {
-    args.into_iter().skip(1).filter(|arg| !plugin_links::is_link(arg)).map(|arg| cwd.join(arg)).collect()
+    args.into_iter().skip(1).filter_map(|arg| launch_path(&arg, cwd)).collect()
 }
 
 #[cfg(any(target_os = "linux", windows))]
@@ -573,6 +586,8 @@ mod tests {
         let args = ["clumsy", "notes.md", "clumsy://plugin/com.example.shelf/open?id=1", "/tmp/a.pdf"].map(String::from);
         assert_eq!(launch_paths(args, Path::new("/home/me")), [PathBuf::from("/home/me/notes.md"), PathBuf::from("/tmp/a.pdf")]);
         assert!(launch_paths(["clumsy".to_string()], Path::new("/home/me")).is_empty());
+        let uris = ["clumsy", "file:///home/me/Floor%20Plan.pdf", "file://localhost/tmp/a.md", "file://server/share/b.pdf"].map(String::from);
+        assert_eq!(launch_paths(uris, Path::new("/x")), [PathBuf::from("/home/me/Floor Plan.pdf"), PathBuf::from("/tmp/a.md")]);
     }
 
     #[test]

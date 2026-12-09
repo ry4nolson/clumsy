@@ -51,7 +51,7 @@ export const pluginDownloadTake = async (id: string, blob: string) => new Uint8A
 export const askSaveCopy = (from: string) =>
   ask(`This document changed in ${from} since you opened it.\n\nSaving would replace that newer version, so Clumsy won't. You can save your version as a separate file.`, { title: "Save", kind: "warning", okLabel: "Save a Copy…", cancelLabel: "Cancel" });
 
-export const takePluginLinks = () => (canUsePlugins ? invoke<PluginLink[]>("take_plugin_links") : Promise.resolve([] as PluginLink[]));
+export const takePluginLinks = (known: string[]) => (canUsePlugins ? invoke<PluginLink[]>("take_plugin_links", { known }) : Promise.resolve([] as PluginLink[]));
 
 export const setPluginLinks = (id: string, allowed: boolean) => invoke<void>("set_plugin_links", { id, allowed });
 
