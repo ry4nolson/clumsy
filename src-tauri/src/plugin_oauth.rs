@@ -14,9 +14,15 @@ const MAX_TOKEN_RESPONSE: usize = 64 * 1024;
 const MAX_TOKEN: usize = 16 * 1024;
 const MAX_CALLBACK: usize = 8 * 1024;
 const CALLBACK_WAIT: Duration = Duration::from_secs(2);
-const SIGNED_IN_PAGE: &str = "That worked. You can close this tab and go back to Clumsy.";
-const REFUSED_PAGE: &str = "Sign-in didn't finish. You can close this tab and go back to Clumsy.";
-const OTHER_PAGE: &str = "This address is only for finishing a sign-in that Clumsy started.";
+const PAGE_STYLE: &str = "*{box-sizing:border-box}html{color-scheme:dark light}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:2rem;background:#0b0a0d;color:#f7f3f1;font:16px/1.5 -apple-system,BlinkMacSystemFont,\"Segoe UI\",system-ui,sans-serif}main{width:100%;max-width:26rem;padding:2.5rem 2rem;text-align:center;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:14px}.mark{width:56px;height:56px;margin:0 auto 1.25rem;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#ffb04a,#ff7a4d 50%,#e8456b)}.mark.quiet{background:rgba(255,255,255,.1)}h1{margin:0 0 .5rem;font-size:1.375rem;font-weight:650;letter-spacing:-.01em}p{margin:0;color:#b8aeb3}p+p{margin-top:.75rem}.brand{margin-top:2rem;font-size:.8125rem;font-weight:600;letter-spacing:.02em;color:#82777d}@media (prefers-color-scheme:light){body{background:#f6f4f2;color:#1b1719}main{background:#fff;border-color:rgba(0,0,0,.08);box-shadow:0 10px 30px rgba(0,0,0,.06)}.mark.quiet{background:rgba(0,0,0,.08)}p{color:#5d5458}.brand{color:#8a8085}}";
+const CHECK: &str = "<svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>";
+const CROSS: &str = "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>";
+
+enum Page<'a> {
+    SignedIn,
+    Refused(&'a str),
+    Other,
+}
 
 pub fn random_token(bytes: usize) -> Result<String, String> {
     use ring::rand::SecureRandom;
@@ -94,9 +100,23 @@ fn refusal_text(error: &str, description: Option<&str>) -> String {
     }
 }
 
-fn answer(stream: &mut TcpStream, status: &str, text: &str) {
-    let body = format!("<!doctype html><meta charset=\"utf-8\"><title>Clumsy</title><body style=\"font: 16px system-ui, sans-serif; margin: 3em\"><p>{text}</p>");
-    let _ = stream.write_all(format!("HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes());
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+fn page(kind: &Page) -> String {
+    let (mark, title, lines) = match kind {
+        Page::SignedIn => (format!("<div class=\"mark\">{CHECK}</div>"), "You're signed in", vec!["Clumsy has it from here.".to_string(), "You can close this tab.".to_string()]),
+        Page::Refused(reason) => (format!("<div class=\"mark quiet\">{CROSS}</div>"), "Sign-in didn't finish", vec![escaped(reason), "You can close this tab and try again from Clumsy.".to_string()]),
+        Page::Other => (format!("<div class=\"mark quiet\">{CROSS}</div>"), "Nothing here", vec!["This address only finishes a sign-in that Clumsy started.".to_string()]),
+    };
+    let text: String = lines.iter().map(|line| format!("<p>{line}</p>")).collect();
+    format!("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{title} \u{2013} Clumsy</title><style>{PAGE_STYLE}</style><main>{mark}<h1>{title}</h1>{text}<div class=\"brand\">Clumsy</div></main></html>")
+}
+
+fn answer(stream: &mut TcpStream, status: &str, kind: Page) {
+    let body = page(&kind);
+    let _ = stream.write_all(format!("HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes());
 }
 
 fn request_line(stream: &mut TcpStream) -> String {
@@ -117,7 +137,7 @@ fn request_line(stream: &mut TcpStream) -> String {
     String::from_utf8_lossy(&seen).lines().next().unwrap_or_default().to_string()
 }
 
-pub fn wait_for_code(listener: &TcpListener, state: &str, deadline: Instant, wanted: &dyn Fn() -> bool) -> Result<String, String> {
+pub fn wait_for_code(listener: &TcpListener, state: &str, deadline: Instant, wanted: &dyn Fn() -> bool, returned: &dyn Fn()) -> Result<String, String> {
     listener.set_nonblocking(true).map_err(|err| err.to_string())?;
     loop {
         if !wanted() {
@@ -132,14 +152,16 @@ pub fn wait_for_code(listener: &TcpListener, state: &str, deadline: Instant, wan
         };
         match read_callback(&request_line(&mut stream), state) {
             Callback::Code(code) => {
-                answer(&mut stream, "200 OK", SIGNED_IN_PAGE);
+                answer(&mut stream, "200 OK", Page::SignedIn);
+                returned();
                 return Ok(code);
             }
             Callback::Refused(reason) => {
-                answer(&mut stream, "200 OK", REFUSED_PAGE);
+                answer(&mut stream, "200 OK", Page::Refused(&reason));
+                returned();
                 return Err(reason);
             }
-            Callback::Other => answer(&mut stream, "404 Not Found", OTHER_PAGE),
+            Callback::Other => answer(&mut stream, "404 Not Found", Page::Other),
         }
     }
 }
@@ -302,8 +324,23 @@ mod tests {
             assert!(get(port, "/callback?code=stolen&state=guess").starts_with("HTTP/1.1 404"));
             get(port, "/callback?code=real&state=s1")
         });
-        assert_eq!(wait_for_code(&listener, "s1", Instant::now() + Duration::from_secs(10), &|| true), Ok("real".into()));
-        assert!(browser.join().unwrap().contains(SIGNED_IN_PAGE));
+        let returned = AtomicBool::new(false);
+        assert_eq!(wait_for_code(&listener, "s1", Instant::now() + Duration::from_secs(10), &|| true, &|| returned.store(true, Ordering::SeqCst)), Ok("real".into()));
+        assert!(returned.load(Ordering::SeqCst));
+        let page = browser.join().unwrap();
+        assert!(page.contains("You're signed in") && page.contains("Content-Security-Policy: default-src 'none'"));
+    }
+
+    #[test]
+    fn a_refusal_shows_its_reason_escaped() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let browser = std::thread::spawn(move || get(port, "/callback?error=server_error&error_description=%3Cb%3Eno%3C%2Fb%3E&state=s1"));
+        let returned = AtomicBool::new(false);
+        assert!(wait_for_code(&listener, "s1", Instant::now() + Duration::from_secs(10), &|| true, &|| returned.store(true, Ordering::SeqCst)).is_err());
+        assert!(returned.load(Ordering::SeqCst));
+        let page = browser.join().unwrap();
+        assert!(page.contains("&lt;b&gt;no&lt;/b&gt;") && !page.contains("<b>"));
     }
 
     #[test]
@@ -321,7 +358,7 @@ mod tests {
         });
         let started = Instant::now();
         let wanted = move || started.elapsed() < Duration::from_millis(200);
-        assert_eq!(wait_for_code(&listener, "s1", Instant::now() + Duration::from_secs(60), &wanted), Err("Sign-in was cancelled.".into()));
+        assert_eq!(wait_for_code(&listener, "s1", Instant::now() + Duration::from_secs(60), &wanted, &|| {}), Err("Sign-in was cancelled.".into()));
         assert!(started.elapsed() < CALLBACK_WAIT + Duration::from_secs(2));
         dripping.join().unwrap();
     }
@@ -330,8 +367,8 @@ mod tests {
     fn stops_waiting_when_cancelled_or_late() {
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let wanted = AtomicBool::new(false);
-        assert_eq!(wait_for_code(&listener, "s1", Instant::now() + Duration::from_secs(10), &|| wanted.load(Ordering::SeqCst)), Err("Sign-in was cancelled.".into()));
-        assert!(wait_for_code(&listener, "s1", Instant::now(), &|| true).unwrap_err().contains("too long"));
+        assert_eq!(wait_for_code(&listener, "s1", Instant::now() + Duration::from_secs(10), &|| wanted.load(Ordering::SeqCst), &|| {}), Err("Sign-in was cancelled.".into()));
+        assert!(wait_for_code(&listener, "s1", Instant::now(), &|| true, &|| {}).unwrap_err().contains("too long"));
     }
 
     fn token_server(status: &'static str, body: &'static str) -> (String, std::thread::JoinHandle<String>) {

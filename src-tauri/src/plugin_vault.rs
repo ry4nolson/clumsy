@@ -95,11 +95,22 @@ pub fn clear(vault: &dyn Vault, id: &str) -> Result<(), String> {
     vault.delete(id)
 }
 
-#[cfg(desktop)]
-pub struct System;
+const SERVICE: &str = "Clumsy plugin sign-in";
+const RELEASE_IDENTIFIER: &str = "com.ry4nolson.clumsy";
+
+pub fn service_for(identifier: &str) -> String {
+    if identifier == RELEASE_IDENTIFIER { SERVICE.to_string() } else { format!("{SERVICE} ({identifier})") }
+}
 
 #[cfg(desktop)]
-const SERVICE: &str = "Clumsy plugin sign-in";
+pub struct System(String);
+
+#[cfg(desktop)]
+impl System {
+    pub fn of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Self {
+        System(service_for(&app.config().identifier))
+    }
+}
 
 #[cfg(desktop)]
 fn unavailable(err: keyring::Error) -> String {
@@ -109,7 +120,7 @@ fn unavailable(err: keyring::Error) -> String {
 #[cfg(desktop)]
 impl Vault for System {
     fn get(&self, account: &str) -> Result<Option<String>, String> {
-        match keyring::Entry::new(SERVICE, account).and_then(|entry| entry.get_password()) {
+        match keyring::Entry::new(&self.0, account).and_then(|entry| entry.get_password()) {
             Ok(value) => Ok(Some(value)),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(err) => Err(unavailable(err)),
@@ -117,11 +128,11 @@ impl Vault for System {
     }
 
     fn set(&self, account: &str, value: &str) -> Result<(), String> {
-        keyring::Entry::new(SERVICE, account).and_then(|entry| entry.set_password(value)).map_err(unavailable)
+        keyring::Entry::new(&self.0, account).and_then(|entry| entry.set_password(value)).map_err(unavailable)
     }
 
     fn delete(&self, account: &str) -> Result<(), String> {
-        match keyring::Entry::new(SERVICE, account).and_then(|entry| entry.delete_credential()) {
+        match keyring::Entry::new(&self.0, account).and_then(|entry| entry.delete_credential()) {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(err) => Err(unavailable(err)),
         }
@@ -134,6 +145,12 @@ pub mod tests {
     use std::sync::Mutex;
 
     use super::*;
+
+    #[test]
+    fn other_builds_keep_their_sign_ins_apart_from_the_release() {
+        assert_eq!(service_for("com.ry4nolson.clumsy"), "Clumsy plugin sign-in");
+        assert_eq!(service_for("com.ry4nolson.clumsy.sourcestest"), "Clumsy plugin sign-in (com.ry4nolson.clumsy.sourcestest)");
+    }
 
     #[derive(Default)]
     pub struct Memory(pub Mutex<BTreeMap<String, String>>, pub Mutex<Option<String>>);

@@ -56,7 +56,7 @@ mod desktop {
             return Ok(known.clone());
         }
         let marked = plugins::signed_in(app, id);
-        let loaded = if marked { load(&System, id)? } else { None };
+        let loaded = if marked { load(&System::of(app), id)? } else { None };
         if marked && loaded.is_none() {
             plugins::set_signed_in(app, id, false);
         }
@@ -65,7 +65,7 @@ mod desktop {
     }
 
     fn keep(app: &AppHandle, id: &str, credential: &Credential) -> Result<(), String> {
-        save(&System, id, credential)?;
+        save(&System::of(app), id, credential)?;
         lock(&app.state::<Plugins>().sessions.known).insert(id.into(), Some(credential.clone()));
         plugins::set_signed_in(app, id, true);
         Ok(())
@@ -75,7 +75,7 @@ mod desktop {
         let sessions = &app.state::<Plugins>().sessions;
         let known = lock(&sessions.known).insert(id.into(), None).flatten().is_some();
         if (known || plugins::signed_in(app, id))
-            && let Err(err) = clear(&System, id)
+            && let Err(err) = clear(&System::of(app), id)
         {
             lock(&sessions.known).remove(id);
             return Err(err);
@@ -159,7 +159,12 @@ mod desktop {
         app.opener().open_url(address.as_str(), None::<&str>).map_err(|err| err.to_string())?;
         let (watched, label, plugin) = (app.clone(), window.label().to_string(), id.to_string());
         let wanted = move || !cancelled.load(Ordering::SeqCst) && watched.get_webview_window(&label).is_some() && lock(&watched.state::<Plugins>().runs).running(&label, &plugin);
-        let code = tauri::async_runtime::spawn_blocking(move || wait_for_code(&listener, &state, Instant::now() + SIGN_IN_WAIT, &wanted)).await.map_err(|err| err.to_string())??;
+        let front = window.clone();
+        let returned = move || {
+            let _ = front.unminimize();
+            let _ = front.set_focus();
+        };
+        let code = tauri::async_runtime::spawn_blocking(move || wait_for_code(&listener, &state, Instant::now() + SIGN_IN_WAIT, &wanted, &returned)).await.map_err(|err| err.to_string())??;
         let body = with_client(auth, vec![("grant_type", "authorization_code"), ("code", &code), ("redirect_uri", &redirect), ("code_verifier", &verifier)], "");
         exchange(&token_client()?, &auth.token_url, body, now()).await.map_err(TokenError::text)
     }
