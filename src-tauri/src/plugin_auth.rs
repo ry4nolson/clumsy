@@ -56,7 +56,7 @@ mod desktop {
             return Ok(known.clone());
         }
         let marked = plugins::signed_in(app, id);
-        let loaded = if marked { load(&System, id)? } else { None };
+        let loaded = if marked { load(&System::of(app), id)? } else { None };
         if marked && loaded.is_none() {
             plugins::set_signed_in(app, id, false);
         }
@@ -65,7 +65,7 @@ mod desktop {
     }
 
     fn keep(app: &AppHandle, id: &str, credential: &Credential) -> Result<(), String> {
-        save(&System, id, credential)?;
+        save(&System::of(app), id, credential)?;
         lock(&app.state::<Plugins>().sessions.known).insert(id.into(), Some(credential.clone()));
         plugins::set_signed_in(app, id, true);
         Ok(())
@@ -75,7 +75,7 @@ mod desktop {
         let sessions = &app.state::<Plugins>().sessions;
         let known = lock(&sessions.known).insert(id.into(), None).flatten().is_some();
         if (known || plugins::signed_in(app, id))
-            && let Err(err) = clear(&System, id)
+            && let Err(err) = clear(&System::of(app), id)
         {
             lock(&sessions.known).remove(id);
             return Err(err);
