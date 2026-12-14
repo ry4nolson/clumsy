@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Signing in to a plugin in your browser ends more clearly.** The page you land on after signing in now says so plainly, and Clumsy comes back to the front so you can carry on. If the sign-in was refused or cancelled, the page says why
+
 ## [0.32.0] - 2026-12-09
 
 ### Added

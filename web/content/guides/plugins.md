@@ -77,7 +77,7 @@ Links work once Clumsy is installed with the installer.
 
 Some plugins need your account with their service. A command that needs it signs you in the first time, in one of two ways, and the install sheet says which:
 
-- **In your browser.** Clumsy opens the service's own sign-in page. Sign in there the way you always do, and the page tells you when to go back to Clumsy. Nothing is typed into Clumsy. While it waits, a note in the corner of the window has a **Cancel** button; it gives up by itself after five minutes.
+- **In your browser.** Clumsy opens the service's own sign-in page. Sign in there the way you always do. When you're done, the page says you're signed in and Clumsy comes back to the front, so you can close the browser tab. Nothing is typed into Clumsy. While it waits, a note in the corner of the window has a **Cancel** button; it gives up by itself after five minutes.
 - **With a user name and password.** A small sign-in window from {{mac: macOS}}{{win: Windows}} names the plugin and the address your details go to. Check that address before you type. Clumsy sends them there once and doesn't keep the password.
 
 Either way Clumsy keeps only the sign-in the service hands back, in {{mac: your Keychain}}{{win: Windows Credential Manager}} (on Linux, your desktop's password store), so you normally sign in once. Clumsy never hands the plugin the sign-in or your password: it adds the sign-in to the plugin's requests itself, and only to the addresses the install sheet named after "make requests as you to". Those addresses should all belong to the service you're signing in to.
