@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginWorkerMessage, PluginWorkerRequest } from "../src/lib/plugins/workerMain";
 import { createPluginHost, MISSED_PINGS, PING_MS, type PluginHostHooks, type WorkerLike } from "../src/lib/plugins/host";
-import { MAX_PROMPTS, PROMPT_LIMIT_MESSAGE, RUN_LIMIT_MESSAGE, RUN_LIMIT_MS, STUCK_MESSAGE } from "../src/lib/plugins/hostApi";
+import { MAX_PROMPTS, PROMPT_LIMIT_MESSAGE, RUN_LIMIT_MESSAGE, RUN_LIMIT_MS, shownError, STUCK_MESSAGE } from "../src/lib/plugins/hostApi";
 import { permissionNames } from "../src/lib/plugins/manifest";
 
 type FakeWorker = WorkerLike & { sent: PluginWorkerRequest[]; emit: (message: PluginWorkerMessage) => void; terminated: boolean; answersPings: boolean };
@@ -256,5 +256,18 @@ describe("plugin host", () => {
     expect(workers[0].sent.some((message) => message.op === "result")).toBe(false);
     expect(hooks.stuck).not.toHaveBeenCalled();
     await expect(run).rejects.toThrow("stopped");
+  });
+});
+
+describe("shownError", () => {
+  it("keeps only a plugin error's own message for people", () => {
+    expect(shownError("Refusal: This document has no file yet.\n    at Refusal (main.js:95:12)\n    at open (main.js:522:26)")).toBe("This document has no file yet.");
+    expect(shownError("TypeError: x is not a function\n    at run (main.js:3:1)")).toBe("x is not a function");
+  });
+
+  it("leaves Clumsy's own messages alone", () => {
+    expect(shownError(STUCK_MESSAGE)).toBe(STUCK_MESSAGE);
+    expect(shownError("Sign-in was cancelled.")).toBe("Sign-in was cancelled.");
+    expect(shownError("The sign-in page refused: no access")).toBe("The sign-in page refused: no access");
   });
 });

@@ -90,7 +90,7 @@ The person installing sees these as plain sentences and approves them once. If a
 
 - The script runs the first time one of the plugin's commands is used, in each window that uses it, and stays loaded until the plugin is turned off, reloaded, or the window closes. Top-level code should only register commands.
 - Limits: 64 MB of memory, a 1 MB stack, and five seconds of uninterrupted running. A plugin that spins past that is stopped, turned off, and the person is told. Waiting on a `clumsy` call doesn't count.
-- An error a command throws is shown to the person and written to the log.
+- An error a command throws is shown to the person and written to the log. The person sees only its message (`throw new Error("No file yet.")` shows “No file yet.”); the log keeps the error's name and the `main.js` lines it came from.
 - **Everything happens inside a command.** `clumsy` calls that reach outside the sandbox (documents, requests, the interface, storage, `openExternal`) only work while a command the person ran is in progress, and fail outside one. Code left running after a command returns can wait and compute, and nothing else.
 - A command can use only the document it was started on: the `key` in its context stops working when the command ends, and a key from an earlier command or another tab is refused.
 - A plugin's commands may run for 10 minutes in all before they must all finish, not counting time a message, question, or form waits on the person. Past that the plugin is stopped (not turned off) and the person is told.
