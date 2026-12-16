@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.32.2] - 2026-12-16
+
 ### Changed
 
 - **Plugin errors read as plain sentences.** When a plugin can't do something, such as opening a document that has no file yet, Clumsy shows just the plugin's message, without the error's name and the plugin's code lines after it. Those stay in the plugin's log in Plugins > Manage Plugins…
