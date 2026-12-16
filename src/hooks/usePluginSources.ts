@@ -3,6 +3,7 @@ import { askSaveCopy, pluginDownloadTake, pluginRunEnded, pluginRunStarted, type
 import { markdownSource } from "../lib/platform";
 import { documentInfo, documentKey } from "../lib/plugins/documents";
 import type { PluginHost } from "../lib/plugins/host";
+import { shownError } from "../lib/plugins/hostApi";
 import { sha256Hex } from "../lib/plugins/httpRequest";
 import type { PluginEntry } from "../lib/plugins/registry";
 import { setRemoteSaver } from "../lib/plugins/remoteSave";
@@ -51,7 +52,7 @@ type Deps = {
   interruptLink: (pluginId: string) => void;
 };
 
-const messageOf = (error: unknown) => plainText(error instanceof Error ? error.message : String(error), 500);
+const messageOf = (error: unknown) => plainText(shownError(error instanceof Error ? error.message : String(error)), 500);
 
 export function usePluginSources({ api, host, entries, safeMode, scope, held, began, interruptLink }: Deps) {
   const sources = useMemo(() => pluginSources(entries, safeMode), [entries, safeMode]);

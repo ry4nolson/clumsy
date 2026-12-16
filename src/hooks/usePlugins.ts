@@ -34,7 +34,7 @@ import { type DroppedFile, showError, showMessage } from "../lib/platform";
 import { documentContent, documentFingerprint, documentInfo } from "../lib/plugins/documents";
 import { cleanFormSpec } from "../lib/plugins/form";
 import { createPluginHost, type WorkerLike } from "../lib/plugins/host";
-import { LINK_INTERRUPTED, linkRefusal, STUCK_MESSAGE } from "../lib/plugins/hostApi";
+import { LINK_INTERRUPTED, linkRefusal, shownError, STUCK_MESSAGE } from "../lib/plugins/hostApi";
 import { type BytesHandle, prepareRequest, sha256Hex } from "../lib/plugins/httpRequest";
 import { isRunnable, parsePluginCommand, pluginCommands, pluginEntry, type PluginEntry } from "../lib/plugins/registry";
 import { createRunScope, MAX_ACTION, MAX_MESSAGE, MAX_OPENED, MAX_SOURCE_OPENS, plainText } from "../lib/plugins/runScope";
@@ -288,7 +288,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
         await host.run(entry.id, parsed.command, { document: info });
       } catch (error) {
         if (messageOf(error) !== STUCK_MESSAGE) {
-          await showError(`This plugin's command failed.\n\n${plainText(messageOf(error), 500)}`, titled(entry.name));
+          await showError(`This plugin's command failed.\n\n${plainText(shownError(messageOf(error)), 500)}`, titled(entry.name));
         }
       } finally {
         leave();
@@ -319,7 +319,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
         if (messageOf(error) !== STUCK_MESSAGE && messageOf(error) !== LINK_INTERRUPTED) {
           if (!linkWarned.current.has(entry.id)) {
             linkWarned.current.add(entry.id);
-            void showError(`This plugin couldn't open the link.\n\n${plainText(messageOf(error), 500)}\n\nLater problems with its links go to its log in Plugins > Manage Plugins.`, titled(entry.name));
+            void showError(`This plugin couldn't open the link.\n\n${plainText(shownError(messageOf(error)), 500)}\n\nLater problems with its links go to its log in Plugins > Manage Plugins.`, titled(entry.name));
           }
         }
       } finally {

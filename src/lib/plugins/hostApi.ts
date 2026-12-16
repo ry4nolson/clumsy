@@ -84,3 +84,9 @@ export const RUN_LIMIT_MESSAGE = "The plugin's command ran for more than 10 minu
 export const LINK_INTERRUPTED = "A command of this plugin started, so Clumsy stopped the link it was opening.";
 
 export const STUCK_MESSAGE = "The plugin ran for too long without pausing, so Clumsy stopped it.";
+
+export function shownError(text: string) {
+  const first = text.split("\n").find((line) => line.trim() !== "") ?? "";
+  const named = /^[A-Z][A-Za-z0-9_$]*: (.+)$/.exec(first.trim());
+  return (named ? named[1] : first).trim();
+}
