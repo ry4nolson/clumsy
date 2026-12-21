@@ -94,7 +94,7 @@ In the document window, full screen or not, replacing the tabs and toolbar until
 - **Black / white** shows as a banner over the current slide, so the presenter knows the room is dark.
 - **Swap Displays** and **End Show** buttons.
 
-Rendered from the document window's own live pdf.js document, so it needs no second copy.
+Rendered from its own pdf.js document, opened from the same bytes the audience window gets, so the presenter sees exactly what the room sees (unsaved markup included, which the live document's canvas doesn't draw) and the sticky notes can be hidden in it without touching the viewer. It's only opened when the presenter view is on screen: with one display and a full-screen show, the document window is behind the slides and draws nothing.
 
 ### The windows stay in step
 
@@ -106,7 +106,7 @@ Escape, End Show, or closing the audience window. The document window comes back
 
 ### Keeping the screen on
 
-While a show runs, the display mustn't sleep or start a screensaver: an `IOPMAssertion` on macOS, `SetThreadExecutionState` on Windows, and the `org.freedesktop.ScreenSaver` inhibit call on Linux, behind one `keep_awake(on)` command in Rust. Released when the show ends or the window closes, and on a crash by the OS itself. Notifications can't be turned off from an app on macOS; the start sheet can suggest Do Not Disturb the first time.
+While a show runs, the display mustn't sleep or start a screensaver: an `IOPMAssertion` on macOS, `SetThreadExecutionState` on Windows, and `gtk_application_inhibit` on Linux (GTK is already linked, and it talks to the session's own inhibit service), behind one `keep_awake(on)` command in Rust. Released when the show ends or the window closes, and on a crash by the OS itself. Notifications can't be turned off from an app on macOS; the start sheet can suggest Do Not Disturb the first time.
 
 ## Drawing on slides (phase 2)
 
@@ -138,12 +138,60 @@ pdf.js ignores both of these, and decks exported from Keynote and Beamer often c
 - **Plugins.** Show events (started, slide changed, ended) for plugin authors, if someone asks.
 - **Rehearse.** Record how long each slide took on a run-through and show it next time.
 
-## Spike first
+## Spike results
 
-Two questions decide details before building:
+Run 2026-12-21 on macOS 26 (Darwin 25.6) in a debug `.app` built from this branch (WKWebView, shipping CSP), on a MacBook Pro (built-in display at 1312 × 848 points, 2×, with a notch) plus a Samsung 49" ultrawide (3200 × 900 points, 2×, 6400 × 1800 pixels). "Displays have separate Spaces" was **on**; it needs a logout to change, so **off is untested** and is on the hand checklist. Coverage was read from screenshots of each display with a solid-color window on it, counting covered pixel rows.
 
-1. **Full screen on two displays on macOS.** Native fullscreen animates into its own Space, and with "Displays have separate Spaces" turned off in System Settings, a fullscreen window on one display blanks the other. Try native fullscreen for both windows, and a borderless window sized to the display and raised above the menu bar (tao has `set_simple_fullscreen`; check what Tauri 2 exposes, or do it in Rust like `title_bar.rs` does), with Spaces on and off. Keynote's own show doesn't use a Space, which is a hint. Then check Windows 11 and GNOME on Wayland and X11 with two displays in the VMs.
-2. **Render speed.** A heavy design deck (full-bleed photos, big vector art) at 4K in WKWebView: ms to draw a slide cold, and whether drawing two ahead keeps every advance instant. Also memory with three 4K canvases held per window.
+### 1. Full screen on two displays
+
+Tauri 2.12 exposes all three approaches: `setFullscreen` (native), `setSimpleFullscreen` (tao's pre-Lion style, macOS only, permission `core:window:allow-set-simple-fullscreen`), and plain window position, size, and `decorations: false`. It has no window level beyond always-on-top (floating, under the menu bar), so raising a window over the menu bar is one Rust call on the `NSWindow`.
+
+| Approach | External display | Built-in display | Time to cover | Notes |
+|---|---|---|---|---|
+| Native fullscreen, both windows | 100% | 96.9%: the top 26 pt (the notch strip) stays black | 430 to 660 ms in, about 500 ms out | Each window gets its own Space. Both displays at once works with separate Spaces on. |
+| tao simple fullscreen, both | 100% | 100%, including under the notch | under 100 ms (done by the first capture) | No Space. Hides the menu bar and Dock through app-wide presentation options, which only hold while Clumsy is the active app: in one run the 30 pt menu bar stayed over the slide for the whole 3 s. |
+| Borderless window at the display's frame, normal level | 96.3%: the menu bar draws over the top 30 pt | 96.9% | instant | Not usable alone. |
+| The same window raised to level 25 or 26 | 100% | 100%, including under the notch | instant | No Space, no presentation options, and it doesn't depend on which app is active. Menu bar extras sit at level 25, so 26 is the safe level. |
+| Simple on one display plus native on the other | 100% until the native one leaves | 95.3% | | Leaving native fullscreen resets the app's presentation options, and the menu bar comes back over the simple-fullscreen window (96.3%). Don't mix them. |
+
+What this decides:
+
+- **The audience window is a borderless window sized to its display and raised to level 26** (`show_cover` in `slideshow.rs`), not native fullscreen. It's instant, has no Space animation, doesn't care about the Spaces setting or which app is active, and stays clean on a projector when the presenter switches apps. Windows and Linux use Tauri's own `setFullscreen`, which is already per-monitor and borderless there.
+- **The presenter view uses tao's simple fullscreen** through Tauri's `setSimpleFullscreen` when the show is full screen on two displays. A menu bar showing over it while another app is active does no harm on the presenter's own screen. Simple fullscreen covers the notch, so the presenter view keeps its top strip clear in the middle and pads by the display's menu bar height.
+- **Never native fullscreen for a show.** It costs half a second each way, twice on Swap Displays, it's the one approach the Spaces setting can break, and leaving it disturbs a simple-fullscreen sibling.
+- A raised window sits above Clumsy's own native alerts, so nothing may show an alert while a show is full screen: errors end the show first.
+
+### 2. Render speed
+
+The deck: 36 pages at 1920 × 1080 pt, 160 MB. A third are full-bleed photos (JPEGs at 6016 × 3384, 4800 × 2700, and 3840 × 2160), a third are vector art (15,000 filled and stroked Bézier shapes plus 20,000 hairlines per page), a third are a photo under 3,000 shapes. Each page was drawn to a 3840 × 2160 canvas with `page.render`, `AnnotationMode.ENABLE`, then `page.cleanup()`.
+
+| Slide | Cold draw at 4K |
+|---|---|
+| Photo | 150 to 450 ms (median 205) |
+| Photo plus 3,000 shapes | 490 to 880 ms (median 650) |
+| 35,000 shapes | 1,960 to 2,120 ms |
+
+- **`render().promise` resolves before the pixels exist.** WebKit records the drawing and rasterizes later: reading one pixel back after the render took another 7 to 35 ms on photo slides, about 350 ms on mixed ones, and 750 to 1,000 ms on the vector ones. A slide only counts as ready after that read (`getImageData` of one pixel), or the wait lands on the click.
+- **Two ahead keeps every advance instant at a presenting pace.** With 2 s on each slide, 0 of 35 advances waited (worst 1 ms). Showing a ready slide by swapping canvases in the DOM took 0.2 ms (worst 1 ms); copying it onto a visible 4K canvas took 14 ms (worst 20), so the cache swaps elements instead of copying.
+- **Hammering the clicker outruns it on heavy pages only.** At 500 ms a slide, 12 of 35 advances waited (the vector pages, 0.8 to 1.4 s); at 150 ms, 28 of 35 (up to 1.8 s). Photo-only decks keep up at 500 ms. So an advance onto a slide that isn't ready holds the old slide until it is, and renders for slides that are no longer wanted are cancelled.
+- **Opening** the 160 MB deck in the second window: 79 ms to hand over the bytes, 52 ms for pdf.js to open it, about 300 ms to the first slide.
+
+### Memory
+
+Web content process footprint, same deck:
+
+| State | Footprint |
+|---|---|
+| Deck open, nothing drawn | 220 MB |
+| One 4K canvas, page not cleaned up | 346 MB |
+| Three | 518 MB |
+| Four (current, two ahead, one behind) | 638 MB |
+| Four, after `page.cleanup()` on each page | 405 MB |
+| Canvases released | 217 MB |
+
+A held 4K canvas costs about 47 MB; a 6K photo pdf.js has decoded and not cleaned up costs another 60 to 80 MB. So every slide render ends with `page.cleanup()`, and four canvases per window cost about 190 MB at 4K. The GPU process stayed at about 52 MB. The canvases are sized to the window's real pixels, so a 1080p projector costs a quarter of that.
+
+Still to check by hand: "Displays have separate Spaces" off, and Windows 11 and GNOME (Wayland and X11) with two displays in the VMs.
 
 ## Where it goes in the code
 
