@@ -14,7 +14,7 @@ Drag a thumbnail, or a whole selection, up or down. A line shows where it will l
 
 All three are in the Pages menu and the right-click menu.
 
-- **Rotate Pages Left** and **Right** turn the pages a quarter turn and save that with the file. This is the fix for a scan that came in sideways. (The View menu's Rotate only changes how you're looking at it.)
+- **Rotate Pages Left** and **Right** turn the pages a quarter turn and save that with the file. This is the fix for a scan that came in sideways. The toolbar's Rotate button is Rotate Pages Right. (The View menu's Rotate View only changes how you're looking at it.)
 - **Delete Pages** removes them.
 - **Extract Pages to New Tab** copies the selection into a new, unsaved document and leaves the original alone. Save the new tab wherever you like.
 

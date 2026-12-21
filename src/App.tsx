@@ -482,7 +482,7 @@ export default function App() {
               onPage={(page) => viewer?.goToPage(page, true)}
               onZoom={(direction) => viewer?.zoom(direction)}
               onZoomValue={(value) => viewer?.setZoom(value)}
-              onRotate={() => viewer?.rotate(1)}
+              onRotate={() => runCommandRef.current("rotatePagesRight")}
               onToggleFind={toggleFind}
               onToggleDarkPages={() => setDarkPagesPreference(darkPages ? "off" : "on")}
               theme={theme.choice}

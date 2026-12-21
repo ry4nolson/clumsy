@@ -99,7 +99,7 @@ export function Toolbar(props: ToolbarProps) {
       <IconButton title="Zoom in (⌘+)" onClick={() => props.onZoom(1)}>
         <Plus size={16} />
       </IconButton>
-      <IconButton title={withShortcut("Rotate", "rotateRight")} onClick={props.onRotate}>
+      <IconButton title="Rotate Pages Right" onClick={props.onRotate}>
         <RotateCw size={16} />
       </IconButton>
     </>

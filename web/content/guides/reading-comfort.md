@@ -53,7 +53,7 @@ The first time you open a file, Clumsy uses the layout the document asks for, if
 
 ## Rotating the view
 
-[[⌘R]] and [[⌘L]] turn the view a quarter turn. This is only how you're looking at it and isn't saved. To fix a sideways page for good, use Pages > Rotate Pages, covered in [Rearranging pages](/guides/page-edits).
+**View > Rotate View Right** ([[⌘R]]) and **Rotate View Left** ([[⌘L]]) turn the view a quarter turn. This is only how you're looking at it and isn't saved. To fix a sideways page for good, use the toolbar's Rotate button or Pages > Rotate Pages, covered in [Rearranging pages](/guides/page-edits).
 
 ## The Hand tool
 
