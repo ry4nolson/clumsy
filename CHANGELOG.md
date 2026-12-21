@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The toolbar's Rotate button now rotates the pages, and Save keeps it.** It used to turn only the view, so a page you rotated and saved came back the old way round. The button is now Rotate Pages Right: it turns the selected pages, or the current page, and can be undone. Turning just the view is still in the View menu and on ⌘R and ⌘L, now named Rotate View Right and Rotate View Left
+
 ## [0.33.0] - 2026-12-21
 
 ### Added
