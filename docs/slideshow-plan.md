@@ -54,10 +54,10 @@ Lean: 1 now, 3 in phase 3 as a setting, 2 not at all unless someone shows up wit
 
 ### Starting
 
-- **View > Start Slideshow** (F5) from the first page, and **Start Slideshow from Current Page** (⇧F5). Both are free combos; ⌥F5 and ⇧⌥F5 are Next/Previous Change and stay that way. Mac keyboards need fn for F5, so the commands are also in the Command Palette and the page's right-click menu, and phase 1 adds one toolbar button (a play icon) next to Print. The toolbar can't hide single buttons today, so if the button turns out to be clutter, it goes, not a new setting.
-- **View > Present in Window**, and a choice in the start sheet.
-- With more than one display, the show starts without a sheet: slides on the display the document window isn't on, presenter view on the one it is. **Swap Displays** in the presenter view flips them, and the choice is remembered for that set of displays.
-- Starting on a Markdown tab, a comparison, or a document with no pages is disabled with the usual reason.
+- **View > Start Slideshow** (F5) from the first page, and **Start Slideshow from Current Page** (⇧F5). Both are free combos; ⌥F5 and ⇧⌥F5 are Next/Previous Change and stay that way. Mac keyboards need fn for F5, so the commands are also in the Command Palette and the page's right-click menu (Start Slideshow from This Page, Present in Window from This Page), and phase 1 adds one toolbar button (a play icon) next to Print. The toolbar can't hide single buttons today, so if the button turns out to be clutter, it goes, not a new setting.
+- **View > Present in Window**, from the current page.
+- There is no start sheet with choices in phase 1. With one display the show fills it; with more than one, slides go on the display the document window isn't on and the presenter view on the one it is. A "Preparing slideshow…" sheet covers the moment the bytes are copied. **Swap Displays** in the presenter view flips the displays, and the choice is remembered for that set of displays. The Do Not Disturb hint isn't built; the guide says it instead.
+- Starting on a Markdown tab or a document that hasn't loaded is disabled. A comparison doesn't stop a show: the show runs on its own copy of the focused tab.
 
 ### Keys
 
@@ -90,7 +90,7 @@ In the document window, full screen or not, replacing the tabs and toolbar until
 - **Notes**, from the slide's sticky notes, with a text size control (A− / A+, remembered). Notes scroll on their own when they're long.
 - **Timer and clock.** Elapsed time from the first advance (not from opening the show), the wall clock, and an optional target length that turns the timer amber at five minutes left and red when it's over. Pause and reset.
 - **Slide counter**: "12 of 30", using page labels when the document has them.
-- **Overview** (G) in the presenter view jumps the audience too.
+- **Overview** (G) in the presenter view jumps the audience too. While a presenter view is up, the overview, the key list, and the number being typed show only there; the audience keeps seeing the slide.
 - **Black / white** shows as a banner over the current slide, so the presenter knows the room is dark.
 - **Swap Displays** and **End Show** buttons.
 
@@ -106,7 +106,7 @@ Escape, End Show, or closing the audience window. The document window comes back
 
 ### Keeping the screen on
 
-While a show runs, the display mustn't sleep or start a screensaver: an `IOPMAssertion` on macOS, `SetThreadExecutionState` on Windows, and `gtk_application_inhibit` on Linux (GTK is already linked, and it talks to the session's own inhibit service), behind one `keep_awake(on)` command in Rust. Released when the show ends or the window closes, and on a crash by the OS itself. Notifications can't be turned off from an app on macOS; the start sheet can suggest Do Not Disturb the first time.
+While a show runs, the display mustn't sleep or start a screensaver: an `IOPMAssertion` on macOS, `SetThreadExecutionState` on Windows, and `gtk_application_inhibit` on Linux (GTK is already linked, and it talks to the session's own inhibit service), held by Rust for as long as any `show-*` window exists, with no command for the page to call. Released when the show ends or the window closes, and on a crash by the OS itself. Notifications can't be turned off from an app on macOS; the start sheet can suggest Do Not Disturb the first time.
 
 ## Drawing on slides (phase 2)
 

@@ -67,6 +67,9 @@ export type CommandId =
   | "spreadOdd"
   | "spreadEven"
   | "toggleCaretBrowsing"
+  | "startSlideshow"
+  | "startSlideshowHere"
+  | "presentInWindow"
   | "toggleFieldHighlights"
   | "toggleFormScripts"
   | "previousPage"
@@ -276,6 +279,9 @@ export const commands: Command[] = [
   { id: "spreadOdd", label: "Odd Spreads", menu: "View", combos: [], needsDocument: true },
   { id: "spreadEven", label: "Even Spreads", menu: "View", combos: [], needsDocument: true },
   { id: "toggleCaretBrowsing", label: "Caret Browsing", menu: "View", combos: ["F7"] },
+  { id: "startSlideshow", label: "Start Slideshow", menu: "View", combos: ["F5"], needsDocument: true, needsDesktop: true },
+  { id: "startSlideshowHere", label: "Start Slideshow from Current Page", menu: "View", combos: ["shift+F5"], needsDocument: true, needsDesktop: true },
+  { id: "presentInWindow", label: "Present in Window", menu: "View", combos: [], needsDocument: true, needsDesktop: true },
   { id: "toggleFieldHighlights", label: "Highlight Form Fields", menu: "View", combos: [] },
   { id: "toggleFormScripts", label: "Run Form Scripts", menu: "View", combos: [] },
 

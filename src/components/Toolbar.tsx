@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Code, Ellipsis, EllipsisVertical, FolderOpen, Minus, Moon, PanelLeft, Plus, Printer, Redo2, RotateCw, Save, Search, Sun, Undo2 } from "lucide-react";
+import { Code, Ellipsis, EllipsisVertical, FolderOpen, Minus, Moon, PanelLeft, Play, Plus, Printer, Redo2, RotateCw, Save, Search, Sun, Undo2 } from "lucide-react";
 import { shortcutFor, type CommandId } from "../lib/commands";
 import { hasCustomLabels, pageFromInput, pageLabelOf } from "../lib/pageLabels";
 import { usesMacKeys } from "../lib/platform";
@@ -45,6 +45,7 @@ type ToolbarProps = {
   onOpen: () => void;
   onSave: () => void;
   onPrint?: () => void;
+  onSlideshow?: () => void;
   onPage: (page: number) => void;
   onZoom: (direction: 1 | -1) => void;
   onZoomValue: (value: string) => void;
@@ -148,6 +149,11 @@ export function Toolbar(props: ToolbarProps) {
           {props.onPrint && (
             <IconButton title={withShortcut("Print", "print")} disabled={!hasFile} onClick={props.onPrint}>
               <Printer size={18} />
+            </IconButton>
+          )}
+          {props.onSlideshow && (
+            <IconButton title={withShortcut("Start slideshow", "startSlideshow")} disabled={!hasDocument} onClick={props.onSlideshow}>
+              <Play size={18} />
             </IconButton>
           )}
         </div>

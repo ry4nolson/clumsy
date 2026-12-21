@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "slideshow",
+  "description": "The audience window of a slideshow: it only listens for and sends slideshow events",
+  "windows": [
+    "show-*"
+  ],
+  "permissions": [
+    "core:event:default"
+  ]
+}

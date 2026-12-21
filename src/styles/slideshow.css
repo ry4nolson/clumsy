@@ -1,0 +1,367 @@
+.show-window,
+.show-window body,
+.show-window #root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--slide-black);
+}
+
+.slideshow-audience {
+  position: fixed;
+  inset: 0;
+  background: var(--slide-black);
+  color: var(--slide-ink);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+.slideshow-audience.resting {
+  cursor: none;
+}
+
+.slideshow-audience.on-link {
+  cursor: pointer;
+}
+
+.slideshow-stage,
+.slideshow-slide {
+  position: absolute;
+  inset: 0;
+}
+
+.slideshow-slide canvas,
+.slide-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.slideshow-blank {
+  position: absolute;
+  inset: 0;
+}
+
+.slideshow-blank.black {
+  background: var(--slide-black);
+}
+
+.slideshow-blank.white {
+  background: var(--slide-white);
+}
+
+.slideshow-entry {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  padding: 8px 16px;
+  border: 1px solid var(--slide-line);
+  border-radius: 10px;
+  background: var(--slide-panel);
+  color: var(--slide-ink);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.slideshow-keys {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(560px, calc(100% - 48px));
+  max-height: calc(100% - 48px);
+  padding: 20px 24px;
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--slide-line);
+  border-radius: 14px;
+  background: var(--slide-panel);
+  color: var(--slide-ink);
+}
+
+.slideshow-keys h2 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+.slideshow-keys dl {
+  margin: 0;
+}
+
+.slideshow-keys dl > div {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-top: 1px solid var(--slide-line);
+}
+
+.slideshow-keys dt {
+  font-weight: 600;
+}
+
+.slideshow-keys dd {
+  margin: 0;
+  text-align: right;
+  opacity: 0.8;
+}
+
+.slide-overview {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  padding: 24px;
+  overflow: auto;
+  background: var(--slide-black);
+}
+
+.slide-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--slide-ink);
+  cursor: pointer;
+}
+
+.slide-cell .slide-canvas {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+.slide-cell.current .slide-cell-label {
+  font-weight: 700;
+}
+
+.slide-cell.selected {
+  border-color: var(--slide-current);
+}
+
+.slide-cell-label {
+  font-size: 12px;
+  text-align: center;
+  opacity: 0.85;
+}
+
+.slide-canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.presenter-view {
+  position: fixed;
+  inset: 0;
+  display: none;
+  grid-template-rows: auto 1fr auto;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: var(--slide-black);
+  color: var(--slide-ink);
+}
+
+.presenter-view[open] {
+  display: grid;
+}
+
+.presenter-view:focus {
+  outline: none;
+}
+
+.presenter-view .button {
+  border-color: var(--slide-line);
+  background: var(--slide-panel);
+  color: var(--slide-ink);
+}
+
+.presenter-view .button.primary {
+  border-color: transparent;
+  background: var(--slide-current);
+  color: var(--slide-white);
+}
+
+.presenter-bar,
+.presenter-controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 16px;
+}
+
+.presenter-bar {
+  justify-content: space-between;
+  min-height: 52px;
+}
+
+.presenter-view.titlebar-inset .presenter-bar {
+  padding-left: 92px;
+}
+
+.presenter-timer,
+.presenter-status {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.presenter-elapsed {
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--slide-ink);
+  font-size: 30px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.presenter-elapsed.soon {
+  color: var(--timer-soon);
+}
+
+.presenter-elapsed.over {
+  color: var(--timer-over);
+}
+
+.presenter-paused,
+.presenter-target {
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+.presenter-target {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.presenter-target input {
+  width: 52px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--slide-line);
+  border-radius: 6px;
+  background: var(--slide-panel);
+  color: var(--slide-ink);
+}
+
+.presenter-counter,
+.presenter-clock {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.presenter-clock {
+  opacity: 0.75;
+}
+
+.presenter-main {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
+  gap: 16px;
+  min-height: 0;
+  padding: 0 16px;
+}
+
+.presenter-current {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.presenter-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  max-width: calc(100% - 24px);
+  padding: 8px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--slide-line);
+  border-radius: 10px;
+  background: var(--slide-panel);
+  font-size: 14px;
+  text-align: center;
+}
+
+.presenter-side {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  min-height: 0;
+}
+
+.presenter-next,
+.presenter-notes {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.presenter-side h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.presenter-end {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  border: 1px dashed var(--slide-line);
+  border-radius: 8px;
+  opacity: 0.7;
+}
+
+.presenter-notes-head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.presenter-notes-head h3 {
+  flex: 1;
+  margin: 0;
+}
+
+.presenter-notes-head .button {
+  height: 26px;
+  padding: 0 9px;
+}
+
+.presenter-notes-text {
+  flex: 1;
+  margin-top: 8px;
+  overflow: auto;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.presenter-notes-text p {
+  margin: 0 0 0.7em;
+}
+
+.presenter-no-notes {
+  font-size: 14px;
+  opacity: 0.55;
+}
+
+.presenter-controls .spacer {
+  flex: 1;
+}

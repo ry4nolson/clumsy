@@ -28,6 +28,14 @@
   --window-close: #e81123;
   --on-window-close: #ffffff;
   --sponsor-mark: #133865;
+  --slide-black: #000000;
+  --slide-white: #ffffff;
+  --slide-ink: #f4f4f5;
+  --slide-panel: rgb(24 24 27 / 0.92);
+  --slide-line: rgb(255 255 255 / 0.18);
+  --slide-current: rgb(59 130 246);
+  --timer-soon: #d97706;
+  --timer-over: #dc2626;
 }
 
 :root[data-base="dark"] {

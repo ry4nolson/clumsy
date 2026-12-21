@@ -75,6 +75,14 @@ describe("pageSection", () => {
     expect(pageSection([0], 3, ["i", "ii", "1"], true).header).toBe("Page i");
   });
 
+  it("offers the slideshow for one page where slideshows can run", () => {
+    const ids = (section: MenuSection) => section.items.flatMap((entry) => (entry.kind === "item" ? [entry.id] : []));
+    expect(ids(pageSection([2], 10, null, true, true))).toEqual(expect.arrayContaining(["startSlideshowHere", "presentInWindow"]));
+    expect(ids(pageSection([2], 10, null, true))).not.toContain("startSlideshowHere");
+    expect(ids(pageSection([2, 3], 10, null, true, true))).not.toContain("startSlideshowHere");
+    expect(pageSection([2], 10, null, true, true).items.at(-1)).toMatchObject({ id: "deletePages" });
+  });
+
   it("disables Delete when it would remove every page and leaves out Print where printing isn't available", () => {
     const section = pageSection([0, 1], 2, null, false);
     expect(section.items.at(-1)).toMatchObject({ id: "deletePages", enabled: false });
