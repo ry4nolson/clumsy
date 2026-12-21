@@ -54,6 +54,13 @@ export default function Guide({ loaderData }: Route.ComponentProps) {
                 />
               </div>
             )}
+            {guide.video && (
+              <div className="tour guide__shot">
+                <video className="tour__video" controls playsInline preload="none" poster={`/media/${guide.video}.webp`} width={1920} height={1080}>
+                  <source src={`/media/${guide.video}.mp4`} type="video/mp4" />
+                </video>
+              </div>
+            )}
             <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
           </article>
 

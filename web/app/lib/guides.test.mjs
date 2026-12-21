@@ -13,6 +13,23 @@ describe("guide index", () => {
     expect(index).toEqual(bundled);
   });
 
+  it("keeps a video only when its name is a plain slug", () => {
+    const entry = (video) => parseGuideIndex(JSON.stringify({ groups: [{ title: "x", guides: [{ slug: "a", title: "x", summary: "y", video }] }] })).groups[0].guides[0];
+    expect(entry("clumsy-slideshow").video).toBe("clumsy-slideshow");
+    expect(entry("../secret").video).toBeUndefined();
+    expect(entry("https://example.com/a").video).toBeUndefined();
+  });
+
+  it("names videos that exist in public/media, with a poster", () => {
+    const media = readdirSync(new URL("../../public/media/", import.meta.url));
+    for (const guide of index.groups.flatMap((group) => group.guides)) {
+      if (guide.video) {
+        expect(media).toContain(`${guide.video}.mp4`);
+        expect(media).toContain(`${guide.video}.webp`);
+      }
+    }
+  });
+
   it("has one Markdown file per guide and no strays", () => {
     const files = readdirSync(folder).map((name) => name.replace(/\.md$/, ""));
     expect(files.sort()).toEqual([...slugs].sort());
