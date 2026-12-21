@@ -32,6 +32,7 @@ mod print_layout;
 mod print_paper;
 mod recent;
 mod session;
+mod slideshow;
 mod tool_chest;
 mod signatures;
 mod title_bar;
@@ -433,6 +434,8 @@ pub fn run() {
         .manage(RecentFiles::default())
         .manage(FocusTracker::default())
         .manage(Transfers::default())
+        .manage(slideshow::Shows::default())
+        .manage(slideshow::Wake::default())
         .manage(AllowedPaths::default())
         .manage(AllowedFolders::default())
         .manage(ReadOnlyPaths::default())
@@ -452,6 +455,7 @@ pub fn run() {
             WindowEvent::Destroyed => {
                 window.state::<Documents>().forget(window.label());
                 lock(&window.state::<plugins::Plugins>().runs).forget_window(window.label());
+                slideshow::window_destroyed(window.app_handle(), window.label());
             }
             _ => {}
         })
@@ -532,6 +536,8 @@ pub fn run() {
             recent::clear_recent_files,
             stash_transfer,
             take_transfer,
+            slideshow::open_show,
+            slideshow::close_show,
             documents::pick_documents,
             documents::create_document,
             uploads::upload_chunk,

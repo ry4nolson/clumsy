@@ -90,4 +90,12 @@ mod tests {
         assert!(allows(&url("http://localhost:1420/"), true, true));
         assert!(!allows(&url("https://evil.example/"), false, true));
     }
+
+    #[test]
+    fn gives_a_slideshow_window_the_same_single_load_as_a_document_window() {
+        let show = url("tauri://localhost/index.html?show=%7B%22owner%22%3A%22main%22%7D");
+        assert!(allows(&show, false, false));
+        assert!(!allows(&show, true, false));
+        assert!(!allows(&url("https://example.com/?show=1"), false, false));
+    }
 }

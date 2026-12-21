@@ -47,7 +47,7 @@ describe("visibleSlots", () => {
     expect(visibleSlots(slotsOf("Clumsy"), { canSetDefaultApp: true }, true)).toEqual(["about", "checkUpdates", "makeDefault", "makeDefaultMarkdown", "-", "quit"]);
     expect(visibleSlots(slotsOf("Clumsy"), {}, true)).toEqual(["about", "checkUpdates", "-", "quit"]);
     expect(visibleSlots(slotsOf("Window"), {}, true)).toEqual(["nextTab", "previousTab", "-", "focusLeftPane", "focusRightPane", "moveTabLeft", "moveTabRight", "moveTabToNewWindow"]);
-    expect(visibleSlots(slotsOf("View"), {}, true).at(-1)).toBe("toggleFormScripts");
+    expect(visibleSlots(slotsOf("View"), {}, true).at(-1)).toBe("presentInWindow");
     expect(visibleSlots(slotsOf("Edit"), {}, true)).toEqual(slotsOf("Edit"));
   });
 

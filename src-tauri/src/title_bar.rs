@@ -23,7 +23,9 @@ pub fn plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
     tauri::plugin::Builder::new("title-bar")
         .on_window_ready(|window| {
             #[cfg(target_os = "macos")]
-            keep_buttons_placed(&window);
+            if crate::windows::is_document_window(window.label()) {
+                keep_buttons_placed(&window);
+            }
             #[cfg(not(target_os = "macos"))]
             let _ = window;
         })

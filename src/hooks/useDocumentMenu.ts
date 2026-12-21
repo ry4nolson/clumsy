@@ -62,7 +62,7 @@ export function useDocumentMenu(
     (page: number, point: Point) => {
       const { viewer, selectedPages } = latest.current;
       const pages = targetPages(page, selectedPages());
-      show({ palette: null, sections: [pageSection(pages, viewer.pagesCount, viewer.pageLabels, canPrint)] }, pages, point);
+      show({ palette: null, sections: [pageSection(pages, viewer.pagesCount, viewer.pageLabels, canPrint, isDesktop && !isMobile)] }, pages, point);
     },
     [show],
   );
@@ -110,6 +110,7 @@ export function useDocumentMenu(
         canGoForward: canStep(viewer, "forward"),
         canAddComment: !!viewer.editorUi?.canAddNote(),
         canPrint,
+        canPresent: isDesktop && !isMobile,
         scaleValue: viewer.scaleValue,
         pluginItems: menuItemsFor(listedPluginCommands(), "document", "document"),
       };

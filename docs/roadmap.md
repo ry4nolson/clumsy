@@ -164,12 +164,13 @@ The idea: give away the PDF features other apps put behind a paid subscription. 
 
 ## Next, in order
 
-Order set 2026-11-23: OCR (shipped in v0.24.0), overlay (shipped in v0.25.0), themes (shipped in v0.26.0), then the rest.
+Order set 2026-11-23: OCR (shipped in v0.24.0), overlay (shipped in v0.25.0), themes (shipped in v0.26.0), then the rest. Slideshow went to the top on 2026-12-21.
 
-1. **Measurement snapping.** Angle, Volume, and Dynamic Fill shipped in v0.28.0. Still to do: snapping to drawing geometry, from the measurement plan's phase 2, which gets its own plan. Counts already work through subjects in the Markups tab and saved tools in the Tool Chest.
-2. **Real redaction.** Has to remove what's under the box. On a scan that means the pixels and, since 0.24.0, the OCR text layer over them; the OCR word boxes also give search and pattern presets something to match in scans. Start from `pdfStructure.ts` / `pdfStructTree.ts`. Checklist borrowed from KillerPDF's design: remove the content, verify the result before saving, report leftover matches in bookmarks, scripts, and metadata, always strip metadata and embedded thumbnails, ask before falling back to a rasterized page, and offer pattern presets (email, phone, SSN, card numbers with checksum) alongside search and manual boxes.
-3. **Mobile out of experimental** (`docs/mobile-release-plan.md`): the four features hidden on phones (markup CSV exports, tool chest import and export, Export Pages as Images, OCR), required mobile release jobs, a real-device checklist, the Play Store and App Store, and the site and guides. The Android 15 floor and the App Store encryption declaration are done.
-4. **XFA.** Phase 2 of `docs/document-info-plan.md`, waiting on test files (`enableXfa` is still false). Not small: pdf.js lays dynamic forms out as HTML pages with no editors, a different page count, and blank canvases, so tools, page edits, thumbnails, and printing all need XFA paths.
+1. **Slideshow** (`docs/slideshow-plan.md`). Present a PDF: slides in their own window (full screen or a window to share on a call), a presenter view with notes from sticky notes, next slide, and timer, clicker keys, overview, and later laser, pen, the PDF's own transitions, and auto-advance. Came from presenting images at standup, and from designers who present PDFs instead of decks.
+2. **Measurement snapping.** Angle, Volume, and Dynamic Fill shipped in v0.28.0. Still to do: snapping to drawing geometry, from the measurement plan's phase 2, which gets its own plan. Counts already work through subjects in the Markups tab and saved tools in the Tool Chest.
+3. **Real redaction.** Has to remove what's under the box. On a scan that means the pixels and, since 0.24.0, the OCR text layer over them; the OCR word boxes also give search and pattern presets something to match in scans. Start from `pdfStructure.ts` / `pdfStructTree.ts`. Checklist borrowed from KillerPDF's design: remove the content, verify the result before saving, report leftover matches in bookmarks, scripts, and metadata, always strip metadata and embedded thumbnails, ask before falling back to a rasterized page, and offer pattern presets (email, phone, SSN, card numbers with checksum) alongside search and manual boxes.
+4. **Mobile out of experimental** (`docs/mobile-release-plan.md`): the four features hidden on phones (markup CSV exports, tool chest import and export, Export Pages as Images, OCR), required mobile release jobs, a real-device checklist, the Play Store and App Store, and the site and guides. The Android 15 floor and the App Store encryption declaration are done.
+5. **XFA.** Phase 2 of `docs/document-info-plan.md`, waiting on test files (`enableXfa` is still false). Not small: pdf.js lays dynamic forms out as HTML pages with no editors, a different page count, and blank canvases, so tools, page edits, thumbnails, and printing all need XFA paths.
 
 Cleanup, whenever: prune the merged remote branches (`android-print-paper`, `claude/ios-printing-6f85b5`, and older ones), and the local `ocr-spike` and `overlay` branches and their `.claude/worktrees/` worktrees.
 
@@ -209,7 +210,7 @@ Done: everything from the old "viewer flags and wiring" list (0.4.1), comments, 
 
 Left:
 - **XFA.** Next item 5, phase 2 of `docs/document-info-plan.md`. Document Properties, Attachments, and Layers shipped in 0.22.0.
-- **Presentation mode.** Full screen, one page at a time, arrow keys and click to advance.
+- **Presentation mode.** Grew into the slideshow, item 1 in Next (`docs/slideshow-plan.md`).
 - **Form scripting: done**, with Clumsy's own scripting manager. A script's text prompt (`app.response`) is the one thing left unanswered.
 - **Copy and print permissions: decided, ignored** (2026-11-06). Every file can be copied from and printed, like Firefox's pdf.js and Evince. `TextLayerMode.ENABLE_PERMISSIONS` stays off.
 

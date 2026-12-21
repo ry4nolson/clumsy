@@ -24,6 +24,12 @@
           "slug": "reading-comfort",
           "title": "Themes, dark pages, scrolling, and zoom",
           "summary": "Nine color themes, dark pages that leave photos alone, four ways to scroll, spreads, the Hand tool, and a caret for the keyboard."
+        },
+        {
+          "slug": "slideshow",
+          "title": "Slideshows and presenting",
+          "summary": "Present any PDF full screen, in a window for a video call, or with a presenter view, notes, and a timer on a second display.",
+          "video": "clumsy-slideshow"
         }
       ]
     },

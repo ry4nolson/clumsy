@@ -1,6 +1,6 @@
 import { SHOTS, type ShotId } from "./content";
 
-export type GuideEntry = { slug: string; title: string; summary: string; image?: ShotId; imageAlt?: string };
+export type GuideEntry = { slug: string; title: string; summary: string; image?: ShotId; imageAlt?: string; video?: string };
 export type GuideGroup = { title: string; guides: GuideEntry[] };
 export type GuideIndex = { groups: GuideGroup[] };
 export type GuideLink = Pick<GuideEntry, "slug" | "title">;
@@ -16,8 +16,14 @@ function toEntry(value: unknown): GuideEntry | null {
   if (!isRecord(value) || !isText(value.slug) || !SLUG.test(value.slug) || !isText(value.title) || !isText(value.summary)) {
     return null;
   }
-  const { slug, title, summary, image, imageAlt } = value;
-  return isShot(image) && isText(imageAlt) ? { slug, title, summary, image, imageAlt } : { slug, title, summary };
+  const { slug, title, summary, image, imageAlt, video } = value;
+  return {
+    slug,
+    title,
+    summary,
+    ...(isShot(image) && isText(imageAlt) ? { image, imageAlt } : {}),
+    ...(isText(video) && SLUG.test(video) ? { video } : {}),
+  };
 }
 
 function toGroup(value: unknown): GuideGroup | null {

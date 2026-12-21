@@ -5,6 +5,8 @@ import { OverlayDialog } from "./components/OverlayDialog";
 import { OcrDialog } from "./components/OcrDialog";
 import { ExportImagesDialog } from "./components/ExportImagesDialog";
 import { PrintProgressDialog } from "./components/PrintProgressDialog";
+import { PresenterView } from "./components/PresenterView";
+import { SlideshowStart } from "./components/SlideshowStart";
 import { PaneGrid } from "./components/PaneGrid";
 import { PasswordDialog } from "./components/PasswordDialog";
 import { QuickPick } from "./components/QuickPick";
@@ -38,6 +40,7 @@ import { useMarkdownCommands } from "./hooks/useMarkdownCommands";
 import { usePageEdits } from "./hooks/usePageEdits";
 import { useSaveAll, useSaveDocument, useWriteAndReload } from "./hooks/useSaveDocument";
 import { useSignDigitally } from "./hooks/useSignDigitally";
+import { useSlideshow } from "./hooks/useSlideshow";
 import { requestDefaultApp, useDefaultAppPrompt } from "./hooks/useDefaultAppPrompt";
 import { usePasswordPrompts } from "./hooks/usePasswordPrompts";
 import { useUpdateInstall } from "./hooks/useUpdateInstall";
@@ -58,6 +61,7 @@ import { openDocumentWindow, requestRestart } from "./lib/documentWindows";
 import { sidebarFits } from "./lib/drawer";
 import { dropTargetAt, showDropTarget } from "./lib/dropTarget";
 import { pickImage } from "./lib/imageFiles";
+import { canPresent } from "./lib/slideshowWindows";
 import {
   canPrint,
   canSetDefaultApp,
@@ -123,6 +127,7 @@ export default function App() {
   const ocr = useOcr(workspaceApi, pageEdits);
   const printing = usePrint(workspaceApi, pageEdits.settled);
   const signing = useSignDigitally(workspaceApi, pageEdits.settled, useWriteAndReload(workspaceApi));
+  const slideshow = useSlideshow(workspaceApi, pageEdits.settled, (id) => runCommandRef.current(id));
   const pageEditsRef = useRef(pageEdits);
   pageEditsRef.current = pageEdits;
   const passwords = usePasswordPrompts();
@@ -277,6 +282,9 @@ export default function App() {
   };
 
   const runCommand = (id: CommandId, { fromMenu = false, pages }: { fromMenu?: boolean; pages?: number[] } = {}) => {
+    if (slideshow.intercept(id)) {
+      return;
+    }
     if (isPluginCommandId(id)) {
       void plugins.run(id);
       return;
@@ -294,7 +302,7 @@ export default function App() {
     if (markdown.runMarkdownCommand(id, fromMenu)) {
       return;
     }
-    if (pageEdits.runPageCommand(id, pages) || comparison.runCompareCommand(id) || viewControls.runViewCommand(id) || forms.runFormCommand(id) || markupControls.runMarkupCommand(id) || imageExport.runExportCommand(id, pages) || compress.runCompressCommand(id) || overlay.runOverlayCommand(id) || ocr.runOcrCommand(id, pages) || printing.runPrintCommand(id, pages) || signing.runSigningCommand(id)) {
+    if (pageEdits.runPageCommand(id, pages) || comparison.runCompareCommand(id) || viewControls.runViewCommand(id) || forms.runFormCommand(id) || markupControls.runMarkupCommand(id) || imageExport.runExportCommand(id, pages) || compress.runCompressCommand(id) || overlay.runOverlayCommand(id) || ocr.runOcrCommand(id, pages) || printing.runPrintCommand(id, pages) || signing.runSigningCommand(id) || slideshow.runShowCommand(id, pages)) {
       return;
     }
     if (fromMenu && (id === "firstPage" || id === "lastPage") && hasCaret(document.activeElement)) {
@@ -470,6 +478,7 @@ export default function App() {
               onOpen={() => openSource(pickDocument())}
               onSave={() => save(false)}
               onPrint={canPrint ? () => runCommandRef.current("print") : undefined}
+              onSlideshow={canPresent ? () => runCommandRef.current("startSlideshow") : undefined}
               onPage={(page) => viewer?.goToPage(page, true)}
               onZoom={(direction) => viewer?.zoom(direction)}
               onZoomValue={(value) => viewer?.setZoom(value)}
@@ -554,6 +563,8 @@ export default function App() {
       <OverlayDialog {...overlay.dialog} />
       <OcrDialog {...ocr.dialog} />
       <PrintProgressDialog {...printing.progressDialog} />
+      <SlideshowStart {...slideshow.start} />
+      {slideshow.presenter && <PresenterView {...slideshow.presenter} />}
       <SignDigitallyDialog {...signing.dialog} />
       <AboutDialog
         request={infoSheet?.kind === "about" ? infoSheet : null}

@@ -26,6 +26,7 @@ The layout follows VS Code wherever a PDF viewer has an equivalent, so if your h
 | Go Back and Go Forward | [[⌃- ~ Go > Go Back]] and [[⌃⇧- ~ Go > Go Forward]] |
 | Reopen Closed Tab | [[⇧⌘T]] |
 | Save All | [[⌥⌘S]] |
+| Start Slideshow | [[F5]] |
 
 ## Single keys
 

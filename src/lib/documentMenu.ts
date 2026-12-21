@@ -45,6 +45,7 @@ export type MenuContext = {
   canGoForward: boolean;
   canAddComment: boolean;
   canPrint: boolean;
+  canPresent?: boolean;
   scaleValue: string;
 };
 
@@ -55,7 +56,7 @@ export function targetPages(page: number, selected: number[]) {
   return selected.includes(page) ? [...selected].sort((a, b) => a - b) : [page];
 }
 
-export function pageSection(pages: number[], pagesCount: number, pageLabels: string[] | null, canPrint: boolean): MenuSection {
+export function pageSection(pages: number[], pagesCount: number, pageLabels: string[] | null, canPrint: boolean, canPresent = false): MenuSection {
   const count = pages.length;
   const plural = count > 1 ? `${count} Pages` : "Page";
   return {
@@ -72,6 +73,7 @@ export function pageSection(pages: number[], pagesCount: number, pageLabels: str
       item("insertPages", "Insert Pages from File…"),
       item("pageLabels", "Page Labels…"),
       item("setScale", "Set Scale…"),
+      ...(canPresent && count === 1 ? [separator, item("startSlideshowHere", "Start Slideshow from This Page"), item("presentInWindow", "Present in Window from This Page")] : []),
       separator,
       item("deletePages", `Delete ${plural}`, { enabled: count < pagesCount }),
     ],
@@ -182,7 +184,7 @@ export function documentMenu(context: MenuContext): { spec: DocumentMenuSpec; pa
     sections.push({ header: "Plugins", items: context.pluginItems.map((entry) => item(entry.id, entry.label)) });
   }
   if (onPage) {
-    sections.push(pageSection(pages, context.pagesCount, context.pageLabels, context.canPrint));
+    sections.push(pageSection(pages, context.pagesCount, context.pageLabels, context.canPrint, context.canPresent));
   }
   const saved = { tools: context.savedTools ?? [], armed: context.armedTool ?? null };
   return { spec: { palette: toolPalette(context.activeTool, context.mark, context.contextTools, context.markupChoice, saved), sections }, pages };
