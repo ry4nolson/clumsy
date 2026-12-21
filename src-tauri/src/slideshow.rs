@@ -194,6 +194,7 @@ pub fn close_show(window: Window, app: AppHandle, shows: tauri::State<'_, Shows>
     if shows.owner_of(&label).as_deref() == Some(window.label())
         && let Some(show) = app.get_webview_window(&label)
     {
+        window_destroyed(&app, &label);
         let _ = show.destroy();
     }
 }

@@ -275,7 +275,7 @@ export function useSlideshow({ workspaceRef, handles, snapshotsRef }: WorkspaceA
         ready.current.delete(label);
         if (current.current?.label === label) {
           void latest.current.end(true);
-        } else {
+        } else if (starting.current) {
           closed.current.add(label);
         }
       }),
