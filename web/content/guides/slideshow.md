@@ -6,7 +6,7 @@ Plenty of people have stopped building decks in a slide app and just present a P
 - **View > Start Slideshow from Current Page** ([[⇧F5]]) starts where you are. Right-click a page or a thumbnail for **Start Slideshow from This Page**.
 - **View > Present in Window** puts the slides in an ordinary window instead of filling a screen.
 
-{{mac: On a Mac laptop, F5 usually needs the fn key. The Command Palette ([[⇧⌘P]]) has all three commands if that's easier.}}
+{{mac: On some Mac keyboards F5 is taken by the system (Dictation, or keyboard brightness). If it doesn't start the show, use the play button or the Command Palette ([[⇧⌘P]]).}}
 
 The slides are a copy of the document as it is right now, unsaved markup and filled-in form fields included. While a show runs, Clumsy's other commands are off, so the two can't drift apart.
 
@@ -27,10 +27,10 @@ With one display the slides fill it and there's no presenter view.
 ## The presenter view
 
 - **The current slide**, large, and **the next one** beside it.
-- **Notes.** A slide's sticky notes are its speaker notes: they show here and never on the slides. Add them with the [Comments tool](/guides/highlights-and-comments) before the show. **A−** and **A+** change the text size, and Clumsy remembers it.
+- **Notes.** A slide's sticky notes are its speaker notes: they show here and never on the slides. Add them with the [Comments tool](/guides/highlights-and-comments) before the show. The two **A** buttons make the text smaller or larger, and Clumsy remembers the size.
 - **A timer** that starts when you first move off the opening slide, not when the show opens. Click it to pause or resume, and press **Reset** or [[T]] to start over. Type a number of minutes in **Target** and the timer turns amber with five minutes left and red when you're over.
 - **The clock** and a **slide counter**. The counter shows the page's own label when the document has them.
-- **Black** and **White** blank the audience's screen. A banner over your slide reminds you the room is looking at nothing.
+- **Black** and **White** blank the audience's screen. The button stays lit and a banner over your slide reminds you the room is looking at nothing. Press it again, press any key, or move to another slide to bring the slides back.
 - **Overview** shows every slide as a grid. Click one to jump there.
 
 ## Keys

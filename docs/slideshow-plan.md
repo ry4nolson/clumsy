@@ -54,7 +54,7 @@ Lean: 1 now, 3 in phase 3 as a setting, 2 not at all unless someone shows up wit
 
 ### Starting
 
-- **View > Start Slideshow** (F5) from the first page, and **Start Slideshow from Current Page** (⇧F5). Both are free combos; ⌥F5 and ⇧⌥F5 are Next/Previous Change and stay that way. Mac keyboards need fn for F5, so the commands are also in the Command Palette and the page's right-click menu (Start Slideshow from This Page, Present in Window from This Page), and phase 1 adds one toolbar button (a play icon) next to Print. The toolbar can't hide single buttons today, so if the button turns out to be clutter, it goes, not a new setting.
+- **View > Start Slideshow** (F5) from the first page, and **Start Slideshow from Current Page** (⇧F5). Both are free combos; ⌥F5 and ⇧⌥F5 are Next/Previous Change and stay that way. On a Mac, F5 belongs to the system on some keyboards and settings (fn+F5 opened Dictation on the test laptop, plain F5 started the show), so the commands are also in the Command Palette and the page's right-click menu (Start Slideshow from This Page, Present in Window from This Page), and phase 1 adds one toolbar button (a play icon) next to Print. The toolbar can't hide single buttons today, so if the button turns out to be clutter, it goes, not a new setting.
 - **View > Present in Window**, from the current page.
 - There is no start sheet with choices in phase 1. With one display the show fills it; with more than one, slides go on the display the document window isn't on and the presenter view on the one it is. A "Preparing slideshow…" sheet covers the moment the bytes are copied. **Swap Displays** in the presenter view flips the displays, and the choice is remembered for that set of displays. The Do Not Disturb hint isn't built; the guide says it instead.
 - Starting on a Markdown tab or a document that hasn't loaded is disabled. A comparison doesn't stop a show: the show runs on its own copy of the focused tab.
@@ -239,7 +239,7 @@ All eight were agreed as leaned on 2026-12-21.
 
 1. **Two windows, always** (audience window plus presenter view in the document window), instead of presenting inside the document window. Decided: yes. It's the only shape that does two displays and Present in Window.
 2. **Notes are sticky notes.** Decided: yes. No sidecar file.
-3. **Shortcuts:** F5 from the start, ⇧F5 from the current page, plus the palette, right-click menu, and a play button next to Print. Decided: yes. F5 needs fn on a Mac, so the button earns its spot.
+3. **Shortcuts:** F5 from the start, ⇧F5 from the current page, plus the palette, right-click menu, and a play button next to Print. Decided: yes. F5 isn't dependable on every Mac keyboard, so the button earns its spot.
 4. **Presenter view on by default with two displays,** and the show starts without asking. Decided: yes, same as Keynote. With one display, no presenter view unless you pick Present in Window.
 5. **Escape ends the show in one press.** Decided: yes. A double press guards against nothing that matters.
 6. **Transitions:** honor the document's own, default None for the rest. Decided: yes. Auto-advance timings off by default.

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { hasOverlayTitlebar } from "../lib/platform";
 import { usePersistentState } from "../lib/preferences";
-import { clockText, counterText, elapsed, timerTone, type ShowAction, type ShowState } from "../lib/slideshow";
+import { AArrowDown, AArrowUp, ArrowLeftRight, ChevronLeft, ChevronRight, Keyboard, LayoutGrid, RotateCcw, X } from "lucide-react";
+import { clockText, counterText, elapsed, timerTone, type Blank, type ShowAction, type ShowState } from "../lib/slideshow";
 import { SlideCanvas } from "./SlideCanvas";
 import { SlideOverview } from "./SlideOverview";
 import { SlideshowKeys } from "./SlideshowKeys";
@@ -20,6 +21,7 @@ export type PresenterViewProps = {
 };
 
 const NOTE_SIZES = [14, 16, 18, 21, 24, 28, 32, 38];
+const ICON = 17;
 
 function useNow() {
   const [now, setNow] = useState(() => Date.now());
@@ -57,6 +59,12 @@ export function PresenterView({ doc, state, labels, notes, canSwap, covering, on
     event.currentTarget.blur();
     onAction(action);
   };
+  const blankButton = (color: Blank, label: string) => (
+    <button type="button" className="presenter-button" aria-pressed={state.blank === color} title={`${label} screen (${color === "black" ? "B" : "W"})`} onClick={press(state.blank === color ? { type: "unblank" } : { type: "blank", color })}>
+      <span className={`presenter-swatch ${color}`} />
+      {label}
+    </button>
+  );
 
   return (
     <dialog ref={dialog} tabIndex={-1} className={`presenter-view${hasOverlayTitlebar && !covering ? " titlebar-inset" : ""}`} onCancel={(event) => event.preventDefault()}>
@@ -66,8 +74,8 @@ export function PresenterView({ doc, state, labels, notes, canSwap, covering, on
             {clockText(time)}
           </button>
           {paused && <span className="presenter-paused">Paused</span>}
-          <button type="button" className="button" title="Reset the timer (T)" onClick={press({ type: "timer", change: "reset" })}>
-            Reset
+          <button type="button" className="icon-button" title="Reset the timer (T)" aria-label="Reset the timer" onClick={press({ type: "timer", change: "reset" })}>
+            <RotateCcw size={ICON} />
           </button>
           <label className="presenter-target">
             Target
@@ -93,11 +101,11 @@ export function PresenterView({ doc, state, labels, notes, canSwap, covering, on
           <div className="presenter-notes">
             <div className="presenter-notes-head">
               <h3>Notes</h3>
-              <button type="button" className="button" title="Smaller notes" disabled={sizeStep === 0} onClick={() => setNoteSize(NOTE_SIZES[sizeStep - 1])}>
-                A−
+              <button type="button" className="icon-button" title="Smaller notes" aria-label="Smaller notes" disabled={sizeStep === 0} onClick={() => setNoteSize(NOTE_SIZES[sizeStep - 1])}>
+                <AArrowDown size={ICON} />
               </button>
-              <button type="button" className="button" title="Larger notes" disabled={sizeStep === NOTE_SIZES.length - 1} onClick={() => setNoteSize(NOTE_SIZES[sizeStep + 1])}>
-                A+
+              <button type="button" className="icon-button" title="Larger notes" aria-label="Larger notes" disabled={sizeStep === NOTE_SIZES.length - 1} onClick={() => setNoteSize(NOTE_SIZES[sizeStep + 1])}>
+                <AArrowUp size={ICON} />
               </button>
             </div>
             <div className="presenter-notes-text" style={{ fontSize: noteSize }}>
@@ -111,31 +119,35 @@ export function PresenterView({ doc, state, labels, notes, canSwap, covering, on
       </main>
 
       <footer className="presenter-controls">
-        <button type="button" className="button" disabled={state.index === 0} onClick={press({ type: "previous" })}>
+        <button type="button" className="presenter-button" disabled={state.index === 0} title="Previous slide (←)" onClick={press({ type: "previous" })}>
+          <ChevronLeft size={ICON} />
           Previous
         </button>
-        <button type="button" className="button primary" disabled={next === null} onClick={press({ type: "next" })}>
+        <button type="button" className="presenter-button primary" disabled={next === null} title="Next slide (→)" onClick={press({ type: "next" })}>
           Next
+          <ChevronRight size={ICON} />
         </button>
-        <button type="button" className="button" onClick={press(state.blank === "black" ? { type: "unblank" } : { type: "blank", color: "black" })}>
-          Black
-        </button>
-        <button type="button" className="button" onClick={press(state.blank === "white" ? { type: "unblank" } : { type: "blank", color: "white" })}>
-          White
-        </button>
-        <button type="button" className="button" onClick={press({ type: "overview" })}>
+        <span className="presenter-divider" />
+        {blankButton("black", "Black")}
+        {blankButton("white", "White")}
+        <span className="presenter-divider" />
+        <button type="button" className="presenter-button" aria-pressed={state.overview !== null} title="Every slide (G)" onClick={press({ type: "overview" })}>
+          <LayoutGrid size={ICON} />
           Overview
         </button>
-        <button type="button" className="button" onClick={press({ type: "help" })}>
+        <button type="button" className="presenter-button" aria-pressed={state.help} title="Keys (?)" onClick={press({ type: "help" })}>
+          <Keyboard size={ICON} />
           Keys
         </button>
         <span className="spacer" />
         {canSwap && (
-          <button type="button" className="button" onClick={onSwap}>
+          <button type="button" className="presenter-button" title="Put the slides on the other display" onClick={onSwap}>
+            <ArrowLeftRight size={ICON} />
             Swap Displays
           </button>
         )}
-        <button type="button" className="button" onClick={onEnd}>
+        <button type="button" className="presenter-button" title="End the show (Esc)" onClick={onEnd}>
+          <X size={ICON} />
           End Show
         </button>
       </footer>

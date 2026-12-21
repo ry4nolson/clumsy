@@ -282,7 +282,7 @@ export default function App() {
   };
 
   const runCommand = (id: CommandId, { fromMenu = false, pages }: { fromMenu?: boolean; pages?: number[] } = {}) => {
-    if (!isPluginCommandId(id) && slideshow.intercept(id)) {
+    if (slideshow.intercept(id)) {
       return;
     }
     if (isPluginCommandId(id)) {

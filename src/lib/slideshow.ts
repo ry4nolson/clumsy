@@ -126,7 +126,7 @@ function withTimerStarted(timer: Timer, now: number): Timer {
 
 function shown(state: ShowState, index: number, now: number): ShowState {
   const target = clamp(index, state.count);
-  return { ...state, index: target, overview: null, entry: "", timer: target === state.index ? state.timer : withTimerStarted(state.timer, now) };
+  return { ...state, index: target, blank: null, overview: null, entry: "", timer: target === state.index ? state.timer : withTimerStarted(state.timer, now) };
 }
 
 export function reduce(state: ShowState, action: ShowAction, now: number, labels: string[] | null = null): ShowState {

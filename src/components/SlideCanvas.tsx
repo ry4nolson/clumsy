@@ -42,7 +42,11 @@ export function SlideCanvas({ doc, index, lazy = false }: SlideCanvasProps) {
           element.querySelectorAll("canvas").forEach((old) => (old.width = 0));
           element.replaceChildren(slide.canvas);
         },
-        () => undefined,
+        () => {
+          if (!current.signal.aborted) {
+            drawnFor = "";
+          }
+        },
       );
     };
     const resized = new ResizeObserver(() => {

@@ -140,6 +140,13 @@ describe("timer", () => {
     expect(reduce(startShow(5, 0), { type: "blank", color: "black" }, 1000).timer.running).toBe(false);
   });
 
+  it("brings the slide back when a button moves to another slide", () => {
+    const blanked = reduce(startShow(5, 1), { type: "blank", color: "white" }, 0);
+    expect(reduce(blanked, { type: "next" }, 0)).toMatchObject({ blank: null, index: 2 });
+    expect(reduce(blanked, { type: "previous" }, 0)).toMatchObject({ blank: null, index: 0 });
+    expect(reduce(blanked, { type: "goTo", index: 4 }, 0)).toMatchObject({ blank: null, index: 4 });
+  });
+
   it("pauses, resumes, and resets", () => {
     const running = reduce(startShow(5, 0), { type: "next" }, 0);
     const paused = reduce(running, { type: "timer", change: "pause" }, 10_000);

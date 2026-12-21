@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { isTypingTarget, type CommandId } from "../lib/commands";
 import { currentWindowLabel, stashTransferBytes, stashTransferPassword, takeTransferBytes } from "../lib/documentWindows";
-import { loadPdf } from "../lib/pdfjs";
+import { loadPdf, passwordOf } from "../lib/pdfjs";
 import { openExternal, showError } from "../lib/platform";
 import { firstSlideSize, hideNotes } from "../lib/slideDraw";
 import { windowedSize } from "../lib/slideRender";
@@ -22,6 +22,7 @@ type Session = {
   notes: Map<number, string[]>;
   covering: boolean;
   canSwap: boolean;
+  stashed: string[];
 };
 
 type From = "first" | "current" | number;
@@ -57,6 +58,8 @@ const viewOf = ({ state, doc }: Pick<Session, "state" | "doc">): ShowView => ({
   presenter: !!doc,
 });
 
+const discard = (ids: string[]) => Promise.all(ids.map((id) => takeTransferBytes(id).catch(() => undefined)));
+
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function useSlideshow({ workspaceRef, handles, snapshotsRef }: WorkspaceApi, settled: (tabId: string) => Promise<void>, rerun: (id: CommandId) => void) {
@@ -65,6 +68,7 @@ export function useSlideshow({ workspaceRef, handles, snapshotsRef }: WorkspaceA
   const current = useRef<Session | null>(null);
   const starting = useRef(false);
   const ready = useRef(new Set<string>());
+  const closed = useRef(new Set<string>());
   const watchdog = useRef(0);
 
   const commit = (next: Session | null) => {
@@ -80,9 +84,11 @@ export function useSlideshow({ workspaceRef, handles, snapshotsRef }: WorkspaceA
     commit(null);
     window.clearTimeout(watchdog.current);
     ready.current.delete(running.label);
+    closed.current.delete(running.label);
     if (!alreadyClosed) {
       await closeShow(running.label).catch(() => undefined);
     }
+    await discard(running.stashed);
     if (running.covering) {
       await coverDisplay(false).catch(() => undefined);
     }
@@ -150,16 +156,18 @@ export function useSlideshow({ workspaceRef, handles, snapshotsRef }: WorkspaceA
       const choice = mode === "window" ? { audience: here, presenter: here } : chooseDisplays(displays, here, rememberedDisplays()[displaysKey(displays)] ?? null);
       const index = from === "first" ? 0 : from === "current" ? snapshot.pageNumber - 1 : from;
       const state = { ...startShow(snapshot.pagesCount, index), ...(timer ? { timer } : {}) };
+      const opened = handle.viewer.pdfDocument ? passwordOf(handle.viewer.pdfDocument) : undefined;
+      const protection = live.protection ?? (opened ? { password: opened } : undefined);
       const transferId = await stashTransferBytes(bytes);
       stashed.push(transferId);
-      const passwordId = await stashTransferPassword(live.protection);
+      const passwordId = await stashTransferPassword(protection);
       if (passwordId) {
         stashed.push(passwordId);
       }
       let notes = new Map<number, string[]>();
       let size = null;
       if (choice.presenter !== null) {
-        const password = live.protection?.password ?? null;
+        const password = protection?.password ?? null;
         doc = await loadPdf(bytes, async (incorrect) => (incorrect ? null : password));
         notes = notesByPage(await hideNotes(doc));
         size = mode === "window" ? windowedSize(await firstSlideSize(doc), logicalSize(displays[choice.audience])) : null;
@@ -167,15 +175,17 @@ export function useSlideshow({ workspaceRef, handles, snapshotsRef }: WorkspaceA
       if (mode === "screen" && choice.presenter !== null && choice.presenter !== here) {
         await moveToDisplay(displays[choice.presenter]);
       }
-      const details: ShowStart = { owner: currentWindowLabel(), transferId, passwordId, name: live.name, mode, view: viewOf({ state, doc }) };
+      const details: ShowStart = { owner: currentWindowLabel(), transferId, passwordId, mode, view: viewOf({ state, doc }) };
       label = await openShow(details, `${live.name} — Slideshow`, displays[choice.audience], size);
       if (mode === "screen" && doc) {
         covering = await coverDisplay(true);
         await focusWindow();
       }
-      const running: Session = { tabId: tab.id, label, mode, state, labels: snapshot.pageLabels ?? null, doc, notes, covering, canSwap: mode === "screen" && displays.length > 1 };
+      const running: Session = { tabId: tab.id, label, mode, state, labels: snapshot.pageLabels ?? null, doc, notes, covering, canSwap: mode === "screen" && displays.length > 1, stashed };
       commit(running);
-      if (ready.current.has(label)) {
+      if (closed.current.has(label)) {
+        await end(true);
+      } else if (ready.current.has(label)) {
         void sendToShow(label, { type: "view", view: viewOf(running) });
       } else {
         watchdog.current = window.setTimeout(() => void fail("The slides took too long to open."), READY_WAIT_MS);
@@ -183,9 +193,8 @@ export function useSlideshow({ workspaceRef, handles, snapshotsRef }: WorkspaceA
     } catch (error) {
       if (label) {
         await closeShow(label).catch(() => undefined);
-      } else {
-        await Promise.all(stashed.map((id) => takeTransferBytes(id).catch(() => undefined)));
       }
+      await discard(stashed);
       if (covering) {
         await coverDisplay(false).catch(() => undefined);
       }
@@ -256,7 +265,8 @@ export function useSlideshow({ workspaceRef, handles, snapshotsRef }: WorkspaceA
         } else if (parsed.type === "action") {
           latest.current.act(parsed.action);
         } else if (parsed.type === "link") {
-          void openExternal(parsed.url);
+          const covered = running.mode === "screen" && !running.doc;
+          void (covered ? latest.current.end() : Promise.resolve()).then(() => openExternal(parsed.url));
         } else {
           void latest.current.fail(parsed.message || "The slides couldn't be opened.");
         }
@@ -265,6 +275,8 @@ export function useSlideshow({ workspaceRef, handles, snapshotsRef }: WorkspaceA
         ready.current.delete(label);
         if (current.current?.label === label) {
           void latest.current.end(true);
+        } else {
+          closed.current.add(label);
         }
       }),
     ];
@@ -275,13 +287,16 @@ export function useSlideshow({ workspaceRef, handles, snapshotsRef }: WorkspaceA
     };
   }, []);
 
-  const intercept = (id: CommandId) => {
+  const intercept = (id: string) => {
     if (!current.current && !starting.current) {
       return false;
     }
+    if (!current.current) {
+      return true;
+    }
     if (id === "quit") {
-      void end().then(() => rerun(id));
-    } else if (showCommands.includes(id) || id === "closeWindow" || id === "closeTab") {
+      void end().then(() => rerun("quit"));
+    } else if (showCommands.includes(id as CommandId) || id === "closeWindow" || id === "closeTab") {
       void end();
     }
     return true;

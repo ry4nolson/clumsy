@@ -28,6 +28,7 @@ export function SlideshowAudience({ start }: { start: ShowStart }) {
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
   const [resting, setResting] = useState(false);
   const [onLink, setOnLink] = useState(false);
+  const [failed, setFailed] = useState<number | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const holder = useRef<HTMLDivElement>(null);
   const loading = useRef<Promise<PDFDocumentProxy> | null>(null);
@@ -101,7 +102,13 @@ export function SlideshowAudience({ start }: { start: ShowStart }) {
     slides.show(view.index, view.count);
     let stale = false;
     slides.whenReady(view.index).then((slide) => {
-      if (stale || !slide || !holder.current) {
+      if (stale || !holder.current) {
+        return;
+      }
+      setFailed(slide ? null : view.index);
+      if (!slide) {
+        holder.current.replaceChildren();
+        shown.current = null;
         return;
       }
       holder.current.replaceChildren(slide.canvas);
@@ -204,6 +211,7 @@ export function SlideshowAudience({ start }: { start: ShowStart }) {
       {ownOverlays && view.overview !== null && doc && (
         <SlideOverview doc={doc} count={view.count} current={view.index} selected={view.overview} labels={null} onPick={(index) => tell({ type: "action", action: { type: "goTo", index } })} />
       )}
+      {failed === view.index && <div className="slideshow-entry">This slide couldn't be drawn.</div>}
       {view.blank && <div className={`slideshow-blank ${view.blank}`} />}
       {ownOverlays && view.entry && <div className="slideshow-entry">Go to {view.entry}</div>}
       {ownOverlays && view.help && <SlideshowKeys />}

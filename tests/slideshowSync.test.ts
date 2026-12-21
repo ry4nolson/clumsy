@@ -52,7 +52,7 @@ describe("messages", () => {
 });
 
 describe("the audience window's address", () => {
-  const start: ShowStart = { owner: "main", transferId: "transfer-4", passwordId: "transfer-5", name: "Q3 & “plans”.pdf", mode: "window", view };
+  const start: ShowStart = { owner: "main", transferId: "transfer-4", passwordId: "transfer-5", mode: "window", view };
 
   it("round-trips what the window needs to start", () => {
     const query = `?${showQuery(start)}`;

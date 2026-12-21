@@ -32,6 +32,10 @@ impl Shows {
         label
     }
 
+    fn owns_one(&self, owner: &str) -> bool {
+        lock(&self.owners).values().any(|held| held == owner)
+    }
+
     fn owner_of(&self, label: &str) -> Option<String> {
         lock(&self.owners).get(label).cloned()
     }
@@ -89,7 +93,7 @@ fn monitor_at(window: &Window, position: (i32, i32)) -> Option<Monitor> {
 
 #[tauri::command]
 pub async fn open_show(window: Window, app: AppHandle, shows: tauri::State<'_, Shows>, request: ShowRequest) -> Result<String, String> {
-    if !is_document_window(window.label()) || !valid_query(&request.query) {
+    if !is_document_window(window.label()) || !valid_query(&request.query) || shows.owns_one(window.label()) {
         return Err("The slideshow couldn't start.".into());
     }
     let monitor = monitor_at(&window, request.display).ok_or("The slideshow couldn't find a display to use.")?;
@@ -106,14 +110,20 @@ pub async fn open_show(window: Window, app: AppHandle, shows: tauri::State<'_, S
             .min_inner_size(MIN_WINDOW.0, MIN_WINDOW.1)
             .position(origin.x + (area.width - width) / 2.0, origin.y + (area.height - height) / 2.0)
     } else {
-        covering(builder.decorations(false).resizable(false).position(origin.x, origin.y).inner_size(area.width, area.height))
+        covering(builder.decorations(false).position(origin.x, origin.y).inner_size(area.width, area.height))
     };
     match builder.build() {
         Ok(built) => {
+            if app.get_webview_window(window.label()).is_none() || shows.owner_of(&label).is_none() {
+                shows.forget(&label);
+                let _ = built.destroy();
+                shows.stay_awake(&app);
+                return Err("The slideshow couldn't start.".into());
+            }
             if request.windowed {
                 clear_title_bar(&built);
             } else {
-                raise(&built);
+                cover(&built, &monitor);
             }
             let _ = built.set_focus();
             shows.stay_awake(&app);
@@ -128,19 +138,19 @@ pub async fn open_show(window: Window, app: AppHandle, shows: tauri::State<'_, S
 
 #[cfg(target_os = "macos")]
 fn covering<'a>(builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
-    builder
+    builder.resizable(false)
 }
 
 #[cfg(not(target_os = "macos"))]
 fn covering<'a>(builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
-    builder.fullscreen(true)
+    builder.visible(false)
 }
 
 #[cfg(target_os = "macos")]
 const ABOVE_MENU_BAR: isize = 26;
 
 #[cfg(target_os = "macos")]
-fn raise(window: &WebviewWindow) {
+fn cover(window: &WebviewWindow, _monitor: &Monitor) {
     let Ok(pointer) = window.ns_window() else {
         return;
     };
@@ -152,7 +162,11 @@ fn raise(window: &WebviewWindow) {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn raise(_window: &WebviewWindow) {}
+fn cover(window: &WebviewWindow, monitor: &Monitor) {
+    let _ = window.set_position(*monitor.position());
+    let _ = window.set_fullscreen(true);
+    let _ = window.show();
+}
 
 #[cfg(target_os = "macos")]
 fn clear_title_bar(window: &WebviewWindow) {
@@ -349,6 +363,17 @@ mod tests {
     fn gives_every_show_its_own_label() {
         let shows = Shows::default();
         assert_ne!(shows.add("main"), shows.add("main"));
+    }
+
+    #[test]
+    fn knows_when_a_window_already_has_a_show() {
+        let shows = Shows::default();
+        assert!(!shows.owns_one("main"));
+        let label = shows.add("main");
+        assert!(shows.owns_one("main"));
+        assert!(!shows.owns_one("doc-1"));
+        shows.forget(&label);
+        assert!(!shows.owns_one("main"));
     }
 
     #[test]

@@ -15,7 +15,7 @@ export type ToPresenter =
   | { type: "link"; url: string }
   | { type: "failed"; message: string };
 
-export type ShowStart = { owner: string; transferId: string; passwordId?: string; name: string; mode: ShowMode; view: ShowView };
+export type ShowStart = { owner: string; transferId: string; passwordId?: string; mode: ShowMode; view: ShowView };
 
 export type SlidePoint = { x: number; y: number };
 
@@ -98,14 +98,13 @@ export function parseShowStart(search: string): ShowStart | null {
   try {
     const start = JSON.parse(raw) as Partial<ShowStart>;
     const view = parseView(start.view);
-    if (!view || !isText(start.owner, 100) || !isText(start.transferId, 100) || !isText(start.name, 1000)) {
+    if (!view || !isText(start.owner, 100) || !isText(start.transferId, 100)) {
       return null;
     }
     return {
       owner: start.owner,
       transferId: start.transferId,
       passwordId: isText(start.passwordId, 100) ? start.passwordId : undefined,
-      name: start.name,
       mode: start.mode === "window" ? "window" : "screen",
       view,
     };
