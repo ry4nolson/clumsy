@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-21
+
 ### Added
 
 - **Slideshows.** View > Start Slideshow (F5) presents the PDF one page at a time, full screen, fitted to the display with the next slides drawn ahead so moving on is instant. Start Slideshow from Current Page (⇧F5) starts where you are, and there's a play button in the toolbar and an entry in the page's right-click menu. Arrow keys, Space, Page Up and Page Down, and a click step through, so clickers work; a number and Return jumps to a slide; B and W blank the screen; G shows every slide as a grid; ? lists the keys; Esc ends the show and leaves the document on the slide you stopped at. Links on a slide work, the pointer hides when it's still, and the display stays awake. A one-minute demo: https://github.com/ry4nolson/clumsy/blob/main/docs/media/clumsy-slideshow.mp4
