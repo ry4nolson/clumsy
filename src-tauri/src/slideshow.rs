@@ -1,3 +1,5 @@
+#![cfg_attr(mobile, allow(dead_code, unused_imports))]
+
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -16,8 +18,10 @@ const MIN_WINDOW: (f64, f64) = (320.0, 180.0);
 pub struct Shows {
     next: AtomicU64,
     owners: Mutex<HashMap<String, String>>,
-    awake: Mutex<Option<awake::Awake>>,
 }
+
+#[derive(Default)]
+pub struct Wake(Mutex<Option<awake::Awake>>);
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Closed {
@@ -51,16 +55,16 @@ impl Shows {
     fn running(&self) -> bool {
         !lock(&self.owners).is_empty()
     }
+}
 
-    fn stay_awake(&self, app: &AppHandle) {
-        let mut held = lock(&self.awake);
-        if self.running() {
-            if held.is_none() {
-                *held = awake::hold(app);
-            }
-        } else {
-            *held = None;
-        }
+fn stay_awake(app: &AppHandle) {
+    let running = app.state::<Shows>().running();
+    let wake = app.state::<Wake>();
+    let mut held = lock(&wake.0);
+    if !running {
+        *held = None;
+    } else if held.is_none() {
+        *held = awake::hold(app);
     }
 }
 
@@ -91,6 +95,13 @@ fn monitor_at(window: &Window, position: (i32, i32)) -> Option<Monitor> {
         .or_else(|| window.current_monitor().ok().flatten())
 }
 
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn open_show() -> Result<String, String> {
+    Err("The slideshow couldn't start.".into())
+}
+
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn open_show(window: Window, app: AppHandle, shows: tauri::State<'_, Shows>, request: ShowRequest) -> Result<String, String> {
     if !is_document_window(window.label()) || !valid_query(&request.query) || shows.owns_one(window.label()) {
@@ -117,7 +128,7 @@ pub async fn open_show(window: Window, app: AppHandle, shows: tauri::State<'_, S
             if app.get_webview_window(window.label()).is_none() || shows.owner_of(&label).is_none() {
                 shows.forget(&label);
                 let _ = built.destroy();
-                shows.stay_awake(&app);
+                stay_awake(&app);
                 return Err("The slideshow couldn't start.".into());
             }
             if request.windowed {
@@ -126,7 +137,7 @@ pub async fn open_show(window: Window, app: AppHandle, shows: tauri::State<'_, S
                 cover(&built, &monitor);
             }
             let _ = built.set_focus();
-            shows.stay_awake(&app);
+            stay_awake(&app);
             Ok(label)
         }
         Err(error) => {
@@ -141,7 +152,7 @@ fn covering<'a>(builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>) -> Web
     builder.resizable(false)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(desktop, not(target_os = "macos")))]
 fn covering<'a>(builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
     builder.visible(false)
 }
@@ -161,7 +172,7 @@ fn cover(window: &WebviewWindow, _monitor: &Monitor) {
     });
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(desktop, not(target_os = "macos")))]
 fn cover(window: &WebviewWindow, monitor: &Monitor) {
     let _ = window.set_position(*monitor.position());
     let _ = window.set_fullscreen(true);
@@ -186,7 +197,7 @@ fn clear_title_bar(window: &WebviewWindow) {
     });
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(desktop, not(target_os = "macos")))]
 fn clear_title_bar(_window: &WebviewWindow) {}
 
 #[tauri::command]
@@ -210,7 +221,7 @@ pub fn window_destroyed(app: &AppHandle, label: &str) {
             let _ = window.destroy();
         }
     }
-    shows.stay_awake(app);
+    stay_awake(app);
 }
 
 #[cfg(target_os = "macos")]

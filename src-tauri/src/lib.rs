@@ -435,6 +435,7 @@ pub fn run() {
         .manage(FocusTracker::default())
         .manage(Transfers::default())
         .manage(slideshow::Shows::default())
+        .manage(slideshow::Wake::default())
         .manage(AllowedPaths::default())
         .manage(AllowedFolders::default())
         .manage(ReadOnlyPaths::default())
