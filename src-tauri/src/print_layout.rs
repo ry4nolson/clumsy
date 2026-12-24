@@ -71,6 +71,10 @@ pub fn matching_paper(page: (f64, f64), papers: &[(f64, f64)]) -> Option<PaperMa
         .or_else(|| papers.iter().position(|paper| close(page.0, paper.1) && close(page.1, paper.0)).map(|index| PaperMatch { index, landscape: true }))
 }
 
+pub fn paper_for(region: Option<&str>) -> (f64, f64) {
+    if matches!(region, None | Some("US" | "CA" | "MX")) { (612.0, 792.0) } else { (595.0, 842.0) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{PaperMatch, Placement, Rect, matching_paper, pages_in, place, upright_size};

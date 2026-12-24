@@ -43,7 +43,7 @@ The print panel starts on the paper that matches the first page when the printer
 
 The print panel's **PDF** button saves a copy instead of printing, with your markup baked in.
 
-Markdown files print too, from the rendered view, on a light background whatever your theme.
+Markdown files print too, from the rendered view, on a light background whatever your theme. To turn one into a PDF, use [Export as PDF](/guides/markdown#saving-as-a-pdf).
 :::
 
 ::: win
@@ -57,5 +57,5 @@ The print preview lets you pick the printer, paper, pages, and scale. To fit a p
 
 Choose **Microsoft Print to PDF** or **Save as PDF** as the printer to save a copy instead of printing, with your markup baked in.
 
-Markdown files print too, from the rendered view, on a light background whatever your theme.
+Markdown files print too, from the rendered view, on a light background whatever your theme. To turn one into a PDF, use [Export as PDF](/guides/markdown#saving-as-a-pdf).
 :::

@@ -50,6 +50,7 @@ export const menuLayout: Array<[MenuName, Slot[]]> = [
       "overlayDrawings",
       "-",
       "exportPagesAsImages",
+      "exportAsPdf",
       "exportComparison",
       "-",
       "closeTab",

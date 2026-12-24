@@ -398,6 +398,8 @@
   }
 
   .markdown-print {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
     --md-zoom: 1;
     --md-page: #ffffff;
     --md-code-bg: #f4f4f5;

@@ -39,12 +39,16 @@ fn output_basename(name: &str) -> String {
 
 #[cfg_attr(not(any(target_os = "android", target_os = "linux")), allow(dead_code))]
 fn spool_path(app: &tauri::AppHandle, bytes: &[u8]) -> Result<std::path::PathBuf, String> {
+    let path = spool_target(app)?;
+    std::fs::write(&path, bytes).map_err(|err| err.to_string())?;
+    Ok(path)
+}
+
+fn spool_target(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     let folder = app.path().app_cache_dir().map_err(|err| err.to_string())?.join("print");
     std::fs::create_dir_all(&folder).map_err(|err| err.to_string())?;
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|elapsed| elapsed.as_nanos()).unwrap_or_default();
-    let path = folder.join(format!("{stamp}.pdf"));
-    std::fs::write(&path, bytes).map_err(|err| err.to_string())?;
-    Ok(path)
+    Ok(folder.join(format!("{stamp}.pdf")))
 }
 
 fn print_body(bytes: &[u8]) -> Result<Vec<u8>, String> {
@@ -185,8 +189,13 @@ pub fn init() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri::plugin::Builder::new("print").build()
 }
 
+pub mod export;
+
 #[cfg(target_os = "linux")]
 mod linux;
+
+#[cfg(windows)]
+mod windows;
 
 #[cfg(target_os = "android")]
 mod android;

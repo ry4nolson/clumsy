@@ -47,11 +47,21 @@ If another app changes the file, Clumsy reloads it and keeps you on the same lin
 
 It only reloads when you have no unsaved edits of your own. If you do, it leaves your version alone and asks before overwriting when you save.
 
-::: mac
+## Saving as a PDF
+
+**File > Export as PDF…** turns the document into a PDF. Pick a name, and the finished file opens in a new tab. It's also in the tab's right-click menu and the Command Palette.
+
+The PDF has a white page whatever your theme, with code wrapped, wide tables fitted to the page, and images included. Edits you haven't saved are in it, and exporting doesn't save the Markdown file. Web links and links to headings work in the PDF. Links to other files on your computer become plain text.
+
+Pages are Letter in the US, Canada, and Mexico, and A4 everywhere else.
+
+> On Linux, links in the PDF come out as plain text, and pages use your system's paper size.
+
 ## Printing
 
-[[⌘P]] prints the rendered document, on a light background whatever your theme, with code wrapped and wide tables fitted to the paper. {{mac: In the print panel, the PDF button turns Markdown into a PDF.}}{{win: Choose Save as PDF as the printer to turn Markdown into a PDF.}}
+[[⌘P]] prints the rendered document with the same layout. Use it when you want to choose the paper, the orientation, or which pages to print.
 
+::: mac
 ## Default app
 
 Clumsy menu > **Make Clumsy the Default Markdown App** makes double-clicking a `.md` file open it here.

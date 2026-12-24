@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PDFDict, PDFDocument, PDFName, PDFString, type SecurityOptions } from "@cantoo/pdf-lib";
 import { getDocument, type PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { decryptPdf, extractPages } from "../src/lib/pageEdits";
-import { oneAtATime, pagesToPrint, printableBytes, printJobName, printWithFallback, rasterDpi, saveKeepingModified, type PrintOps, type PrintSteps } from "../src/lib/print";
+import { createPrintLock, exportAsPdf, oneAtATime, pagesToPrint, printableBytes, printJobName, printWithFallback, rasterDpi, saveKeepingModified, type PrintOps, type PrintSteps } from "../src/lib/print";
 import type { PrintOutcome } from "../src/lib/platform";
 
 Promise.withResolvers ??= <T>() => {
@@ -307,5 +307,59 @@ describe("oneAtATime", () => {
     await expect(bad).rejects.toThrow("bad");
     expect(await save).toBe("save");
     expect(events).toEqual(["start print", "end print", "start bad", "end bad", "start save", "end save"]);
+  });
+});
+
+describe("exportAsPdf", () => {
+  const steps = (path: string | null, calls: string[], write = async () => undefined) => ({
+    pick: async (name: string) => {
+      calls.push(`pick ${name}`);
+      return path;
+    },
+    write: async (target: string) => {
+      calls.push(`write ${target}`);
+      await write();
+    },
+    open: async (target: string) => {
+      calls.push(`open ${target}`);
+    },
+  });
+
+  it("suggests the document's name, then writes and opens the picked file", async () => {
+    const calls: string[] = [];
+    await exportAsPdf("Field Notes.markdown", steps("/out/a.pdf", calls));
+    expect(calls).toEqual(["pick Field Notes.pdf", "write /out/a.pdf", "open /out/a.pdf"]);
+  });
+
+  it("does nothing when the save dialog is cancelled", async () => {
+    const calls: string[] = [];
+    await exportAsPdf("Untitled", steps(null, calls));
+    expect(calls).toEqual(["pick Untitled.pdf"]);
+  });
+
+  it("doesn't open anything when writing fails", async () => {
+    const calls: string[] = [];
+    const failing = steps("/out/a.pdf", calls, async () => {
+      throw new Error("disk full");
+    });
+    await expect(exportAsPdf("Notes.md", failing)).rejects.toThrow("disk full");
+    expect(calls).toEqual(["pick Notes.pdf", "write /out/a.pdf"]);
+  });
+});
+
+describe("createPrintLock", () => {
+  it("runs one print or export at a time and frees up after a failure", async () => {
+    const lock = createPrintLock();
+    const ran: string[] = [];
+    let release = () => {};
+    const first = lock.run(() => new Promise<void>((resolve) => (release = resolve)));
+    expect(lock.held()).toBe(true);
+    await lock.run(async () => void ran.push("overlapping"));
+    release();
+    await first;
+    await expect(lock.run(async () => Promise.reject(new Error("no")))).rejects.toThrow("no");
+    expect(lock.held()).toBe(false);
+    await lock.run(async () => void ran.push("later"));
+    expect(ran).toEqual(["later"]);
   });
 });

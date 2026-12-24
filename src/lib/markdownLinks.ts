@@ -50,6 +50,17 @@ export function anchorIds(id: string) {
   return id.startsWith(namedPrefix) ? [namedPrefix + id, id] : [namedPrefix + id];
 }
 
+export const printedId = (id: string) => `print-${id}`;
+
+export function printedHref(href: string | null, hasTarget: (id: string) => boolean) {
+  const link = classifyHref(href);
+  if (link.kind === "external") {
+    return link.url;
+  }
+  const target = link.kind === "anchor" ? anchorIds(link.id).map(printedId).find(hasTarget) : undefined;
+  return target ? `#${encodeURIComponent(target)}` : null;
+}
+
 export function isLocalImage(src: string | null) {
   const value = src?.trim() ?? "";
   return !!value && !scheme.test(value) && !value.startsWith("//") && !value.startsWith("#");

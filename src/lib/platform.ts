@@ -240,6 +240,16 @@ export async function printWebview(name: string) {
   return invoke<PrintOutcome>("print_webview", { name });
 }
 
+export async function exportWebviewPdf(path: string, name: string) {
+  const previous = document.title;
+  document.title = name;
+  try {
+    await invoke("export_webview_pdf", { path, name });
+  } finally {
+    document.title = previous;
+  }
+}
+
 export async function pickSavePath(suggestedName: string) {
   const name = ensurePdfExtension(suggestedName);
   return usesDocumentProvider ? createProvided(name) : invoke<string | null>("pick_save_path", { suggestedName: name });
