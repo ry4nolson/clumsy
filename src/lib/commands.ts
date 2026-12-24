@@ -16,6 +16,7 @@ export type CommandId =
   | "combineFiles"
   | "newPdfFromImages"
   | "exportPagesAsImages"
+  | "exportAsPdf"
   | "exportSelectedPagesAsImages"
   | "print"
   | "printSelectedPages"
@@ -222,6 +223,7 @@ export const commands: Command[] = [
   { id: "combineFiles", label: "Combine Files…", menu: "File", combos: [] },
   { id: "newPdfFromImages", label: "New PDF from Images…", menu: "File", combos: [] },
   { id: "exportPagesAsImages", label: "Export Pages as Images…", menu: "File", combos: [], needsDocument: true, needsDesktop: true },
+  { id: "exportAsPdf", label: "Export as PDF…", menu: "File", combos: [], needsMarkdown: true, needsDesktop: true },
   { id: "compareWithFile", label: "Compare With File…", menu: "File", combos: [], needsDocument: true, markdown: true },
   { id: "overlayDrawings", label: "Overlay Drawings…", menu: "File", combos: [], needsDocument: true },
   { id: "exportComparison", label: "Export Comparison Report…", menu: "File", combos: [], needsComparison: true, needsPdfComparison: true },

@@ -1,7 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::os::unix::ffi::OsStrExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::ptr;
 use std::sync::mpsc::Sender;
 
@@ -158,18 +158,50 @@ unsafe extern "C" fn forget_path(path: *mut c_void) {
     drop(unsafe { Box::from_raw(path.cast::<PathBuf>()) });
 }
 
-pub fn print_webview(webview: &WebView, name: &str, finished: Sender<()>) -> Result<String, String> {
-    if OPEN.get() {
-        return Ok("busy".into());
-    }
+fn article_operation(webview: &WebView, settings: &PrintSettings) -> PrintOperation {
     let page_setup = PageSetup::new();
     page_setup.set_top_margin(MARKDOWN_MARGIN, Unit::Points);
     page_setup.set_bottom_margin(MARKDOWN_MARGIN, Unit::Points);
     page_setup.set_left_margin(MARKDOWN_MARGIN, Unit::Points);
     page_setup.set_right_margin(MARKDOWN_MARGIN, Unit::Points);
     let operation = PrintOperation::new(webview);
-    operation.set_print_settings(&settings_for(name));
+    operation.set_print_settings(settings);
     operation.set_page_setup(&page_setup);
+    operation
+}
+
+fn file_printer() -> String {
+    glib::dgettext(Some("gtk30"), "Print to File").into()
+}
+
+pub fn export_webview(webview: &WebView, target: &Path, finished: Sender<bool>) -> Result<String, String> {
+    if OPEN.get() {
+        return Ok("busy".into());
+    }
+    let uri = glib::filename_to_uri(target, None).map_err(|err| err.to_string())?;
+    let settings = PrintSettings::new();
+    settings.set_printer(&file_printer());
+    settings.set("output-uri", Some(&uri));
+    settings.set("output-file-format", Some("pdf"));
+    let operation = article_operation(webview, &settings);
+    let failed = finished.clone();
+    operation.connect_failed(move |operation, _| end_export(operation, &failed, false));
+    operation.connect_finished(move |operation| end_export(operation, &finished, true));
+    RUNNING.with_borrow_mut(|running| running.push(operation.clone()));
+    operation.print();
+    Ok("shown".into())
+}
+
+fn end_export(operation: &PrintOperation, finished: &Sender<bool>, success: bool) {
+    let _ = finished.send(success);
+    RUNNING.with_borrow_mut(|running| running.retain(|kept| kept != operation));
+}
+
+pub fn print_webview(webview: &WebView, name: &str, finished: Sender<()>) -> Result<String, String> {
+    if OPEN.get() {
+        return Ok("busy".into());
+    }
+    let operation = article_operation(webview, &settings_for(name));
     let ended = move |operation: &PrintOperation| {
         RUNNING.with_borrow_mut(|running| running.retain(|kept| kept != operation));
         let _ = finished.send(());

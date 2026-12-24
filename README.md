@@ -47,6 +47,7 @@ Clumsy is a small, fast PDF (and Markdown) viewer. It opens PDFs in tabs and let
 - `.md` files open formatted: tables, task lists, footnotes, code highlighting, images next to the file, and links to other Markdown files and PDFs.
 - ⇧⌘V switches to the source to edit it and back, keeping your place.
 - An outline of the headings, a minimap (⌥⌘B), find in both views, and zoom.
+- Export as PDF writes a PDF in one step, with no print dialog.
 - Files reload on their own when another app changes them, as long as you haven't edited them.
 
 **Getting around**

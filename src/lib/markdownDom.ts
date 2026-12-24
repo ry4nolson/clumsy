@@ -1,6 +1,6 @@
 import DOMPurify from "dompurify";
 import { clearHighlights } from "./domFind";
-import { isLocalImage, opensElsewhere } from "./markdownLinks";
+import { isLocalImage, opensElsewhere, printedHref, printedId } from "./markdownLinks";
 import { lineAtOffset, offsetForLine, type LineBlock } from "./markdownScroll";
 
 const purifier = DOMPurify();
@@ -67,8 +67,30 @@ export function offsetWithin(container: HTMLElement, element: Element) {
 
 type ImageLoader = (root: HTMLElement) => Promise<unknown>;
 
+function relinkForPrint(article: HTMLElement) {
+  const targets = new Set<string>();
+  article.querySelectorAll("[id], [name]").forEach((element) => {
+    for (const attribute of ["id", "name"]) {
+      const value = element.getAttribute(attribute);
+      if (value) {
+        element.setAttribute(attribute, printedId(value));
+        targets.add(printedId(value));
+      }
+    }
+  });
+  article.querySelectorAll("a[href]").forEach((link) => {
+    const href = printedHref(link.getAttribute("href"), (id) => targets.has(id));
+    if (href) {
+      link.setAttribute("href", href);
+    } else {
+      link.removeAttribute("href");
+    }
+  });
+}
+
 async function readyForPrint(article: HTMLElement, loadImages: ImageLoader) {
   clearHighlights(article);
+  relinkForPrint(article);
   await loadImages(article);
   article.querySelectorAll("img").forEach((image) => {
     image.loading = "eager";

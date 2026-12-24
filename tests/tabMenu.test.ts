@@ -80,8 +80,9 @@ describe("tabMenu", () => {
       ["Save", "Save As…"],
       ["Copy Path", "Show in Finder"],
       ["Compare With", "Split Right", "Move Tab to New Window"],
-      [],
+      ["Export as PDF…"],
     ]);
+    expect(sectionLabels({ tab: { id: "b", kind: "markdown", path: "/docs/b.md", protected: false } }).at(-1)).toEqual(["Print…", "Export as PDF…"]);
   });
 
   it("only closes and arranges a Start tab", () => {

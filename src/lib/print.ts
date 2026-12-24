@@ -56,6 +56,38 @@ export async function printWithFallback(saved: Uint8Array, pages: number[] | nul
   return images ? steps.send(images) : "cancelled";
 }
 
+export function createPrintLock() {
+  let held = false;
+  return {
+    held: () => held,
+    run: async (task: () => Promise<void>) => {
+      if (held) {
+        return;
+      }
+      held = true;
+      try {
+        await task();
+      } finally {
+        held = false;
+      }
+    },
+  };
+}
+
+export type ExportSteps = {
+  pick: (suggestedName: string) => Promise<string | null>;
+  write: (path: string) => Promise<void>;
+  open: (path: string) => Promise<unknown>;
+};
+
+export async function exportAsPdf(name: string, { pick, write, open }: ExportSteps) {
+  const path = await pick(`${printJobName(name)}.pdf`);
+  if (path) {
+    await write(path);
+    await open(path);
+  }
+}
+
 export function printJobName(name: string) {
   return name.replace(/\.(md|markdown)$/i, "") || name;
 }

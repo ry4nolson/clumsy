@@ -44,7 +44,7 @@ libc = "0.2"
 objc2 = "0.6"
 block2 = "0.6"
 dispatch2 = "0.3"
-objc2-foundation = { version = "0.3", features = ["NSData", "NSString", "NSGeometry", "NSProcessInfo", "NSNotification", "NSOperation", "block2"] }
+objc2-foundation = { version = "0.3", features = ["NSData", "NSString", "NSGeometry", "NSProcessInfo", "NSNotification", "NSOperation", "NSDictionary", "NSLocale", "NSURL", "NSValue", "block2"] }
 objc2-app-kit = { version = "0.3", features = ["NSPrintInfo", "NSPrintOperation", "NSWindow", "NSResponder", "NSView", "NSPrintPanel", "NSGraphicsContext", "NSMenu", "NSMenuItem", "NSImage", "NSCell", "NSPasteboard", "NSButton", "NSControl", "NSEvent", "NSAlert", "NSApplication", "NSTextField", "NSSecureTextField", "NSText", "objc2-core-graphics"] }
 objc2-core-graphics = { version = "0.3", features = ["CGContext"] }
 objc2-pdf-kit = { version = "0.3", features = ["PDFDocument", "PDFPage", "objc2-app-kit", "objc2-core-graphics"] }
@@ -64,6 +64,10 @@ cmpv2 = "0.2"
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
 webkit2gtk = { version = "2.0", features = ["v2_40"] }
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_Globalization"] }
 
 [target.'cfg(any(target_os = "linux", windows))'.dependencies]
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }

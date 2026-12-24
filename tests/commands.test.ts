@@ -87,6 +87,15 @@ describe("commandAvailable", () => {
     expect(commandById.get("printSelectedPages")?.menu).toBe("Pages");
   });
 
+  it("offers Export as PDF for Markdown only, and not on phones", () => {
+    const command = commandById.get("exportAsPdf")!;
+    expect(command).toMatchObject({ menu: "File", label: "Export as PDF…", combos: [] });
+    expect(available("exportAsPdf", { ...markdownTab, desktopShell: true })).toBe(true);
+    expect(available("exportAsPdf", { ...pdfTab, desktopShell: true })).toBe(false);
+    expect(available("exportAsPdf", { ...markdownTab, hasMarkdown: false, desktopShell: true })).toBe(false);
+    expect(available("exportAsPdf", { ...markdownTab, desktopShell: false })).toBe(false);
+  });
+
   it("offers the digital signature commands for PDFs, only where the platform can sign", () => {
     for (const id of ["signDigitally", "certifyDocument", "addValidationData", "sealWithTimestamp"] as const) {
       expect(commandById.get(id)?.menu, id).toBe("Tools");

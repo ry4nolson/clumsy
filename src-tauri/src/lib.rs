@@ -511,6 +511,7 @@ pub fn run() {
             context_menu::show_document_menu,
             print::print_pdf,
             print::print_webview,
+            print::export::export_webview_pdf,
             title_bar::traffic_light_position,
             report_documents,
             document_window,

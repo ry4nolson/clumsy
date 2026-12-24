@@ -9,8 +9,8 @@ import { NOTE_KEY_PREFIX } from "../lib/notes";
 import { ExportCancelledError } from "../lib/pageImages";
 import { decryptPdfOffThread, extractPagesOffThread, flattenedPdfOffThread } from "../lib/pageEditWorker";
 import { loadPdf, passwordOf } from "../lib/pdfjs";
-import { canPrint, isMobile, printPdf, printWebview, showError } from "../lib/platform";
-import { pagesToPrint, printCommands, printJobName, printWithFallback } from "../lib/print";
+import { canPrint, exportWebviewPdf, isDesktop, isMobile, pickSavePath, printPdf, printWebview, readDocumentFromPath, showError } from "../lib/platform";
+import { createPrintLock, exportAsPdf, pagesToPrint, printCommands, printJobName, printWithFallback } from "../lib/print";
 import * as ws from "../lib/workspace";
 import type { WorkspaceApi } from "./useWorkspace";
 
@@ -25,14 +25,14 @@ async function decryptionPassword(doc: PDFDocumentProxy) {
 
 const allPages = (count: number) => Array.from({ length: count }, (_, index) => index);
 
-export function usePrint({ workspaceRef, handles, markdownHandles }: WorkspaceApi, settled: (tabId: string) => Promise<void>) {
-  const running = useRef(false);
+export function usePrint({ workspaceRef, handles, markdownHandles, openSource }: WorkspaceApi, settled: (tabId: string) => Promise<void>) {
+  const lock = useRef(createPrintLock()).current;
   const rendering = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
 
-  const report = async (tabId: string, name: string, error: unknown) => {
+  const report = async (tabId: string, problem: string, error: unknown) => {
     if (handles.current.has(tabId) || markdownHandles.current.has(tabId)) {
-      await showError(`Couldn't print “${name}”.\n\n${error instanceof Error ? error.message : String(error)}`);
+      await showError(`${problem}\n\n${error instanceof Error ? error.message : String(error)}`);
     }
   };
 
@@ -114,30 +114,44 @@ export function usePrint({ workspaceRef, handles, markdownHandles }: WorkspaceAp
     }
   };
 
-  const run = async (task: () => Promise<void>, tabId: string, name: string) => {
-    running.current = true;
-    try {
-      await task();
-    } catch (error) {
-      await report(tabId, name, error);
-    } finally {
-      running.current = false;
-    }
-  };
+  const exportMarkdown = (handle: MarkdownHandle, name: string) =>
+    exportAsPdf(name, {
+      pick: (suggestedName) => {
+        if (!isDesktop) {
+          throw new Error("Exporting as a PDF needs the desktop app.");
+        }
+        return pickSavePath(suggestedName);
+      },
+      write: async (path) => printArticle(await handle.printable(), () => exportWebviewPdf(path, printJobName(name))),
+      open: (path) => openSource(readDocumentFromPath(path)),
+    });
+
+  const run = (task: () => Promise<void>, tabId: string, problem: string) => lock.run(() => task().catch((error) => report(tabId, problem, error)));
 
   const runPrintCommand = useCallback((id: CommandId, explicit?: number[]) => {
-    if (!printCommands.has(id)) {
+    const exporting = id === "exportAsPdf";
+    if (!exporting && !printCommands.has(id)) {
       return false;
     }
     const tab = ws.focusedTab(workspaceRef.current);
-    if (!canPrint || running.current) {
+    if (lock.held()) {
       return true;
     }
     const markdown = tab.kind === "markdown" ? markdownHandles.current.get(tab.id) : undefined;
+    if (exporting) {
+      if (tab.kind === "markdown" && markdown) {
+        run(() => exportMarkdown(markdown, tab.name), tab.id, `Couldn't export “${tab.name}” as a PDF.`);
+      }
+      return true;
+    }
+    if (!canPrint) {
+      return true;
+    }
+    const problem = tab.kind === "start" ? "" : `Couldn't print “${tab.name}”.`;
     if (tab.kind === "markdown" && markdown && id === "print") {
-      run(() => printMarkdown(markdown, tab.name), tab.id, tab.name);
+      run(() => printMarkdown(markdown, tab.name), tab.id, problem);
     } else if (tab.kind === "document" && handles.current.get(tab.id)?.viewer.pdfDocument) {
-      run(() => printDocument(id, tab.id, tab.name, explicit), tab.id, tab.name);
+      run(() => printDocument(id, tab.id, tab.name, explicit), tab.id, problem);
     }
     return true;
   }, []);

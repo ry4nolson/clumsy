@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anchorIds, classifyHref, isExternalUrl, isLocalImage, localImagePath, opensElsewhere } from "../src/lib/markdownLinks";
+import { anchorIds, classifyHref, isExternalUrl, isLocalImage, localImagePath, opensElsewhere, printedHref } from "../src/lib/markdownLinks";
 
 describe("classifyHref", () => {
   it("scrolls to anchors inside the document", () => {
@@ -74,5 +74,24 @@ describe("opensElsewhere with characters the URL parser ignores", () => {
     }
     expect(opensElsewhere("ht\ttps://example.com")).toBe(false);
     expect(opensElsewhere("notes/part 1.md")).toBe(false);
+  });
+});
+
+describe("printedHref", () => {
+  const targets = new Set(["print-user-content-wide-table", "print-user-content-café"]);
+  const href = (value: string | null) => printedHref(value, (id) => targets.has(id));
+
+  it("points heading links at the print copy's own ids", () => {
+    expect(href("#wide-table")).toBe("#print-user-content-wide-table");
+    expect(href("#user-content-wide-table")).toBe("#print-user-content-wide-table");
+    expect(href("#caf%C3%A9")).toBe("#print-user-content-caf%C3%A9");
+  });
+
+  it("keeps web and mail links and drops the ones a PDF can't follow", () => {
+    expect(href("https://example.com/a?b=1#c")).toBe("https://example.com/a?b=1#c");
+    expect(href("mailto:a@b.c")).toBe("mailto:a@b.c");
+    for (const dead of ["#missing", "#", "other.md", "../plan.pdf#page", "tel:5551234", "", null]) {
+      expect(href(dead), String(dead)).toBeNull();
+    }
   });
 });
