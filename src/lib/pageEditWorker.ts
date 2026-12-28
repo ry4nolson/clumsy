@@ -46,13 +46,24 @@ export function runInWorker(spawn: () => Worker, job: PageEditJob, { onProgress,
 
 const spawn = () => new Worker(new URL("../workers/pageEdit.worker.ts", import.meta.url), { type: "module" });
 
+const withLeftovers = new WeakSet<Uint8Array>();
+
+export const hasLeftoverImages = (bytes: Uint8Array) => withLeftovers.has(bytes);
+
+function noteLeftovers(result: PageEditResult) {
+  if (result.leftoverImages) {
+    withLeftovers.add(result.bytes);
+  }
+  return result;
+}
+
 export async function applyPageEditOffThread(bytes: Uint8Array, edit: PageEdit, password?: string) {
-  const result = await runInWorker(spawn, { op: "edit", bytes, edit, password });
+  const result = noteLeftovers(await runInWorker(spawn, { op: "edit", bytes, edit, password }));
   return { bytes: result.bytes, original: result.original ?? bytes, inserted: result.inserted ?? 0, unchanged: !!result.unchanged };
 }
 
 export const extractPagesOffThread = async (bytes: Uint8Array, pages: number[], password?: string) =>
-  (await runInWorker(spawn, { op: "extract", bytes, pages, password })).bytes;
+  noteLeftovers(await runInWorker(spawn, { op: "extract", bytes, pages, password })).bytes;
 
 export const decryptPdfOffThread = async (bytes: Uint8Array, password?: string) => (await runInWorker(spawn, { op: "decrypt", bytes, password })).bytes;
 

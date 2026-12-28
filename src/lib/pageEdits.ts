@@ -1,4 +1,4 @@
-import { EncryptedPDFError, PDFDict, PDFDocument, degrees } from "@cantoo/pdf-lib";
+import { EncryptedPDFError, PDFDict, PDFDocument, PDFRef, degrees } from "@cantoo/pdf-lib";
 import type { CompressProgress, CompressSettings } from "./compressPlan";
 import { canvasCodec } from "./imageCodec";
 import { failureOf, resultBuffers, type PageEditJob, type PageEditResponse, type PageEditResult } from "./pageEditMessages";
@@ -17,6 +17,7 @@ import { compressImages } from "./pdfCompress";
 import { cropPages } from "./pdfCrop";
 import { flattenForPrint } from "./pdfFlatten";
 import { flattenForm } from "./pdfForm";
+import { trimResources } from "./pdfResources";
 import { scanSignatures } from "./pdfSignatures";
 import { titledPdf } from "./pdfTitle";
 import { appendDss, prepareDocTimestamp, prepareSignature } from "./pdfSignWrite";
@@ -57,7 +58,14 @@ async function importLabeled(target: PDFDocument, bytes: Uint8Array): Promise<La
   return { refs, labels: readPageLabels(source, refs.length) };
 }
 
-export async function applyPageEdit(bytes: Uint8Array, edit: PageEdit, password?: string) {
+function removePages(doc: PDFDocument, refs: PDFRef[], removed: Set<PDFRef>, onLeftovers?: () => void) {
+  removePageRefs(doc, refs, removed);
+  if (trimResources(doc, refs.filter((ref) => !removed.has(ref)), [...removed])) {
+    onLeftovers?.();
+  }
+}
+
+export async function applyPageEdit(bytes: Uint8Array, edit: PageEdit, password?: string, onLeftovers?: () => void) {
   const doc = await load(bytes, password);
   if (edit.kind === "protect") {
     return doc.context.isDecrypted ? save(doc) : bytes;
@@ -75,7 +83,7 @@ export async function applyPageEdit(bytes: Uint8Array, edit: PageEdit, password?
       if (doomed.size >= refs.length) {
         throw new PageEditError("A PDF needs at least one page.");
       }
-      removePageRefs(doc, refs, doomed);
+      removePages(doc, refs, doomed, onLeftovers);
       break;
     }
     case "rotate":
@@ -142,20 +150,20 @@ export async function encryptPdf(bytes: Uint8Array, password: string) {
   return doc.save({ rewrite: true, useObjectStreams: true, addDefaultPage: false, updateFieldAppearances: false });
 }
 
-function keepPages(doc: PDFDocument, pages: number[]) {
+function keepPages(doc: PDFDocument, pages: number[], onLeftovers?: () => void) {
   const refs = flattenPageTree(doc);
   const labels = readPageLabels(doc, refs.length);
   const keep = new Set(uniqueSorted(pages).filter((page) => page >= 0 && page < refs.length));
   if (!keep.size) {
     throw new PageEditError("No pages to extract.");
   }
-  removePageRefs(doc, refs, new Set(refs.filter((_, index) => !keep.has(index))));
+  removePages(doc, refs, new Set(refs.filter((_, index) => !keep.has(index))), onLeftovers);
   relabelPages(doc, { refs, labels }, pageRefsOf(doc));
 }
 
-export async function extractPages(bytes: Uint8Array, pages: number[], password?: string) {
+export async function extractPages(bytes: Uint8Array, pages: number[], password?: string, onLeftovers?: () => void) {
   const doc = await load(bytes, password);
-  keepPages(doc, pages);
+  keepPages(doc, pages, onLeftovers);
   return save(doc);
 }
 
@@ -196,14 +204,20 @@ export async function overlayPdfs(previous: Uint8Array, current: Uint8Array, opt
 }
 
 export async function runPageEditJob(job: PageEditJob, onProgress?: (progress: CompressProgress) => void): Promise<PageEditResult> {
+  let leftoverImages = false;
+  const onLeftovers = () => {
+    leftoverImages = true;
+  };
   switch (job.op) {
     case "edit": {
       const inserted = job.edit.kind === "insert" ? await pageCount(job.edit.data) : 0;
-      const bytes = await applyPageEdit(job.bytes, job.edit, job.password);
-      return { bytes, original: job.bytes, inserted, unchanged: bytes === job.bytes };
+      const bytes = await applyPageEdit(job.bytes, job.edit, job.password, onLeftovers);
+      return { bytes, original: job.bytes, inserted, unchanged: bytes === job.bytes, leftoverImages };
     }
-    case "extract":
-      return { bytes: await extractPages(job.bytes, job.pages, job.password) };
+    case "extract": {
+      const bytes = await extractPages(job.bytes, job.pages, job.password, onLeftovers);
+      return { bytes, leftoverImages };
+    }
     case "compress":
       return { bytes: await compressPdf(job.bytes, job.settings, job.password, onProgress) };
     case "textLayer":

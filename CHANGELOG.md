@@ -17,6 +17,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 - **The toolbar's Rotate button now rotates the pages, and Save keeps it.** It used to turn only the view, so a page you rotated and saved came back the old way round. The button is now Rotate Pages Right: it turns the selected pages, or the current page, and can be undone. Turning just the view is still in the View menu and on ⌘R and ⌘L, now named Rotate View Right and Rotate View Left
 
+### Fixed
+
+- **Deleted pages take their images with them.** In some PDFs every page points at one shared list of the file's images. Deleting or extracting pages from one of those could leave the removed pages' images inside the saved file, where someone with the right tool could find them. Now they're removed. Files you saved with an earlier version may still hold those images: to fix one, go back to the original and delete or extract the pages again. If Clumsy can't read part of a page that stayed, it tells you some images may remain
+
 ## [0.33.0] - 2026-12-21
 
 ### Added
