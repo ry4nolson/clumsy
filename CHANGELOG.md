@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-28
+
 ### Added
 
 - **Export Markdown as PDF.** File > Export as PDF… on a Markdown tab asks for a name, writes the PDF, and opens it in a new tab, with no print dialog. It's also in the tab's right-click menu and the Command Palette. The PDF looks like the printed document: a white page whatever your theme, wrapped code, tables fitted to the page, and images included, with unsaved edits in it. On macOS and Windows, web links and links to headings work in the PDF; on Linux they come out as plain text. Pages are Letter in the US, Canada, and Mexico and A4 elsewhere; on Linux they follow the system's paper setting
