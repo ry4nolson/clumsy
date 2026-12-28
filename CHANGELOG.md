@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Deleted pages take their images with them.** In some PDFs every page points at one shared list of the file's images. Deleting or extracting pages from one of those could leave the removed pages' images inside the saved file, where someone with the right tool could find them. Now they're removed. Files you saved with an earlier version may still hold those images: to fix one, go back to the original and delete or extract the pages again. If Clumsy can't read part of a page that stayed, it tells you some images may remain
+
+## [0.34.0] - 2026-12-28
+
 ### Added
 
 - **Export Markdown as PDF.** File > Export as PDF… on a Markdown tab asks for a name, writes the PDF, and opens it in a new tab, with no print dialog. It's also in the tab's right-click menu and the Command Palette. The PDF looks like the printed document: a white page whatever your theme, wrapped code, tables fitted to the page, and images included, with unsaved edits in it. On macOS and Windows, web links and links to headings work in the PDF; on Linux they come out as plain text. Pages are Letter in the US, Canada, and Mexico and A4 elsewhere; on Linux they follow the system's paper setting
@@ -16,10 +22,6 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - **Printed Markdown keeps its code block shading.** On macOS the gray behind code was missing on paper and in PDFs saved from the print panel
 
 - **The toolbar's Rotate button now rotates the pages, and Save keeps it.** It used to turn only the view, so a page you rotated and saved came back the old way round. The button is now Rotate Pages Right: it turns the selected pages, or the current page, and can be undone. Turning just the view is still in the View menu and on ⌘R and ⌘L, now named Rotate View Right and Rotate View Left
-
-### Fixed
-
-- **Deleted pages take their images with them.** In some PDFs every page points at one shared list of the file's images. Deleting or extracting pages from one of those could leave the removed pages' images inside the saved file, where someone with the right tool could find them. Now they're removed. Files you saved with an earlier version may still hold those images: to fix one, go back to the original and delete or extract the pages again. If Clumsy can't read part of a page that stayed, it tells you some images may remain
 
 ## [0.33.0] - 2026-12-21
 
