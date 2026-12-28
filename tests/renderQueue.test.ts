@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createRenderQueue, nearestTask } from "../src/lib/renderQueue";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const reaches = (order: number[], count: number) => vi.waitFor(() => expect(order).toHaveLength(count), 10_000);
 
 describe("nearestTask", () => {
   it("picks the task closest to the focus, the earliest on a tie", () => {
@@ -29,7 +30,7 @@ describe("createRenderQueue", () => {
       });
     }
     focus = 1;
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await reaches(order, 8);
     expect(order).toEqual([1, 0, 2, 3, 4, 5, 6, 7]);
   });
 
@@ -44,7 +45,7 @@ describe("createRenderQueue", () => {
         await settle();
       });
     }
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await reaches(order, 4);
     expect(order).toEqual([0, 9, 8, 1]);
   });
 
@@ -62,7 +63,7 @@ describe("createRenderQueue", () => {
       order.push(2);
     });
     remove();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await reaches(order, 2);
     expect(order).toEqual([0, 2]);
   });
 });
