@@ -1,6 +1,6 @@
 import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, decodePDFRawStream } from "@cantoo/pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFStream, PDFString, decodePDFRawStream } from "@cantoo/pdf-lib";
 import { namesIn } from "../src/lib/contentPlacements";
 import { applyPageEdit, extractPages, runPageEditJob } from "../src/lib/pageEdits";
 import { openPdf } from "./pdfjsNode";
@@ -185,6 +185,77 @@ describe("annotations and forms that point at the shared dictionary", () => {
   });
 });
 
+describe("what an appearance keeps without naming it", () => {
+  const EMPTY_FIELD = "/Tx BMC EMC";
+  const helvetica = (shared: Shared) => shared.doc.context.register(shared.doc.context.obj({ Type: "Font", Subtype: "Type1", BaseFont: "Helvetica" }));
+  const addField = (shared: Shared, entries: Record<string, PDFRef | PDFDict>) => {
+    const { context } = shared.doc;
+    const field = context.register(context.obj({ Type: "Annot", Subtype: "Widget", FT: "Tx", T: "name", Rect: BOX, DA: PDFString.of("/Helv 12 Tf"), ...entries }));
+    firstPage(shared).set(key("Annots"), context.obj([field]));
+    shared.doc.catalog.set(key("AcroForm"), context.obj({ Fields: [field] }));
+  };
+  const fieldIn = async (bytes: Uint8Array) => {
+    const doc = await PDFDocument.load(bytes);
+    return doc.getPage(0).node.lookup(key("Annots"), PDFArray).lookup(0, PDFDict);
+  };
+  const resourcesOf = (stream: PDFStream) => stream.dict.lookup(key("Resources"), PDFDict);
+  const hasFont = (resources: PDFDict) => resources.lookup(key("Font"), PDFDict).has(key("Helv"));
+
+  it("keeps an empty field's font, which only its /DA names, and still drops the images", async () => {
+    const bytes = await sharedPdf(3, direct, (shared) => {
+      put(shared, "Font", "Helv", helvetica(shared));
+      addField(shared, { AP: shared.doc.context.obj({ N: form(shared, EMPTY_FIELD, { Resources: shared.ref }) }) });
+    });
+    const extracted = await extractPages(bytes, [0]);
+    const appearance = (await fieldIn(extracted)).lookup(key("AP"), PDFDict).lookup(key("N"), PDFStream);
+    expect(hasFont(resourcesOf(appearance))).toBe(true);
+    expect(await picturesIn(extracted)).toEqual([0]);
+  });
+
+  it("keeps the fonts of a form inside an icon that the page draws too", async () => {
+    const bytes = await sharedPdf(3, (shared, page) => (page === 0 ? "/Inner Do" : direct(shared, page)), (shared) => {
+      put(shared, "Font", "Helv", helvetica(shared));
+      const inner = form(shared, "/Im0 Do", { Resources: shared.ref });
+      put(shared, "XObject", "Inner", inner);
+      addField(shared, { MK: shared.doc.context.obj({ I: form(shared, "/Inner Do", { Resources: { XObject: { Inner: inner } } }) }) });
+    });
+    const extracted = await extractPages(bytes, [0]);
+    const icon = (await fieldIn(extracted)).lookup(key("MK"), PDFDict).lookup(key("I"), PDFStream);
+    expect(hasFont(resourcesOf(resourcesOf(icon).lookup(key("XObject"), PDFDict).lookup(key("Inner"), PDFStream)))).toBe(true);
+    expect(await picturesIn(extracted)).toEqual([0]);
+  });
+
+  it("keeps the fonts of a field that no page shows", async () => {
+    const bytes = await sharedPdf(2, direct, (shared) => {
+      put(shared, "Font", "Helv", helvetica(shared));
+      addField(shared, { AP: shared.doc.context.obj({ N: form(shared, EMPTY_FIELD, { Resources: shared.ref }) }) });
+      firstPage(shared).delete(key("Annots"));
+    });
+    const doc = await PDFDocument.load(await applyPageEdit(bytes, { kind: "delete", pages: [1] }));
+    const field = doc.catalog.lookup(key("AcroForm"), PDFDict).lookup(key("Fields"), PDFArray).lookup(0, PDFDict);
+    expect(hasFont(resourcesOf(field.lookup(key("AP"), PDFDict).lookup(key("N"), PDFStream)))).toBe(true);
+  });
+
+  it("keeps what an unnamed Type 3 font and soft mask draw", async () => {
+    const bytes = await sharedPdf(4, direct, (shared) => {
+      const { context } = shared.doc;
+      const glyph = content(shared.doc, "100 0 d0 /Im2 Do");
+      put(shared, "Font", "Drawn", context.register(context.obj({ Type: "Font", Subtype: "Type3", FontBBox: BOX, CharProcs: { a: glyph } })));
+      put(shared, "ExtGState", "Masked", context.obj({ SMask: { S: "Luminosity", G: form(shared, "/Im3 Do") } }) as PDFDict);
+      addField(shared, { AP: context.obj({ N: form(shared, EMPTY_FIELD, { Resources: shared.ref }) }) });
+    });
+    expect(await picturesIn(await extractPages(bytes, [0]))).toEqual([0, 2, 3]);
+  });
+
+  it("drops an unused image that shares its name with a kept font", async () => {
+    const bytes = await sharedPdf(2, direct, (shared) => {
+      put(shared, "Font", "Im1", helvetica(shared));
+      addField(shared, { AP: shared.doc.context.obj({ N: form(shared, EMPTY_FIELD, { Resources: shared.ref }) }) });
+    });
+    expect(await picturesIn(await extractPages(bytes, [0]))).toEqual([0]);
+  });
+});
+
 describe("finding the names a page uses", () => {
   const names = (text: string) => [...namesIn(Uint8Array.from(text, (char) => char.charCodeAt(0)))];
 
@@ -216,6 +287,25 @@ describe("finding the names a page uses", () => {
   it("keeps an image whose name runs from one content stream into the next", async () => {
     const bytes = await sharedPdf(3, direct, (shared) => firstPage(shared).set(key("Contents"), shared.doc.context.obj([content(shared.doc, "/Im"), content(shared.doc, "0 Do")])));
     expect(await picturesIn(await extractPages(bytes, [0]))).toEqual([0]);
+  });
+
+  it("keeps the page's image when a form has something else under the same name", async () => {
+    const bytes = await sharedPdf(2, (shared, page) => {
+      const font = shared.doc.context.obj({ Type: "Font", Subtype: "Type1", BaseFont: "Helvetica" });
+      put(shared, "XObject", `Fm${page}`, form(shared, direct(shared, page), { Resources: { Font: { [`Im${page}`]: font } } }));
+      return `/Fm${page} Do`;
+    });
+    expect(await picturesIn(await extractPages(bytes, [0]))).toEqual([0]);
+  });
+
+  it.each(["/Outer Do /Middle Do", "/Middle Do /Outer Do"])("finds an image through every route to the form that draws it: %s", async (text) => {
+    const bytes = await sharedPdf(3, (shared, page) => (page === 0 ? text : direct(shared, page)), (shared) => {
+      const inner = form(shared, "/Hidden Do");
+      const middle = form(shared, "/Inner Do", { Resources: { XObject: { Inner: inner } } });
+      put(shared, "XObject", "Middle", middle);
+      put(shared, "XObject", "Outer", form(shared, "/Middle Do", { Resources: { XObject: { Middle: middle, Hidden: shared.images[2] } } }));
+    });
+    expect(await picturesIn(await extractPages(bytes, [0]))).toEqual([2]);
   });
 
   it("survives a form that draws itself and forms that draw each other", async () => {
@@ -255,6 +345,28 @@ describe("pages that can't be read", () => {
     });
     expect(await picturesIn(await applyPageEdit(bytes, { kind: "delete", pages: [1] }))).toEqual([0, 1]);
     expect(await leftovers(bytes, [1])).toBe(true);
+  });
+
+  it("keeps the page's images for an unreadable form that has resources of its own", async () => {
+    const bytes = await sharedPdf(3, (shared, page) => {
+      const unreadable = compressed(shared, Buffer.from("??"), { Filter: "Mystery", Subtype: "Form", BBox: BOX, Resources: {} });
+      put(shared, "XObject", `Fm${page}`, form(shared, `/Bad${page} Do`, { Resources: { XObject: { [`Bad${page}`]: unreadable } } }));
+      return `/Fm${page} Do`;
+    });
+    expect(await picturesIn(await applyPageEdit(bytes, { kind: "delete", pages: [1] }))).toEqual([0, 1, 2]);
+    expect(await leftovers(bytes, [1])).toBe(true);
+  });
+
+  it("keeps what the page's other entries draw for an unreadable form", async () => {
+    const bytes = await sharedPdf(3, direct, (shared) => {
+      const unreadable = compressed(shared, Buffer.from("??"), { Filter: "Mystery", Subtype: "Form", BBox: BOX, Resources: {} });
+      const other = form(shared, "/Im1 Do", { Resources: shared.ref });
+      firstPage(shared).set(key("Resources"), shared.doc.context.obj({ XObject: { Bad: unreadable, Other: other } }));
+      firstPage(shared).set(key("Contents"), content(shared.doc, "/Bad Do"));
+    });
+    const { bytes: saved, leftoverImages } = await runPageEditJob({ op: "extract", bytes, pages: [0] });
+    expect(await picturesIn(saved)).toEqual([1]);
+    expect(leftoverImages).toBe(true);
   });
 
   it("says nothing when the unreadable page can't reach a removed page's image", async () => {

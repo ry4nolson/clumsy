@@ -4,15 +4,12 @@ import { acroForm } from "./pdfStructure";
 
 type Content = { dict: PDFDict; streams: PDFStream[]; joined?: boolean };
 
-type Scope = { dict: PDFDict; outer: Scope | null };
-
-type Visit = { content: Content; scope: Scope | null };
-
 const key = PDFName.of;
 const RESOURCES = key("Resources");
 const DEFAULT_RESOURCES = key("DR");
 const DRAWN = [key("XObject"), key("Pattern")];
-const CATEGORIES = [...DRAWN, key("Font"), key("Shading"), key("ExtGState"), key("Properties")];
+const NAMED_ELSEWHERE = [key("Font"), key("Shading"), key("ExtGState"), key("Properties")];
+const CATEGORIES = [...DRAWN, ...NAMED_ELSEWHERE];
 
 const isPage = (dict: PDFDict) => dict.lookup(key("Type")) === key("Page");
 
@@ -20,6 +17,8 @@ const isImage = (object: PDFObject) => object instanceof PDFStream && object.dic
 
 const streamsIn = (values: PDFObject[], doc: PDFDocument) =>
   values.map((value) => doc.context.lookup(value)).filter((value): value is PDFStream => value instanceof PDFStream);
+
+const dictsIn = (values: PDFObject[], doc: PDFDocument) => values.map((value) => doc.context.lookup(value)).filter((value): value is PDFDict => value instanceof PDFDict);
 
 function explore(doc: PDFDocument, start: PDFObject[], follows: (dict: PDFDict, name: PDFName) => boolean) {
   const found: Array<PDFDict | PDFStream> = [];
@@ -98,10 +97,10 @@ function namesUsed({ streams, joined }: Content) {
   }
 }
 
-function trimmed(doc: PDFDocument, resources: PDFDict, names: Set<PDFName>) {
+function trimmed(doc: PDFDocument, resources: PDFDict, names: Set<PDFName>, categories: PDFName[]) {
   const copy = resources.clone(doc.context);
   let dropped = false;
-  for (const name of CATEGORIES) {
+  for (const name of categories) {
     const category = resources.lookup(name);
     if (!(category instanceof PDFDict)) {
       continue;
@@ -125,6 +124,7 @@ export function trimResources(doc: PDFDocument, pageRefs: PDFRef[], removedRefs:
   const form = acroForm(doc);
   const used = new Map<PDFDict, Set<PDFName>>();
   const unreadable = new Set<PDFDict>();
+  const onlyDrawnTrimmed = new Set<PDFDict>();
   const namesByContent = new Map<PDFDict, Set<PDFName> | null>();
   const nestedByValue = new Map<PDFObject, Content[]>();
   const categoriesOf = new Map<PDFDict, PDFDict[]>();
@@ -163,81 +163,81 @@ export function trimResources(doc: PDFDocument, pageRefs: PDFRef[], removedRefs:
     return nested;
   };
 
-  const scopeOf = (content: Content, outer: Scope | null) => {
-    if (!resourcesOf(content.dict)) {
-      return outer;
+  const trimLater = (dict: PDFDict) => {
+    if (resourcesOf(dict) && !used.has(dict)) {
+      used.set(dict, new Set());
     }
-    if (!used.has(content.dict)) {
-      used.set(content.dict, new Set());
-    }
-    return { dict: content.dict, outer };
+    return used.has(dict) ? [dict] : [];
   };
 
-  const walk = (start: Visit[]) => {
-    const visited = new Map<PDFDict, Set<PDFDict | null>>();
-    const queue: Visit[] = [];
-    const enter = ({ content, scope }: Visit) => {
-      const from = visited.get(content.dict) ?? new Set();
-      const drawnBy = scope?.dict ?? null;
-      if (!from.has(drawnBy)) {
-        visited.set(content.dict, from.add(drawnBy));
-        queue.push({ content, scope: scopeOf(content, scope) });
+  const keepUndrawn = (dict: PDFDict) => {
+    onlyDrawnTrimmed.add(dict);
+    return NAMED_ELSEWHERE.map((name) => resourcesOf(dict)?.lookup(name)).flatMap((category) => (category instanceof PDFDict ? category.values() : []));
+  };
+
+  const walk = (start: Content[], drawnUnder: PDFDict[], inAppearance = false) => {
+    const scopes = new Map<PDFDict, Set<PDFDict>>();
+    const queue = new Map<PDFDict, Content>();
+    const enter = (content: Content, outer: Iterable<PDFDict>) => {
+      const known = scopes.get(content.dict);
+      const scope = known ?? new Set(trimLater(content.dict));
+      const before = scope.size;
+      for (const dict of outer) {
+        scope.add(dict);
+      }
+      if (!known || scope.size > before) {
+        scopes.set(content.dict, scope);
+        queue.set(content.dict, content);
       }
     };
-    start.forEach(enter);
-    while (queue.length) {
-      const { content, scope } = queue.pop()!;
+    start.forEach((content) => enter(content, drawnUnder));
+    for (const content of queue.values()) {
+      queue.delete(content.dict);
+      const scope = [...scopes.get(content.dict)!];
       const names = namesOf(content);
-      const enterAll = (values: PDFObject[]) => values.forEach((value) => nestedIn(value).forEach((nested) => enter({ content: nested, scope })));
-      if (!names) {
-        if (scope) {
-          unreadable.add(scope.dict);
-          enterAll(categories(scope.dict).flatMap((category) => category.values()));
+      const drawn = scope.flatMap((dict) => {
+        if (!names) {
+          unreadable.add(dict);
+          return categories(dict).flatMap((category) => category.values());
         }
-        continue;
-      }
-      for (const name of names) {
-        for (let at = scope; at; at = at.outer) {
-          const values = categories(at.dict).flatMap((category) => category.get(name) ?? []);
+        return [...names].flatMap((name) => {
+          const values = categories(dict).flatMap((category) => category.get(name) ?? []);
           if (values.length) {
-            used.get(at.dict)!.add(name);
-            enterAll(values);
-            break;
+            used.get(dict)!.add(name);
           }
-        }
+          return values;
+        });
+      });
+      if (inAppearance && used.has(content.dict)) {
+        drawn.push(...keepUndrawn(content.dict));
       }
+      new Set(drawn.flatMap(nestedIn)).forEach((nested) => enter(nested, scope));
     }
   };
 
+  const appearancesOf = (dict: PDFDict) => [dict.get(key("AP")), dict.get(key("MK"))].flatMap((value) => (value ? nestedIn(value) : []));
+
   const pages = pageRefs.map((ref) => doc.context.lookup(ref, PDFDict));
+  const shown = new Set<PDFObject>();
   for (const page of pages) {
-    const content = pageContent(doc, page);
-    const scope = scopeOf(content, null);
     const annots = page.lookup(key("Annots"));
-    const appearances = (annots instanceof PDFArray ? annots.asArray() : []).flatMap((entry) => {
-      const annotation = doc.context.lookup(entry);
-      return annotation instanceof PDFDict ? [annotation.get(key("AP")), annotation.get(key("MK"))].flatMap((value) => (value ? nestedIn(value) : [])) : [];
-    });
-    walk([{ content, scope: null }, ...appearances.map((appearance) => ({ content: appearance, scope }))]);
+    const annotations = dictsIn(annots instanceof PDFArray ? annots.asArray() : [], doc);
+    annotations.forEach((annotation) => shown.add(annotation));
+    walk([pageContent(doc, page)], []);
+    walk(annotations.flatMap(appearancesOf), trimLater(page), true);
   }
 
   const reachable = explore(doc, [doc.catalog], (_, name) => name !== RESOURCES && name !== DEFAULT_RESOURCES);
+  reachable.filter((object): object is PDFDict => object instanceof PDFDict && !shown.has(object)).forEach((dict) => walk(appearancesOf(dict), [], true));
   const others = reachable.flatMap((object) => contentOf(doc, object) ?? (object instanceof PDFDict && object.has(key("Contents")) && object.has(RESOURCES) ? pageContent(doc, object) : []));
-  if (form && resourcesOf(form)) {
-    const scope = scopeOf({ dict: form, streams: [] }, null);
-    const defaults = resourcesOf(form)!;
-    const kept = CATEGORIES.filter((name) => !DRAWN.includes(name)).flatMap((name) => {
-      const category = defaults.lookup(name);
-      return category instanceof PDFDict ? category.entries() : [];
-    });
-    kept.forEach(([name]) => used.get(form)!.add(name));
+  if (form && trimLater(form).length) {
     const loose = others.filter((content) => !resourcesOf(content.dict));
-    walk([...kept.flatMap(([, value]) => nestedIn(value)), ...loose].map((content) => ({ content, scope })));
+    walk([...keepUndrawn(form).flatMap(nestedIn), ...loose], [form]);
   }
-  others.filter((content) => !used.has(content.dict)).forEach((content) => walk([{ content, scope: null }]));
+  others.filter((content) => !used.has(content.dict)).forEach((content) => walk([content], []));
 
   for (const [dict, names] of used) {
-    const copy = unreadable.has(dict) ? null : trimmed(doc, resourcesOf(dict)!, names);
+    const copy = unreadable.has(dict) ? null : trimmed(doc, resourcesOf(dict)!, names, onlyDrawnTrimmed.has(dict) ? DRAWN : CATEGORIES);
     if (copy) {
       dict.set(slotOf(dict), copy);
     }
