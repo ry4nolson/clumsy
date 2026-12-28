@@ -407,8 +407,8 @@ pub async fn load_plugin_folder(app: AppHandle, window: Window) -> Result<Option
         return Ok(None);
     };
     let refused = |reason: String| format!("That folder can't be loaded as a plugin. {reason}");
-    let (plugin, _) = read_summary(&folder).map_err(&refused)?;
-    read_capped(&folder.join("main.js"), MAX_MAIN).map_err(&refused)?;
+    let (plugin, _) = read_summary(&folder).map_err(refused)?;
+    read_capped(&folder.join("main.js"), MAX_MAIN).map_err(refused)?;
     let replaces = if lock(&app.state::<Plugins>().stored).plugins.contains_key(&plugin.id) { " It replaces the plugin with the same id that you have now, and keeps what that one saved." } else { "" };
     let prompt = format!(
         "Load “{}” {} from the folder {}?{replaces}\n\nIt says it comes from {}.\n\nThis plugin will be able to:\n{}\n\nIt runs from that folder, so changing its files changes what it does. Only load a plugin you wrote or trust.",

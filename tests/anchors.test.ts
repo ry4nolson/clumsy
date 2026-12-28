@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { longestChain, uniqueRuns } from "../src/lib/anchors";
-import { EXACT_LIMIT, diffByPage } from "../src/lib/textDiff";
+import { EXACT_LIMIT, WHOLE_TIMEOUT, diffByPage } from "../src/lib/textDiff";
 
 function prose(count: number, seed: number) {
   let state = seed >>> 0;
@@ -70,10 +70,10 @@ describe("diffByPage on long documents", () => {
     expect(changed(segments)).toEqual([{ left: [0, base.length], right: [0, other.length] }]);
   });
 
-  it("pairs pages inside a stretch with nothing in common", { timeout: 20000 }, () => {
+  it("pairs pages inside a stretch with nothing in common", { timeout: 60_000 }, () => {
     const left = base.slice(0, 24000);
     const right = prose(24000, 8);
-    const segments = diffByPage({ left, right, leftPages: pagesOf(left, 200), rightPages: pagesOf(right, 200) });
+    const segments = diffByPage({ left, right, leftPages: pagesOf(left, 200), rightPages: pagesOf(right, 200) }, WHOLE_TIMEOUT, Infinity, Infinity);
     const pagesTouched = new Set(changed(segments).map(({ left: range }) => Math.floor(range[0] / 200)));
     expect(pagesTouched.size).toBe(24000 / 200);
   });

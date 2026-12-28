@@ -98,7 +98,7 @@ jobs:
 
   build:
     needs: version
-    runs-on: macos-26
+    runs-on: macos-26-intel
     env:
       APP_PATH: src-tauri/target/universal-apple-darwin/release/bundle/macos/Clumsy.app
     outputs:
@@ -475,7 +475,7 @@ jobs:
 
   publish:
     needs: [version, build, windows, android, linux]
-    runs-on: macos-15
+    runs-on: macos-15-intel
     env:
       VERSION: ${{ needs.version.outputs.version }}
       PREVIOUS_TAG: ${{ needs.version.outputs.previous_tag }}

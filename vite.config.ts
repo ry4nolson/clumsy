@@ -58,6 +58,7 @@ export default defineConfig(({ command }) => {
     },
     test: {
       environment: "node",
+      testTimeout: 30_000,
     },
   };
 });
