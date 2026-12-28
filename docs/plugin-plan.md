@@ -1,8 +1,8 @@
 # Plugin plan
 
-Written 2026-12-08 against v0.30.0. Phase 1a shipped in v0.31.0; phase 1b's sign-in (`oauth-pkce` and `password`) is built, and the FSG Docs plugin's Send for Signing is not. Revised the same day after reading FSG Docs' own code: what the first plugin does, two more API calls it needs, and where sign-in stands.
+Written 2026-12-08 against v0.30.0. Phase 1a shipped in v0.31.0; phase 1b's sign-in (`oauth-pkce` and `password`) is built, and the first plugin's Send for Signing is not. Revised the same day: what the first plugin does, two more API calls it needs, and where sign-in stands.
 
-What started it: a request for plugin support, with an FSG-only plugin that sends the open document to FSG Docs for signing. Decided the same day: the widest audience for writing plugins is FSG's developers, and the first version is real scripted plugins, not just links or config files. Past "send for signing", the FSG plugin should later let you browse FSG Docs from inside Clumsy and let FSG Docs open a document in Clumsy.
+What started it: a request for plugin support, with a private plugin that sends the open document to a signing service. Decided the same day: the widest audience for writing plugins is developers at companies with their own services, and the first version is real scripted plugins, not just links or config files. Past "send for signing", that plugin should later let you browse the service from inside Clumsy and let the service open a document in Clumsy.
 
 ## What a plugin is
 
@@ -10,7 +10,7 @@ A small package: a manifest and one JavaScript file. The manifest says what the 
 
 Three rules the rest follows from:
 
-1. **Nothing FSG-specific goes in Clumsy.** The FSG plugin lives in FSG's own repo. Clumsy's repo gets the runtime, the API contract, and a sample plugin.
+1. **Nothing company-specific goes in Clumsy.** A company's plugin lives in its own repo. Clumsy's repo gets the runtime, the API contract, and a sample plugin.
 2. **A plugin never holds what it doesn't need.** Sign-in tokens stay in Rust and the OS credential store. Document bytes move by handle, so a plugin can send a document without the bytes ever entering its sandbox.
 3. **The API is small and grows by demand.** Version 1 has what the first plugin needs and nothing else. Every method added is a promise to keep.
 
@@ -34,7 +34,7 @@ What in the code helps, and what's in the way:
 - **Figma.** Plugin logic runs in QuickJS compiled to WebAssembly, and plugin UI runs in an iframe. They shipped a Realms-based sandbox first, had escapes reported, and moved to QuickJS. Taken: QuickJS for logic.
 - **Obsidian.** No sandbox. A plugin inherits everything the app can do, and the only control is Restricted mode, which turns all community plugins off. Taken: the off switch. Not the model.
 - **Acrobat.** C/C++ plug-ins, folder-level JavaScript with trusted functions, and interapplication communication. Nothing taken.
-- **Bluebeam bFX.** A website generates a small file, Revu downloads the PDFs it names, and saving posts the markups back to the site. This is the document-management integration FSG's users sit next to already. Taken: remote-backed documents with save-back (phase 2's document sources).
+- **Bluebeam bFX.** A website generates a small file, Revu downloads the PDFs it names, and saving posts the markups back to the site. Taken: remote-backed documents with save-back (phase 2's document sources).
 - **WOPI.** The host issues an access token the editor passes back without understanding it, and the editor needs three calls: file info, get file, put file. Taken: that three-call shape for document sources.
 - **Tauri.** Its own plugins are Rust, compiled in. The isolation pattern is a gatekeeper for IPC messages, not a plugin host. `tauri-plugin-deep-link` registers URL schemes: on macOS they come from the bundle config, and Windows and Linux need the single-instance plugin so a second launch hands its URL to the running copy.
 
@@ -44,7 +44,7 @@ What in the code helps, and what's in the way:
 
 - A plugin is a `.clumsyplugin` file: a zip holding `manifest.json`, `main.js`, and optionally `icon.svg` and `README.md`.
 - Install by dropping it on a window or with Plugins > Install Plugin…. Rust unpacks it into `<app data>/plugins/<id>/` after checking: 2 MB cap, only those file names, no nested paths, a valid id, and an `api` version this Clumsy speaks.
-- A native confirmation comes from Rust (like `confirm_replace`), so the page can't fake it. It names the plugin and publisher and lists what it may do in plain words: "Send your open documents to docs.fsg.example", "Sign in to docs.fsg.example", "Add commands to the Plugins menu".
+- A native confirmation comes from Rust (like `confirm_replace`), so the page can't fake it. It names the plugin and publisher and lists what it may do in plain words: "Send your open documents to docs.company.example", "Sign in to docs.company.example", "Add commands to the Plugins menu".
 - Updating is installing a newer file. If the new version asks for more permissions or hosts, the confirmation shows only what changed.
 - For plugin authors: Plugins > Load Plugin Folder… runs an unpacked folder, with a Reload Plugins command.
 
@@ -52,26 +52,26 @@ What in the code helps, and what's in the way:
 
 ```json
 {
-  "id": "com.fsg.docs",
-  "name": "FSG Docs",
+  "id": "com.example.docs",
+  "name": "Example Docs",
   "version": "0.1.0",
-  "publisher": "Facility Solutions Group",
+  "publisher": "Example Company",
   "api": 1,
   "minClumsy": "0.32.0",
   "main": "main.js",
   "permissions": ["document.read", "document.fingerprint", "document.send", "ui", "storage", "auth"],
-  "hosts": ["api.fsg.example", "docs.fsg.example"],
+  "hosts": ["api.company.example", "docs.company.example"],
   "auth": {
     "kind": "oauth-pkce",
-    "authorizeUrl": "https://id.fsg.example/oauth/authorize",
-    "tokenUrl": "https://id.fsg.example/oauth/token",
+    "authorizeUrl": "https://id.company.example/oauth/authorize",
+    "tokenUrl": "https://id.company.example/oauth/token",
     "clientId": "clumsy",
     "scopes": ["documents.write"]
   },
   "contributes": {
     "commands": [
-      { "id": "checkCopy", "title": "Check This Copy with FSG Docs", "menus": ["plugins", "tab"], "when": "pdf" },
-      { "id": "sendForSigning", "title": "Send to FSG Docs for Signing…", "menus": ["plugins", "tab", "document"], "when": "pdf" }
+      { "id": "checkCopy", "title": "Check This Copy with Example Docs", "menus": ["plugins", "tab"], "when": "pdf" },
+      { "id": "sendForSigning", "title": "Send to Example Docs for Signing…", "menus": ["plugins", "tab", "document"], "when": "pdf" }
     ]
   }
 }
@@ -87,7 +87,7 @@ The addresses in the `auth` block are placeholders. See Network and sign-in for 
 - **Lazy activation.** Commands appear in menus from the manifest alone. The worker starts the first time one runs (later: on a URL or a document-source call).
 - **Limits.** 64 MB of memory and a stack cap set on the QuickJS runtime, an interrupt handler for a command that spins, and the form-scripting watchdog on top: a ping every 2 seconds, and after four misses the worker is terminated, the plugin is turned off until re-enabled, and a native message says so.
 - **Async.** Host functions return promises. The worker resumes QuickJS's pending jobs when a host call settles.
-- **Debugging.** There are no dev tools inside QuickJS. `console.log` and uncaught errors (with the plugin's own line numbers) go to a per-plugin log shown in the Plugins sheet. This has to be good or FSG's developers will hate writing plugins.
+- **Debugging.** There are no dev tools inside QuickJS. `console.log` and uncaught errors (with the plugin's own line numbers) go to a per-plugin log shown in the Plugins sheet. This has to be good or developers will hate writing plugins.
 - **Why not a plain worker.** A worker made from the app's page shares its origin, so plugin code could open the app's IndexedDB (the OCR models live there), call `fetch` on whatever the CSP allows, and ask `formask` questions. Whatever it can reach becomes API nobody designed. Inside QuickJS the plugin can reach exactly what's handed to it.
 
 ### Host API, version 1
@@ -172,7 +172,7 @@ clumsy.openExternal(url: string): Promise<void>   // https, the plugin's hosts o
 - Sign-in kinds, built as plugins need them: `oauth-pkce` (the standard for desktop apps, RFC 8252: the system browser, an authorization code with PKCE, a loopback redirect, then an access token and a refresh token), `password` (a user name and password exchanged at the service's token address for a token), `browser-token` (a page on the service's own site, where the person is already signed in, hands a token to the loopback address; a single-use token is used and thrown away, never stored), `api-key` (pasted once into a native prompt), or none.
 - With `oauth-pkce` nothing is typed into Clumsy. The refresh token goes in the OS credential store and Rust renews the access token on its own, so people sign in once. Clumsy is a public client: it holds no secret, which is what PKCE is for. The loopback listener takes one request, checks `state`, and closes.
 - The `password` prompt is native, drawn by Rust, and names the host it will send to. The password goes to the manifest's token address on an approved host over https and nowhere else: not to plugin code, not to the page, not to disk. Only the token is kept, and when it expires Clumsy asks again.
-- **Where the first plugin stands.** FSG Docs' web app signs in through the browser, and a desktop app can't use a browser's sign-in, so Clumsy needs a credential of its own. Decisions 11 has three ways to get one. Clumsy must not borrow the browser's cookie or pose as the web app to get around any of them. The details are in the project's private notes.
+- **Where the first plugin stands.** A web app signs in through the browser, and a desktop app can't use a browser's sign-in, so Clumsy needs a credential of its own. Decisions 11 has three ways to get one. Clumsy must not borrow the browser's cookie or pose as the web app to get around any of them.
 - The webview's CSP doesn't change.
 
 ### Document sources and remote tabs (phase 2)
@@ -185,7 +185,7 @@ open(ref: string): Promise<{ name: string; content: BytesHandle; version: string
 save(ref: string, content: BytesHandle, version: string): Promise<{ version: string } | { conflict: true }>
 ```
 
-- File > Open From > FSG Docs…, and a section on the Start tab, list what `list` returns.
+- File > Open From > Example Docs…, and a section on the Start tab, list what `list` returns.
 - An opened document is a tab with `path: null` and a new `source: { pluginId, ref, version }`. Save calls the plugin's `save`. Save As writes to disk and drops the source.
 - A conflict goes through the same flow as `CHANGED_ON_DISK`.
 - Restart sessions keep the source with the tab. If the plugin is gone, it comes back as an ordinary unsaved tab.
@@ -193,7 +193,7 @@ save(ref: string, content: BytesHandle, version: string): Promise<{ version: str
 ### Opening from a link (phase 2)
 
 - `clumsy://plugin/<pluginId>/<route>?<query>`, through `tauri-plugin-deep-link`.
-- A link only reaches a plugin that is installed, enabled, and declares `urlHandler`. The first link for a plugin asks: "Open this from FSG Docs?" The handler still can only talk to its approved hosts.
+- A link only reaches a plugin that is installed, enabled, and declares `urlHandler`. The first link for a plugin asks: "Open this from Example Docs?" The handler still can only talk to its approved hosts.
 - There is no general `clumsy://open?url=…`. Any web page can produce a `clumsy://` link, so a link must never be able to make Clumsy fetch an arbitrary address with someone's sign-in.
 - macOS takes the scheme from the bundle config. Windows registers it in the installer and gets the link through single-instance, which is already there.
 
@@ -209,36 +209,13 @@ save(ref: string, content: BytesHandle, version: string): Promise<{ version: str
 - `tests/pluginApi.test.ts` snapshots the API surface, like `pdfjsContract.test.ts`, so a refactor can't change it quietly.
 - `docs/plugin-api.md` is the contract. `types/clumsy-plugin.d.ts` gives plugin authors types. `examples/plugins/hello/` is the sample.
 
-## The first plugin: FSG Docs
+## The first plugin: a signing service
 
-Lives in FSG's repo. It's the reason for every API above, so it gets written alongside phase 1. FSG Docs is FSG's own signing service: upload a PDF, place fields, people sign, and a completed copy comes back. Its routes and limits are in the project's private notes, not here.
+A private plugin for a signing service, kept in its own repo and written alongside phase 1. It's the reason for every API above. Its details aren't in this plan. What it needs from Clumsy:
 
-**Check This Copy** needs no sign-in, so it ships first.
-
-1. Plugins > Check This Copy with FSG Docs.
-2. The plugin asks for the file's fingerprint and posts only that. The file never leaves the machine.
-3. A bar over the document: "FSG Docs completed this document on 3 December 2026." or "FSG Docs doesn't know this file."
-4. It runs only when asked, never on open. Opening a PDF shouldn't tell a server about it, and the service limits how often one address may ask.
-
-**Send for Signing** needs sign-in.
-
-1. Plugins > Send to FSG Docs for Signing… (also on the tab menu and right-click).
-2. Before anything goes up, the plugin checks what FSG Docs would refuse and says so in plain words: over its size or page limit, a password, attachments, scripts, or an earlier digital signature. A form is fine; FSG Docs keeps the original and works from a copy without it.
-3. Not signed in: Clumsy signs in first (Decisions 11).
-4. A sheet asks for a title (the file name by default).
-5. The plugin creates the document and uploads the content. What goes up is what Save would write, unsaved markup included, the same rule as Print.
-6. FSG Docs scans and inspects every upload before accepting it, so the plugin waits with a progress note and reports a refusal with the service's reason.
-7. The browser opens the new document's signature page in FSG Docs, where the signers and their fields are placed. Fields are positions on a page, and that's the web app's job, so the plugin collects no signers.
-8. A bar over the document: "Sent to FSG Docs." with Open in FSG Docs. The plugin remembers the document under its key, so the bar is there next time.
-
-Phase 2 adds browsing FSG Docs inside Clumsy (it already lists what's waiting on you, what's out, and what's completed), opening a completed copy, and an Open in Clumsy link in the FSG Docs web app. A completed copy from FSG Docs is vouched for by a digest the service records, and may carry no certificate signature, so Check This Copy is how Clumsy vouches for one, not the Signatures tab.
-
-What the plugin needed to know about FSG Docs, answered from its code on 2026-12-08:
-
-- **An API that turns an uploaded PDF into a signing request:** yes. Create a document, upload the file, wait for the check, then create and send the request.
-- **An address that opens a request in the browser:** yes, by document id.
-- **Signers through the API or the web app:** both work. The plan uses the web app.
-- **How a desktop app signs in:** answered on 2026-12-08. Decisions 11 has the ways, and the private notes have the one FSG Docs will use.
+- **Check This Copy**, with no sign-in, so it ships first. The plugin asks for the file's fingerprint and sends only that, so the file never leaves the machine. A bar over the document shows the answer. It runs only when asked, never on open, because opening a PDF shouldn't tell a server about it.
+- **Send for Signing**, with sign-in. A sheet asks for a title, the plugin uploads what Save would write (unsaved markup included, the same rule as Print), shows progress while the service accepts it, and opens the service's page in the browser to finish. A refusal shows the service's reason. The plugin remembers the document under its key, so its bar is there next time.
+- **Phase 2:** browse the service from inside Clumsy, open a document from it, and answer an Open in Clumsy link.
 
 ## Phases
 
@@ -247,15 +224,15 @@ What the plugin needed to know about FSG Docs, answered from its code on 2026-12
 - Code in a worker can't reach Tauri IPC. Believed true because a call needs the invoke key the page holds, but prove it.
 - A Rust request with a host allowlist and a body sent through `uploads.rs` works on Windows.
 - A token stored in the OS credential store and attached by Rust works on Windows and macOS.
-- A PDF saved by Clumsy with markup on it passes FSG Docs' inspection. It opens the file with no repair allowed and refuses anything its syntax check complains about, and Clumsy saves markup as an appended update. Run the service's own inspector over files from Save, from a page edit, and from Flatten Form. If appended saves fail, `document.content` gains an option to send a full rewrite.
+- A PDF saved by Clumsy with markup on it passes a strict syntax check. A service may refuse a file that needs any repair, and Clumsy saves markup as an appended update. Run a strict checker over files from Save, from a page edit, and from Flatten Form. If appended saves fail, `document.content` gains an option to send a full rewrite.
 
-**Phase 1a, commands without sign-in.** Package, install, the confirmation, the Plugins menu and sheet, the runtime, and the API except `auth`. The sample plugin. FSG Docs: Check This Copy.
+**Phase 1a, commands without sign-in.** Package, install, the confirmation, the Plugins menu and sheet, the runtime, and the API except `auth`. The sample plugin. First plugin: Check This Copy.
 
-**Phase 1b, sign-in.** `plugin_auth.rs` with the sign-in kind Decisions 11 settles on, the credential store, `auth: true` on requests, upload by handle. FSG Docs: Send for Signing.
+**Phase 1b, sign-in.** `plugin_auth.rs` with the sign-in kind Decisions 11 settles on, the credential store, `auth: true` on requests, upload by handle. First plugin: Send for Signing.
 
-**Phase 2, documents.** Document sources, remote tabs with save-back, the URL scheme, sidebar panels. FSG Docs: browse, open, save back, Open in Clumsy.
+**Phase 2, documents.** Document sources, remote tabs with save-back, the URL scheme, sidebar panels. First plugin: browse, open, save back, Open in Clumsy.
 
-**Phase 3, the rest.** Markups (read the list, add a stamp or status), events (document opened, saved), a settings form, signed packages with trusted publishers, and a machine-wide plugins folder so IT can pre-install on FSG's Windows machines.
+**Phase 3, the rest.** Markups (read the list, add a stamp or status), events (document opened, saved), a settings form, signed packages with trusted publishers, and a machine-wide plugins folder so IT can pre-install on a company's Windows machines.
 
 **Later, if ever:** plugin-drawn UI in a sandboxed iframe, phones, a public directory.
 
@@ -282,7 +259,7 @@ What the plugin needed to know about FSG Docs, answered from its code on 2026-12
 
 ## Mac and Windows checklist
 
-FSG's users are on Windows, so phase 1 isn't done until it's been clicked through there, not just on the Mac.
+Most of the first plugin's users are on Windows, so phase 1 isn't done until it's been clicked through there, not just on the Mac.
 
 - Drop the sample plugin on a window: the confirmation lists the right permissions, and its command shows in the Plugins menu, the palette, the tab menu, and right-click.
 - Run a command in two windows at once.
@@ -300,22 +277,22 @@ FSG's users are on Windows, so phase 1 isn't done until it's been clicked throug
 4. **Package is a zip named `.clumsyplugin`.** Lean: yes. The other choice is one JSON file with the script inside, like `.clumsytools`, which is simpler to read in Rust and worse to write.
 5. **A Plugins menu, plus the tab and right-click menus.** Lean: yes. Plugin commands don't go into File or Tools, so the static menu tests stay as they are.
 6. **Unsigned packages in phase 1,** with the install confirmation as the gate. Lean: yes, signing in phase 3.
-7. **Send for signing before browsing and links.** Lean: yes. It's what was asked for and needs the least from FSG Docs.
+7. **Send for signing before browsing and links.** Lean: yes. It's what was asked for and needs the least from the service.
 8. **Desktop only.** Lean: yes.
 9. **Check This Copy ships first.** Lean: yes. It needs no sign-in, so the whole runtime gets proven on a real plugin while the sign-in question is open.
-10. **Signers are placed in the FSG Docs web app, not in a Clumsy sheet.** Lean: yes. The plugin uploads and opens the browser.
+10. **Signers are placed in the service's web app, not in a Clumsy sheet.** Lean: yes. The plugin uploads and opens the browser.
 11. **How Send for Signing signs in.** Three ways:
     - **A user name and password.** Clumsy asks in a native prompt and trades them for a token. Works with any service that issues tokens that way, with nothing new built on the service's side, and the token is a real session, so it covers phase 2's browsing too. The cost is that people type a work password into Clumsy, and some won't know theirs if they normally sign in another way.
     - **An upload ticket.** Clumsy opens a page in the service's web app, where the person is already signed in. The page shows what's about to be sent and, on a click, asks the service for a ticket good for creating one document and uploading one file, once, for a few minutes. It hands the ticket to Clumsy's loopback address. Nothing is stored and the ticket can't read anything.
     - **The standard desktop sign-in (`oauth-pkce`).** The system browser, PKCE, and a loopback redirect. Nothing is typed into Clumsy, the person signs in the way they always do, and a refresh token means they do it once. Needs the service's identity provider to support it and to register Clumsy as a public client.
 
-    Lean: `oauth-pkce` wherever the service has it. `password` only as a bridge for a service that doesn't yet, and the ticket only if neither is possible. All three sit behind the same `auth` calls, so changing kinds changes one line of the plugin's manifest. Which one FSG Docs uses is in the private notes.
+    Lean: `oauth-pkce` wherever the service has it. `password` only as a bridge for a service that doesn't yet, and the ticket only if neither is possible. All three sit behind the same `auth` calls, so changing kinds changes one line of the plugin's manifest.
 
 ## Done when
 
-Phase 1a: merged with the four checks and the checklist on both Mac and Windows, the sample plugin in the repo, `docs/plugin-api.md` written, and the FSG Docs plugin checking a real completed copy from a Windows machine.
+Phase 1a: merged with the four checks and the checklist on both Mac and Windows, the sample plugin in the repo, `docs/plugin-api.md` written, and the first plugin checking a real completed copy from a Windows machine.
 
-Phase 1b: the FSG Docs plugin sending a real document from a Windows machine and landing on its signature page.
+Phase 1b: the first plugin sending a real document from a Windows machine and landing on its signature page.
 
 ## Sources
 

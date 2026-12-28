@@ -4,9 +4,9 @@ Written 2026-11-07 against `main` at v0.13.1. Adds the markup pdf.js can't make:
 
 ## Where it comes from
 
-Adam's drawing markup in FSG's constructionlab (`src/features/drawings/`, okayed for reuse) already does most of the PDF side with pdf-lib:
+An existing web app's drawing markup, okayed for reuse, already does most of the PDF side with pdf-lib:
 
-- `addNativePdfAnnotation` (`DrawingsAlpha.tsx:577`, ~90 lines) writes `/Square` and `/Circle` (outlined, or filled at 30%), clouds as `/Square` with `/BE << /S /C /I 1.5 >>` and `/RD`, arrows as `/Line` with `/LE [/None /OpenArrow]`, ink, and typewriter `/FreeText`.
+- `addNativePdfAnnotation` (about 90 lines) writes `/Square` and `/Circle` (outlined, or filled at 30%), clouds as `/Square` with `/BE << /S /C /I 1.5 >>` and `/RD`, arrows as `/Line` with `/LE [/None /OpenArrow]`, ink, and typewriter `/FreeText`.
 - `drawPdfAnnotation` draws the same shapes into page content. Its cloud, ellipse, and arrowhead paths are what the appearance streams need.
 - `cloudPathFromBounds` builds the cloud outline from scallops sized to the box.
 - `stampSymbols.tsx` (514 lines, tested) is self-contained: Lucide icons plus about 40 electrical plan symbols on a 24×24 grid, rendered to SVG on screen and to PDF paths, with Helvetica Bold labels. `StampIconPicker.tsx` is the picker.
@@ -18,7 +18,7 @@ What it doesn't do, and this plan adds:
 - **It adds annotations with `page.node.addAnnot`**, which normalizes the page and wraps its content streams. Clumsy edits `/Annots` directly, like `notesPdf.ts` does.
 - **Points are normalized 0–1 against an SVG viewbox.** Clumsy stores PDF user space, like sticky notes.
 
-What doesn't come over: the 5,600-line `DrawingsAlpha.tsx` UI, which is tied to their sheets, versions, tasks, and API. Its SVG rendering (around line 4890–5200) is a reference for the markup layer. Pen, highlight, and text stay with pdf.js's own editors, which already save. Field markers (tasks, constraints, photos, production counts) are construction-only.
+What doesn't come over: that app's UI, which is tied to its own data and API. Its SVG rendering is a reference for the markup layer. Pen, highlight, and text stay with pdf.js's own editors, which already save. Its field markers don't apply here.
 
 It's on plain `pdf-lib` 1.17; Clumsy uses `@cantoo/pdf-lib`, same API for everything here.
 
@@ -158,7 +158,7 @@ If 1 fails, the fallback is to rewrite edited file annotations into the bytes im
 - Squiggly underline.
 - Custom text stamps (your own word, name, and date).
 - Dash styles in the Shapes dropdown.
-- Flatten Annotations as a page edit, for sending a file nobody can change. constructionlab's `drawPdfAnnotation` is the "baked" half of that already.
+- Flatten Annotations as a page edit, for sending a file nobody can change. The source app's `drawPdfAnnotation` is the "baked" half of that already.
 
 ## Decisions for Ryan
 

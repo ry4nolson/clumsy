@@ -1,6 +1,6 @@
 # Measurement plan
 
-Written 2026-11-14 against `main` at v0.16.2. It comes before the document info batch, OCR, and redaction. Two reasons. Construction people at FSG are asking for takeoffs on drawings ("make a Bluebeam knock-off"). And unlike OCR through Apple's Vision framework, this is plain TypeScript and pdf-lib, so it works on Windows the day it ships.
+Written 2026-11-14 against `main` at v0.16.2. It comes before the document info batch, OCR, and redaction. Two reasons. Construction users are asking for takeoffs on drawings ("make a Bluebeam knock-off"). And unlike OCR through Apple's Vision framework, this is plain TypeScript and pdf-lib, so it works on Windows the day it ships.
 
 The goal: set a page's scale, then measure lengths, paths, and areas on it. Measurements are real PDF measurement annotations, so they open with their values in other measuring apps. A list sidebar totals them and exports them.
 
@@ -124,7 +124,7 @@ Items 2 and 3 are done, and item 1 is done from the spec. Bluebeam's half of ite
 
 - Set a scale from a preset and by calibration on a real drawing. Measure a wall you know: Length matches the dimension on the drawing.
 - Draw one of each. Save, close, reopen in Clumsy: all there, all editable, values unchanged.
-- Open the saved file in Acrobat Reader and Bluebeam Revu (or a Bluebeam user at FSG): measurements show with the same values and appear in each app's markup list. Preview and Chrome show the appearance.
+- Open the saved file in Acrobat Reader and Bluebeam Revu (or someone who has it): measurements show with the same values and appear in each app's markup list. Preview and Chrome show the appearance.
 - Open a Bluebeam takeoff in Clumsy: lengths and areas list with Bluebeam's values, edit one, save, reopen in Bluebeam: still a measurement there, with its subject and color.
 - Undo and redo every step, including Set Scale.
 - View rotation and a `/Rotate 90` page: Shift snapping follows the screen, captions read upright.
