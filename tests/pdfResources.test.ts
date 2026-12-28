@@ -298,6 +298,33 @@ describe("finding the names a page uses", () => {
     expect(await picturesIn(await extractPages(bytes, [0]))).toEqual([0]);
   });
 
+  const own = 7;
+  const withOwnImage: Record<string, (shared: Shared, resources: { XObject: Record<string, PDFRef> }) => PDFRef> = {
+    "a form": (shared, resources) => form(shared, "/Im0 Do", { Resources: resources }),
+    "a form with no resources inside that form": (shared, { XObject }) => form(shared, "/Inner Do", { Resources: { XObject: { ...XObject, Inner: form(shared, "/Im0 Do") } } }),
+  };
+
+  it.each(Object.entries(withOwnImage))("drops a removed page's image that shares its name with one of its own: %s", async (_, build) => {
+    const drawn = (shared: Shared) => build(shared, { XObject: { Im0: image(shared.doc, own) } });
+    const onPage = await sharedPdf(2, (shared, page) => (page === 0 ? direct(shared, page) : "/Fm Do"), (shared) => put(shared, "XObject", "Fm", drawn(shared)));
+    expect(await picturesIn(await applyPageEdit(onPage, { kind: "delete", pages: [0] }))).toEqual([own]);
+    expect(await leftovers(onPage, [0])).toBe(false);
+    const inStamp = await sharedPdf(2, direct, (shared) => {
+      const stamp = shared.doc.context.obj({ Type: "Annot", Subtype: "Stamp", Rect: BOX, AP: { N: drawn(shared) } });
+      shared.doc.getPage(1).node.set(key("Annots"), shared.doc.context.obj([stamp]));
+    });
+    expect(await picturesIn(await applyPageEdit(inStamp, { kind: "delete", pages: [0] }))).toEqual([1, own]);
+    expect(await leftovers(inStamp, [0])).toBe(false);
+  });
+
+  it("finds an image in the form that drew it when the form itself comes from the page", async () => {
+    const bytes = await sharedPdf(3, (shared, page) => (page === 0 ? "/Outer Do" : direct(shared, page)), (shared) => {
+      put(shared, "XObject", "Borrowed", form(shared, "/Picture Do"));
+      put(shared, "XObject", "Outer", form(shared, "/Borrowed Do", { Resources: { XObject: { Picture: shared.images[2] } } }));
+    });
+    expect(await picturesIn(await extractPages(bytes, [0]))).toEqual([2]);
+  });
+
   it.each(["/Outer Do /Middle Do", "/Middle Do /Outer Do"])("finds an image through every route to the form that draws it: %s", async (text) => {
     const bytes = await sharedPdf(3, (shared, page) => (page === 0 ? text : direct(shared, page)), (shared) => {
       const inner = form(shared, "/Hidden Do");
@@ -306,6 +333,18 @@ describe("finding the names a page uses", () => {
       put(shared, "XObject", "Outer", form(shared, "/Middle Do", { Resources: { XObject: { Middle: middle, Hidden: shared.images[2] } } }));
     });
     expect(await picturesIn(await extractPages(bytes, [0]))).toEqual([2]);
+  });
+
+  it("handles forms nested a thousand deep", async () => {
+    const depth = 1000;
+    const bytes = await sharedPdf(2, (shared, page) => (page === 0 ? "/Deep0 Do" : direct(shared, page)), (shared) => {
+      let next = shared.images[0];
+      for (let level = depth; level >= 0; level -= 1) {
+        next = form(shared, `/Deep${level + 1} Do`, { Resources: { XObject: { [`Deep${level + 1}`]: next } } });
+      }
+      put(shared, "XObject", "Deep0", next);
+    });
+    expect(await picturesIn(await extractPages(bytes, [0]))).toEqual([0]);
   });
 
   it("survives a form that draws itself and forms that draw each other", async () => {

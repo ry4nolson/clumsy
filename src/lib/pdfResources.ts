@@ -4,6 +4,10 @@ import { acroForm } from "./pdfStructure";
 
 type Content = { dict: PDFDict; streams: PDFStream[]; joined?: boolean };
 
+type Request = { category: PDFName; name: PDFName; from: PDFDict };
+
+type Drawn = { drawers: Set<PDFDict>; asked: Map<PDFName, Map<PDFName, Set<PDFDict>>>; missing: Request[]; blind: Set<PDFDict> };
+
 const key = PDFName.of;
 const RESOURCES = key("Resources");
 const DEFAULT_RESOURCES = key("DR");
@@ -97,7 +101,7 @@ function namesUsed({ streams, joined }: Content) {
   }
 }
 
-function trimmed(doc: PDFDocument, resources: PDFDict, names: Set<PDFName>, categories: PDFName[]) {
+function trimmed(doc: PDFDocument, resources: PDFDict, names: Map<PDFName, Set<PDFName>>, categories: PDFName[]) {
   const copy = resources.clone(doc.context);
   let dropped = false;
   for (const name of categories) {
@@ -106,7 +110,7 @@ function trimmed(doc: PDFDocument, resources: PDFDict, names: Set<PDFName>, cate
       continue;
     }
     const kept = PDFDict.withContext(doc.context);
-    for (const used of names) {
+    for (const used of names.get(name) ?? []) {
       const value = category.get(used);
       if (value) {
         kept.set(used, value);
@@ -122,7 +126,7 @@ function trimmed(doc: PDFDocument, resources: PDFDict, names: Set<PDFName>, cate
 
 export function trimResources(doc: PDFDocument, pageRefs: PDFRef[], removedRefs: PDFRef[]) {
   const form = acroForm(doc);
-  const used = new Map<PDFDict, Set<PDFName>>();
+  const used = new Map<PDFDict, Map<PDFName, Set<PDFName>>>();
   const unreadable = new Set<PDFDict>();
   const onlyDrawnTrimmed = new Set<PDFDict>();
   const namesByContent = new Map<PDFDict, Set<PDFName> | null>();
@@ -165,7 +169,7 @@ export function trimResources(doc: PDFDocument, pageRefs: PDFRef[], removedRefs:
 
   const trimLater = (dict: PDFDict) => {
     if (resourcesOf(dict) && !used.has(dict)) {
-      used.set(dict, new Set());
+      used.set(dict, new Map());
     }
     return used.has(dict) ? [dict] : [];
   };
@@ -175,43 +179,94 @@ export function trimResources(doc: PDFDocument, pageRefs: PDFRef[], removedRefs:
     return NAMED_ELSEWHERE.map((name) => resourcesOf(dict)?.lookup(name)).flatMap((category) => (category instanceof PDFDict ? category.values() : []));
   };
 
-  const walk = (start: Content[], drawnUnder: PDFDict[], inAppearance = false) => {
-    const scopes = new Map<PDFDict, Set<PDFDict>>();
-    const queue = new Map<PDFDict, Content>();
-    const enter = (content: Content, outer: Iterable<PDFDict>) => {
-      const known = scopes.get(content.dict);
-      const scope = known ?? new Set(trimLater(content.dict));
-      const before = scope.size;
-      for (const dict of outer) {
-        scope.add(dict);
+  const listed = new Map(CATEGORIES.map((category) => [category, new Set<PDFName>()]));
+  for (const object of explore(doc, [doc.catalog], () => true)) {
+    const dict = object instanceof PDFStream ? object.dict : object;
+    for (const category of CATEGORIES) {
+      const entries = resourcesOf(dict)?.lookup(category);
+      if (entries instanceof PDFDict) {
+        entries.keys().forEach((name) => listed.get(category)!.add(name));
       }
-      if (!known || scope.size > before) {
-        scopes.set(content.dict, scope);
-        queue.set(content.dict, content);
+    }
+  }
+
+  // A name belongs to the nearest resources that have it in that category; only what's missing there is looked up in whatever draws the content.
+  const walk = (start: Content[], drawnUnder: PDFDict[], inAppearance = false) => {
+    const nodes = new Map<PDFDict, Drawn>();
+    const steps: Array<() => void> = [];
+    const nodeOf = (dict: PDFDict) => {
+      let node = nodes.get(dict);
+      if (!node) {
+        node = { drawers: new Set(), asked: new Map(CATEGORIES.map((category) => [category, new Map()])), missing: [], blind: new Set() };
+        nodes.set(dict, node);
+      }
+      return node;
+    };
+
+    const draw = (value: PDFObject, from: PDFDict) => nestedIn(value).forEach((nested) => enter(nested, [from]));
+
+    const ask = (dict: PDFDict, request: Request) => {
+      const { category, name, from } = request;
+      const { drawers, asked, missing } = nodeOf(dict);
+      const askers = asked.get(category)!.get(name) ?? new Set();
+      if (askers.has(from)) {
+        return;
+      }
+      asked.get(category)!.set(name, askers.add(from));
+      const entries = resourcesOf(dict)?.lookup(category);
+      const value = entries instanceof PDFDict ? entries.get(name) : undefined;
+      if (value) {
+        const kept = used.get(dict)!;
+        kept.set(category, (kept.get(category) ?? new Set()).add(name));
+        draw(value, from);
+      } else {
+        missing.push(request);
+        drawers.forEach((drawer) => steps.push(() => ask(drawer, request)));
       }
     };
-    start.forEach((content) => enter(content, drawnUnder));
-    for (const content of queue.values()) {
-      queue.delete(content.dict);
-      const scope = [...scopes.get(content.dict)!];
-      const names = namesOf(content);
-      const drawn = scope.flatMap((dict) => {
-        if (!names) {
-          unreadable.add(dict);
-          return categories(dict).flatMap((category) => category.values());
-        }
-        return [...names].flatMap((name) => {
-          const values = categories(dict).flatMap((category) => category.get(name) ?? []);
-          if (values.length) {
-            used.get(dict)!.add(name);
-          }
-          return values;
-        });
-      });
-      if (inAppearance && used.has(content.dict)) {
-        drawn.push(...keepUndrawn(content.dict));
+
+    const keepAll = (dict: PDFDict, from: PDFDict) => {
+      const { drawers, blind } = nodeOf(dict);
+      if (blind.has(from)) {
+        return;
       }
-      new Set(drawn.flatMap(nestedIn)).forEach((nested) => enter(nested, scope));
+      blind.add(from);
+      if (resourcesOf(dict)) {
+        unreadable.add(dict);
+        categories(dict).forEach((category) => category.values().forEach((value) => draw(value, from)));
+      }
+      drawers.forEach((drawer) => steps.push(() => keepAll(drawer, from)));
+    };
+
+    const enter = (content: Content, drawers: PDFDict[]) => {
+      const { dict } = content;
+      const isNew = !nodes.has(dict);
+      const node = nodeOf(dict);
+      for (const drawer of drawers.filter((each) => !node.drawers.has(each))) {
+        node.drawers.add(drawer);
+        node.missing.forEach((request) => steps.push(() => ask(drawer, request)));
+        node.blind.forEach((from) => steps.push(() => keepAll(drawer, from)));
+      }
+      if (!isNew) {
+        return;
+      }
+      trimLater(dict);
+      const names = namesOf(content);
+      if (!names) {
+        steps.push(() => keepAll(dict, dict));
+      }
+      for (const category of CATEGORIES) {
+        const known = [...(names ?? [])].filter((name) => listed.get(category)!.has(name));
+        known.forEach((name) => steps.push(() => ask(dict, { category, name, from: dict })));
+      }
+      if (inAppearance && used.has(dict)) {
+        steps.push(() => keepUndrawn(dict).forEach((value) => draw(value, dict)));
+      }
+    };
+
+    start.forEach((content) => enter(content, drawnUnder));
+    while (steps.length) {
+      steps.pop()!();
     }
   };
 
