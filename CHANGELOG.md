@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Page edits work on PDFs that used to refuse them.** Some PDFs, including drawings marked up in other apps, leave out a small label that Clumsy relied on. They opened fine, but rotating, deleting, reordering, inserting, extracting, or combining pages failed, and so did Set Scale, Crop Pages, Page Labels, Overlay Drawings, Recognize Text, and Flatten Form. All of them now work on these files, password-protected ones included
+
 ## [0.34.1] - 2026-12-28
 
 ### Fixed
