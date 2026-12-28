@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.34.1] - 2026-12-28
+
 ### Fixed
 
 - **Deleted pages take their images with them.** In some PDFs every page points at one shared list of the file's images. Deleting or extracting pages from one of those could leave the removed pages' images inside the saved file, where someone with the right tool could find them. Now they're removed. Files you saved with an earlier version may still hold those images: to fix one, go back to the original and delete or extract the pages again. If Clumsy can't read part of a page that stayed, it tells you some images may remain
