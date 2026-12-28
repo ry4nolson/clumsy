@@ -33,7 +33,7 @@ The crop applies to the selected pages, or choose **All pages** to crop every pa
 
 A shipping label from a marketplace is the classic case: a 4 × 6 label sitting in the corner of a letter-size page. Open Crop Pages, choose **4 × 6 in label**, and click **Crop**. Printed on a 4 × 6 label printer, it comes out at full size, and the print panel opens on the 4 × 6 paper for you.
 
-> Cropping hides what's outside the box; it doesn't remove it. Someone with the right tool could still find it in the file. To get rid of something private, delete the page or cover it before you share.
+> Cropping hides what's outside the box; it doesn't remove it. Someone with the right tool could still find it in the file. Drawing a shape over something doesn't remove it either. To get rid of what you cropped away, crop first, then use **File > Export Pages as Images** and **File > New PDF from Images**. The new file holds only what was inside the box, as pictures, so you lose selectable text, links, and form fields.
 
 ## Insert and combine
 
@@ -59,11 +59,13 @@ Labels follow their pages. Move chapter 3 ahead of chapter 2 and each page keeps
 
 Every page edit can be undone with [[⌘Z]] and redone with [[⇧⌘Z]], going back 20 steps per document. Nothing touches the file on disk until you save.
 
-## Deleted means deleted
+## What deleting removes
 
-When you delete a page and save, Clumsy rewrites the file without it. The page's content, its links, its form fields, its comments, and any bookmarks that pointed at it all go. So do earlier versions of the document that some PDFs carry around inside them.
+When you delete a page and save, Clumsy rewrites the file without it. The page's text and images, its links, its form fields, its comments, and any bookmarks that pointed at it go with it. So do earlier versions of the document that some PDFs carry around inside them. Extracting pages works the same way: the new document leaves out what was on the others.
 
-That matters because people delete pages to remove things they don't want to share. A deleted page shouldn't be recoverable by someone curious with the right tool, and here it isn't.
+Images are the one thing to watch. Some PDFs share one list of images between all their pages, and Clumsy has to work out which ones the remaining pages still use. If it can't read part of a page that stayed, it keeps the images it isn't sure about and tells you **Images may remain**. In rare cases an image can stay behind without that message.
+
+> Sharing something sensitive? Use **File > Export Pages as Images** on the pages you're keeping, then **File > New PDF from Images**. The new file holds only pictures of those pages, so nothing from a deleted page can come along. You lose selectable text, links, and form fields.
 
 ## Protected and signed files
 

@@ -44,6 +44,7 @@ export type PageEditResult = {
   placeholder?: SignaturePlaceholder;
   fieldName?: string;
   removedSignatures?: number;
+  leftoverImages?: boolean;
 };
 
 export type PageEditFailure = { message: string; pageEdit: boolean };

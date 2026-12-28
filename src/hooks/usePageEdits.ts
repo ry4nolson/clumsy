@@ -7,8 +7,8 @@ import { openedFiles, pickImages, type OpenedFile } from "../lib/imageFiles";
 import { imagesIn, imagesToSource, markdownIn, pagesFrom, pdfsIn } from "../lib/imageImport";
 import { remapStops } from "../lib/navHistory";
 import { shareBudget, trimHistory, type Version } from "../lib/pageHistory";
-import { applyPageEditOffThread, combinePdfsOffThread, extractPagesOffThread, scanSignaturesOffThread, signaturesRemovedBy } from "../lib/pageEditWorker";
-import { pickPdfs, showError, type DropPoint, type DroppedFile, type PdfSource } from "../lib/platform";
+import { applyPageEditOffThread, combinePdfsOffThread, extractPagesOffThread, hasLeftoverImages, scanSignaturesOffThread, signaturesRemovedBy } from "../lib/pageEditWorker";
+import { pickPdfs, showError, showMessage, type DropPoint, type DroppedFile, type PdfSource } from "../lib/platform";
 import type { Protection } from "../lib/protection";
 import { intactSignatures, mayHaveSignatures, rewriteAction } from "../lib/signatureBytes";
 import { confirmSignatureRemoval } from "../lib/signatureWarning";
@@ -43,6 +43,14 @@ async function signaturesAtRisk(version: Version) {
 }
 
 const baseName = (name: string) => name.replace(/\.pdf$/i, "");
+
+const LEFTOVER_IMAGES = "Some images from the removed pages may still be in this file. Clumsy couldn't read part of a page that stayed.";
+
+const warnOfLeftovers = (bytes: Uint8Array) => {
+  if (hasLeftoverImages(bytes)) {
+    showMessage(LEFTOVER_IMAGES, "Images may remain");
+  }
+};
 
 const report = (error: unknown) => {
   if (!(error instanceof StaleEditError)) {
@@ -192,6 +200,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
     edits.undo = trimHistory([...edits.undo, { ...before, bytes: original }]);
     edits.redo = [];
     trimWindow();
+    warnOfLeftovers(bytes);
   };
 
   const editPages = useCallback(
@@ -419,6 +428,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
               const data = await extractPagesOffThread(current.bytes, pages, current.protection?.password);
               const name = `${baseName(tab.name)} (${pages.length === 1 ? "page" : "pages"} ${pageRanges(pages)}).pdf`;
               await openSource({ name, path: null, data }, { carriedChanges: true, protection: current.protection });
+              warnOfLeftovers(data);
             }
           }),
       };

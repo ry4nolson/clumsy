@@ -22,6 +22,14 @@ const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)$/;
 
 const regular = (byte: number) => !WHITESPACE.has(byte) && !DELIMITERS.has(byte);
 
+function endOfWord(bytes: Uint8Array, start: number) {
+  let end = start;
+  while (end < bytes.length && regular(bytes[end])) {
+    end += 1;
+  }
+  return end;
+}
+
 function skipString(bytes: Uint8Array, start: number) {
   let depth = 1;
   let at = start;
@@ -49,17 +57,22 @@ function skipInlineImage(bytes: Uint8Array, start: number) {
   return bytes.length;
 }
 
-const latin1 = new TextDecoder("latin1");
-
-const word = (bytes: Uint8Array, start: number, end: number) => latin1.decode(bytes.subarray(start, end));
+function word(bytes: Uint8Array, start: number, end: number) {
+  let text = "";
+  for (let at = start; at < end; at += 1) {
+    text += String.fromCharCode(bytes[at]);
+  }
+  return text;
+}
 
 const nameOf = (raw: string) => raw.replace(/#([0-9a-fA-F]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
 
-export function placementsIn(content: Uint8Array, base: Matrix = IDENTITY): Placement[] {
-  const placements: Placement[] = [];
-  const saved: Matrix[] = [];
-  let matrix = base;
-  let operands: Array<number | string | null> = [];
+type Operand = number | string | null;
+
+type OnOperator = (operator: string, operands: Operand[], end: number) => number | void;
+
+function scanContent(content: Uint8Array, onOperator: OnOperator) {
+  let operands: Operand[] = [];
   let at = 0;
   while (at < content.length) {
     const byte = content[at];
@@ -77,44 +90,68 @@ export function placementsIn(content: Uint8Array, base: Matrix = IDENTITY): Plac
       at = end < 0 ? content.length : end + 1;
       operands.push(null);
     } else if (byte === 0x2f) {
-      let end = at + 1;
-      while (end < content.length && regular(content[end])) {
-        end += 1;
-      }
+      const end = endOfWord(content, at + 1);
       operands.push(nameOf(word(content, at + 1, end)));
       at = end;
     } else if (DELIMITERS.has(byte)) {
       at += byte === content[at + 1] && (byte === 0x3c || byte === 0x3e) ? 2 : 1;
     } else {
-      let end = at;
-      while (end < content.length && regular(content[end])) {
-        end += 1;
-      }
+      const end = endOfWord(content, at);
       const token = word(content, at, end);
       at = end;
       if (NUMBER.test(token)) {
         operands.push(Number(token));
         continue;
       }
-      if (token === "q" && saved.length < MAX_DEPTH) {
-        saved.push(matrix);
-      } else if (token === "Q") {
-        matrix = saved.pop() ?? matrix;
-      } else if (token === "cm") {
-        const values = operands.slice(-6);
-        if (values.length === 6 && values.every((value) => typeof value === "number")) {
-          matrix = multiply(values as Matrix, matrix);
-        }
-      } else if (token === "Do") {
-        const name = operands.at(-1);
-        if (typeof name === "string") {
-          placements.push({ name, matrix });
-        }
-      } else if (token === "ID") {
-        at = skipInlineImage(content, at);
-      }
+      at = onOperator(token, operands, at) ?? (token === "ID" ? skipInlineImage(content, at) : at);
       operands = [];
     }
   }
+}
+
+export function placementsIn(content: Uint8Array, base: Matrix = IDENTITY): Placement[] {
+  const placements: Placement[] = [];
+  const saved: Matrix[] = [];
+  let matrix = base;
+  scanContent(content, (operator, operands) => {
+    if (operator === "q" && saved.length < MAX_DEPTH) {
+      saved.push(matrix);
+    } else if (operator === "Q") {
+      matrix = saved.pop() ?? matrix;
+    } else if (operator === "cm") {
+      const values = operands.slice(-6);
+      if (values.length === 6 && values.every((value) => typeof value === "number")) {
+        matrix = multiply(values as Matrix, matrix);
+      }
+    } else if (operator === "Do") {
+      const name = operands.at(-1);
+      if (typeof name === "string") {
+        placements.push({ name, matrix });
+      }
+    }
+  });
   return placements;
+}
+
+// Where an inline image ends is a guess, so everything after one counts, strings and image data included.
+function namesAfterInlineImage(content: Uint8Array, start: number, names: Set<string>) {
+  for (let slash = content.indexOf(0x2f, start); slash >= 0; slash = content.indexOf(0x2f, slash + 1)) {
+    names.add(nameOf(word(content, slash + 1, endOfWord(content, slash + 1))));
+  }
+}
+
+export function namesIn(content: Uint8Array): Set<string> {
+  const names = new Set<string>();
+  scanContent(content, (operator, operands, end) => {
+    for (const operand of operands) {
+      if (typeof operand === "string") {
+        names.add(operand);
+      }
+    }
+    if (operator === "ID") {
+      namesAfterInlineImage(content, end, names);
+      return content.length;
+    }
+  });
+  return names;
 }

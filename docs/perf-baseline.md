@@ -206,3 +206,16 @@ Still open:
 - Comparing two 1,200-page files still holds about 1.2 GB in WebKit, mostly the text of every page.
 - Closing a tab mid-drawing logs one unhandled rejection from pdf.js (see round 3).
 - Quick page edits on a 1,200-page file log "Unable to get page N to initialize viewer: Transport destroyed" for each page pdf.js hadn't set up before the version was replaced. pdf.js's own logging; the new version loads normally.
+
+## Trimming shared resources (2026-12-28)
+
+Deleting a page now gives every page that stays its own `/Resources` (`trimResources` in `src/lib/pdfResources.ts`). Deleting page 4, measured in Node:
+
+| File | Trimming | Whole edit |
+|---|---|---|
+| 1,200 pages sharing one dictionary of 1,200 images | 14–20 ms (the prototype took 5 s) | 273–290 ms |
+| text-1200 | 219 ms | 442 ms |
+| scanned-300 | 4 ms | 242 ms |
+| annotations-5000 | 18 ms | 201 ms |
+
+The cost is reading page content, so dense text is the slow case, not the size of the shared dictionary. In the worker (Chromium, dev server), deleting from the shared file took 1.18–1.19 s against 1.14–1.16 s for a rotate, which trims nothing; nearly all of both is the dev server loading the worker's modules.
