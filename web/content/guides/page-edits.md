@@ -33,7 +33,7 @@ The crop applies to the selected pages, or choose **All pages** to crop every pa
 
 A shipping label from a marketplace is the classic case: a 4 × 6 label sitting in the corner of a letter-size page. Open Crop Pages, choose **4 × 6 in label**, and click **Crop**. Printed on a 4 × 6 label printer, it comes out at full size, and the print panel opens on the 4 × 6 paper for you.
 
-> Cropping hides what's outside the box; it doesn't remove it. Someone with the right tool could still find it in the file. To get rid of something private, delete the page or cover it before you share.
+> Cropping hides what's outside the box; it doesn't remove it. Someone with the right tool could still find it in the file. Drawing a shape over something doesn't remove it either. To get rid of what you cropped away, crop first, then use **File > Export Pages as Images** and **File > New PDF from Images**. The new file holds only what was inside the box, as pictures, so you lose selectable text, links, and form fields.
 
 ## Insert and combine
 
