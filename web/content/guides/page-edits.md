@@ -59,11 +59,13 @@ Labels follow their pages. Move chapter 3 ahead of chapter 2 and each page keeps
 
 Every page edit can be undone with [[⌘Z]] and redone with [[⇧⌘Z]], going back 20 steps per document. Nothing touches the file on disk until you save.
 
-## Deleted means deleted
+## What deleting removes
 
-When you delete a page and save, Clumsy rewrites the file without it. The page's content, its links, its form fields, its comments, and any bookmarks that pointed at it all go. So do earlier versions of the document that some PDFs carry around inside them.
+When you delete a page and save, Clumsy rewrites the file without it. The page's text and images, its links, its form fields, its comments, and any bookmarks that pointed at it go with it. So do earlier versions of the document that some PDFs carry around inside them. Extracting pages works the same way: the new document leaves out what was on the others.
 
-That matters because people delete pages to remove things they don't want to share. A deleted page shouldn't be recoverable by someone curious with the right tool, and here it isn't.
+Images are the one thing to watch. Some PDFs share one list of images between all their pages, and Clumsy has to work out which ones the remaining pages still use. If it can't read part of a page that stayed, it keeps the images it isn't sure about and tells you **Images may remain**. In rare cases an image can stay behind without that message.
+
+> Sharing something sensitive? Use **File > Export Pages as Images** on the pages you're keeping, then **File > New PDF from Images**. The new file holds only pictures of those pages, so nothing from a deleted page can come along. You lose selectable text, links, and form fields.
 
 ## Protected and signed files
 
