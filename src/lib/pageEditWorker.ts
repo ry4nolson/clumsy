@@ -88,7 +88,7 @@ export async function writeAnnotationsOffThread(bytes: Uint8Array, notes: Sticky
 
 export async function readMarkupOffThread(bytes: Uint8Array, password?: string, known: string[] = []) {
   const result = await runInWorker(spawn, { op: "readMarkup", bytes, password, known });
-  return { markup: result.markup ?? [], subjects: result.subjects ?? {}, stamps: result.stamps ?? [] };
+  return { markup: result.markup ?? [], measured: result.measured ?? [], drawnTextBoxes: result.drawnTextBoxes ?? [], subjects: result.subjects ?? {}, stamps: result.stamps ?? [] };
 }
 
 export const readScalesOffThread = async (bytes: Uint8Array, password?: string) => (await runInWorker(spawn, { op: "readScales", bytes, password })).scales ?? [];

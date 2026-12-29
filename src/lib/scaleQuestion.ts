@@ -1,5 +1,6 @@
-import { SET_SCALE_EVENT } from "./measure";
 import type { MarkupStore } from "./markupStore";
+
+export const SET_SCALE_EVENT = "clumsy-set-scale";
 
 type QuestionDeps = {
   store: MarkupStore;

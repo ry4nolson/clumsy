@@ -2,7 +2,8 @@ import { EncryptedPDFError, PDFArray, PDFDict, PDFHexString, PDFName, PDFNumber,
 import { registerStamps, type CustomStamp } from "./customStamps";
 import { embedStampImages } from "./customStampPdf";
 import type { Markup } from "./markup";
-import { applyMarkup, refFromId, removeAnnotation } from "./markupPdf";
+import { removeAnnotation } from "./annotationRemoval";
+import { applyMarkup, refFromId } from "./markupPdf";
 import type { StickyNote } from "./notes";
 import { installDecryptedStrings, loadDecrypting } from "./pdfDecrypt";
 import { scanDocument } from "./pdfSignatures";

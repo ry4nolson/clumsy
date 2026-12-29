@@ -399,6 +399,17 @@ describe("markup", () => {
     expectIn(methodSource(display, "AnnotationLayer", "#setAnnotationCanvasMap"), "layer.querySelector(`[data-annotation-id=\"${id}\"]`)");
   });
 
+  it("keeps protected text boxes out of the Text tool and lets the overlay redraw them", () => {
+    const freeText = classSource(worker, "FreeTextAnnotation");
+    expectIn(freeText, "this.data.isEditable = !this.data.noHTML;");
+    expectIn(worker, "this.data.it = it.name;");
+    expectIn(classSource(worker, "Annotation"), "return isEditing ? !this.data.isEditable : !modifiedIds?.has(this.data.id);");
+    expectIn(worker, "opList.addOp(OPS.beginAnnotation, [this.data.id, ");
+    expectIn(worker, "opList.addOp(OPS.beginAnnotation, [id, ");
+    expectIn(methodSource(viewer, "PDFPageView", "_getRenderingContext"), "isEditing: ");
+    expectIn(display, "if (!operationsFilter || operationsFilter(i, operatorList)) {");
+  });
+
   it("gives text layer spans their angle in unrotated page space as --rotate", () => {
     expectIn(display, "this.#transform = [1, 0, 0, -1, -pageX, pageY + pageHeight];");
     expectIn(display, "textDivProperties.angle = angle * (180 / Math.PI);");

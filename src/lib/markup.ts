@@ -42,8 +42,12 @@ export type Markup = {
   deleted: boolean;
   subject?: string | null;
   author?: string | null;
+  comment?: string | null;
 };
 
+export const CALLOUT_INTENT = "FreeTextCallout";
+
+const FREETEXT = 3;
 const LINE = 4;
 const SQUARE = 5;
 const CIRCLE = 6;
@@ -73,11 +77,16 @@ export const isClaimableMeasure = (annotation: AnnotationInfo) => !!annotation.i
 
 export const isStamp = (annotation: AnnotationInfo) => annotation.annotationType === STAMP;
 
+export const isTextBox = (annotation: AnnotationInfo) => annotation.annotationType === FREETEXT;
+
+export const isCallout = (annotation: AnnotationInfo) => isTextBox(annotation) && annotation.it === CALLOUT_INTENT;
+
 export const mayBeMarkup = (annotation: AnnotationInfo) => isClaimedShape(annotation) || isClaimableMeasure(annotation) || (isStamp(annotation) && !annotation.inReplyTo);
 
 export const isMeasureKind = (kind: MarkupKind): kind is MeasureKind => measureKinds.includes(kind as MeasureKind);
 export const isClosedKind = (kind: MarkupKind) => kind === "measure-area" || kind === "measure-volume";
-export const isVertexKind = (kind: MarkupKind) => kind === "measure-path" || kind === "measure-angle" || isClosedKind(kind);
+export const isOpenKind = (kind: MarkupKind) => kind === "measure-path" || kind === "measure-angle";
+export const isVertexKind = (kind: MarkupKind) => isOpenKind(kind) || isClosedKind(kind);
 export const isLineKind = (kind: MarkupKind) => kind === "line" || kind === "arrow" || kind === "measure-length";
 export const isTextKind = (kind: MarkupKind): kind is TextMarkupKind => kind === "underline" || kind === "strikeout";
 export const isBoxKind = (kind: MarkupKind) => kind === "rectangle" || kind === "ellipse" || kind === "cloud" || kind === "stamp";

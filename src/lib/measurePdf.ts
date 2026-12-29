@@ -1,13 +1,14 @@
 import { PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFString, type PDFContext, type PDFObject } from "@cantoo/pdf-lib";
+import { contentsWith } from "./measureComment";
 import { areaPlaces, decimalPrecisions, defaultFormat, fractionPrecisions, isFractional, volumeUnits, type LengthUnit, type MeasureFormat, type MeasureKind, type MeasureScale, type VolumeSettings, type VolumeUnit } from "./measure";
 
 export type FormatDisplay = "D" | "F" | "R" | "T";
 export type NumberFormat = { unit: string; factor: number; display: FormatDisplay; denominator: number };
 export type MeasureFormats = { ratio: string; x: NumberFormat[]; d: NumberFormat[]; a: NumberFormat[] };
 export type Viewport = { box: number[]; name: string | null; scale: MeasureScale | null; format: MeasureFormat | null };
-export type Measurement = { kind: MeasureKind; points: number[]; leadered: boolean; scale: MeasureScale | null; format: MeasureFormat | null; caption: string | null; volume: VolumeSettings | null };
+export type Measurement = { kind: MeasureKind; points: number[]; leadered: boolean; segmented: boolean; scale: MeasureScale | null; format: MeasureFormat | null; caption: string | null; volume: VolumeSettings | null };
 export type PageScale = { scale: MeasureScale; format: MeasureFormat };
-export type MeasureKeys = { kind: MeasureKind; points: number[]; scale: MeasureScale; format: MeasureFormat; caption: string; volume?: VolumeSettings };
+export type MeasureKeys = { kind: MeasureKind; points: number[]; scale: MeasureScale; format: MeasureFormat; caption: string; comment?: string | null; volume?: VolumeSettings };
 
 const DEPTH_KEY = PDFName.of("ClumsyDepth");
 const VOLUME_UNIT_KEY = PDFName.of("ClumsyVolumeUnit");
@@ -142,7 +143,12 @@ export function scaleFromMeasure(measure: PDFDict | undefined): MeasureScale | n
 
 const nearest = (value: number, choices: number[]) => choices.reduce((best, choice) => (Math.abs(choice - value) < Math.abs(best - value) ? choice : best));
 
-const fractionOf = (format: NumberFormat) => (format.display === "F" ? nearest(format.denominator, fractionPrecisions) : fractionPrecisions[0]);
+const fractionOf = ({ display, denominator }: NumberFormat) => {
+  if (display === "R" || display === "T" || denominator <= 1) {
+    return 1;
+  }
+  return display === "F" ? nearest(denominator, fractionPrecisions) : fractionPrecisions[0];
+};
 
 const decimalsOf = (format: NumberFormat) =>
   format.display === "D" && format.denominator > 0 ? nearest(Math.log10(format.denominator), decimalPrecisions) : format.display === "F" ? decimalPrecisions.at(-1)! : 0;
@@ -163,18 +169,28 @@ export function formatFromMeasure(measure: PDFDict | undefined): MeasureFormat |
 
 const normalized = ([x1, y1, x2, y2]: number[]) => [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)];
 
+function viewportOf(dict: PDFObject | undefined): Viewport | null {
+  const box = dict instanceof PDFDict ? numbersOf(dict.lookupMaybe(name("BBox"), PDFArray)) : null;
+  if (!(dict instanceof PDFDict) || box?.length !== 4) {
+    return null;
+  }
+  const measure = dict.lookupMaybe(name("Measure"), PDFDict);
+  const scale = scaleFromMeasure(measure);
+  return { box: normalized(box), name: textOf(dict.lookup(name("Name"))), scale, format: scale && formatFromMeasure(measure) };
+}
+
 export function viewportsOf(page: PDFDict): Viewport[] {
-  const array = page.lookupMaybe(name("VP"), PDFArray);
+  const array = page.lookup(name("VP"));
   const viewports: Viewport[] = [];
-  for (let index = 0; index < (array?.size() ?? 0); index++) {
-    const dict = array!.lookupMaybe(index, PDFDict);
-    const box = numbersOf(dict?.lookupMaybe(name("BBox"), PDFArray));
-    if (!dict || box?.length !== 4) {
+  for (let index = 0; array instanceof PDFArray && index < array.size(); index++) {
+    try {
+      const viewport = viewportOf(array.lookup(index));
+      if (viewport) {
+        viewports.push(viewport);
+      }
+    } catch {
       continue;
     }
-    const measure = dict.lookupMaybe(name("Measure"), PDFDict);
-    const scale = scaleFromMeasure(measure);
-    viewports.push({ box: normalized(box), name: textOf(dict.lookup(name("Name"))), scale, format: scale && formatFromMeasure(measure) });
   }
   return viewports;
 }
@@ -262,13 +278,17 @@ export function measurementFromDict(dict: PDFDict): Measurement | null {
   }
   const measure = dict.lookupMaybe(name("Measure"), PDFDict);
   const scale = scaleFromMeasure(measure);
-  return { kind, points, leadered: isLength && hasLeader(dict), scale, format: scale && formatFromMeasure(measure), caption: textOf(dict.lookup(name("Contents"))), volume };
+  return { kind, points, leadered: isLength && hasLeader(dict), segmented: kind === "measure-path" && dict.lookup(name("AlignOnSegment")) === PDFBool.True, scale, format: scale && formatFromMeasure(measure), caption: textOf(dict.lookup(name("Contents"))), volume };
 }
 
-export function setMeasureKeys(context: PDFContext, dict: PDFDict, { kind, points, scale, format, caption, volume }: MeasureKeys) {
+export function setMeasureKeys(context: PDFContext, dict: PDFDict, { kind, points, scale, format, caption, comment, volume }: MeasureKeys) {
   dict.set(name("IT"), name(measureIntents[kind].intent));
   dict.set(name("Measure"), measureDict(context, scale, format));
-  dict.set(name("Contents"), PDFHexString.fromText(caption));
+  const contents = dict.lookup(name("Contents"));
+  if (textOf(contents)?.trim()) {
+    dict.delete(name("RC"));
+  }
+  dict.set(name("Contents"), PDFHexString.fromText(contentsWith(comment, caption)));
   const coordinates = context.obj(points.map(round));
   if (kind === "measure-length") {
     dict.set(name("L"), coordinates);

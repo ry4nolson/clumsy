@@ -29,8 +29,10 @@ export const lengthUnits: LengthUnit[] = ["ft-in", "ft", "in", "m", "mm"];
 
 export const isFractional = (unit: LengthUnit) => unit === "ft-in" || unit === "in";
 
-export const fractionPrecisions = [16, 8, 4];
+export const fractionPrecisions = [16, 8, 4, 2, 1];
 export const decimalPrecisions = [0, 1, 2];
+
+export const finestFormat = (format: MeasureFormat): MeasureFormat => (isFractional(format.unit) ? { ...format, precision: fractionPrecisions[0] } : format);
 
 export const defaultFormat: MeasureFormat = { unit: "ft-in", precision: 16 };
 
@@ -212,7 +214,7 @@ export function depthText(inches: number, format: MeasureFormat) {
   if (format.unit === "ft") {
     return `${plain(inches / 12, 3)} ft`;
   }
-  return formatInches(inches, { unit: format.unit === "ft-in" && inches >= 12 ? "ft-in" : "in", precision: format.precision });
+  return formatInches(inches, { unit: format.unit === "ft-in" && inches >= 12 ? "ft-in" : "in", precision: fractionPrecisions[0] });
 }
 
 export function angleOf(points: number[]) {
@@ -270,7 +272,7 @@ export function scaleFromCalibration(points: number, inches: number, format: Mea
   if (unitIsMetric(format.unit)) {
     return { label: `1:${Number(ratio.toPrecision(4))}`, inchesPerPoint };
   }
-  return { label: `1" = ${formatInches(ratio, format)}`, inchesPerPoint };
+  return { label: `1" = ${formatInches(ratio, finestFormat(format))}`, inchesPerPoint };
 }
 
 export const unitIsMetric = (unit: LengthUnit) => unit === "m" || unit === "mm";
@@ -494,5 +496,3 @@ function findLabelPoint(vertices: number[], precision: number): number[] {
   }
   return [best.x, best.y];
 }
-
-export const SET_SCALE_EVENT = "clumsy-set-scale";

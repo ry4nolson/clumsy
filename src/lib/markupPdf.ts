@@ -1,16 +1,20 @@
 import { PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString, type PDFContext, type PDFDocument, type PDFObject } from "@cantoo/pdf-lib";
-import { STAMP_NAME_PREFIX, isLineKind, isMeasureKind, isTextKind, isVertexKind, kindLabels, pointsBox, quadsBox, type Markup, type MarkupKind, type MeasureSettings } from "./markup";
+import { STAMP_NAME_PREFIX, isLineKind, isMeasureKind, isOpenKind, isTextKind, isVertexKind, kindLabels, pointsBox, quadsBox, type Markup, type MarkupKind, type MeasureSettings } from "./markup";
 import { STAMP_IMAGE_KEY, setStampKeys } from "./customStampPdf";
+import { removeAnnotation } from "./annotationRemoval";
 import { addAppearance, fontDict, winAnsiSafe, type AppearanceFonts } from "./markupAppearance";
 import { defaultFormat, fullSize } from "./measure";
 import { captionText, measurePoints, settingsOf } from "./measureMarkup";
+import { commentIn } from "./measureComment";
 import { measureIntents, measurementFromDict, setMeasureKeys, viewportAt, viewportsOf, type Viewport } from "./measurePdf";
 import { boxFromRect, orientedQuads, outerRect, outsetOf, shapeRect } from "./markupShapes";
 import { pageLeafRefs } from "./pdfStructure";
 import { stampDesign, stampLabel } from "./stampSymbols";
+import { hasDrawnTextBox } from "./textBoxLook";
 
 const PRINT = 4;
-const SKIPPED_FLAGS = 2 | 32 | 64 | 128;
+const UNSEEN_FLAGS = 2 | 32;
+const SKIPPED_FLAGS = UNSEEN_FLAGS | 64 | 128;
 const DATE_KEY = PDFName.of("ClumsyDate");
 const FILL_ALPHA_KEY = PDFName.of("ClumsyFillAlpha");
 
@@ -46,7 +50,7 @@ function borderStyle(context: PDFContext, markup: Markup, existing?: PDFDict) {
 function setGeometry(context: PDFContext, dict: PDFDict, markup: Markup, rect: number[]) {
   dict.set(name("Rect"), numbers(context, rect));
   if (isMeasureKind(markup.kind)) {
-    setMeasureKeys(context, dict, { kind: markup.kind, points: measurePoints(markup), ...settingsOf(markup), caption: captionText(markup) });
+    setMeasureKeys(context, dict, { kind: markup.kind, points: measurePoints(markup), ...settingsOf(markup), caption: captionText(markup), comment: markup.comment });
   } else if (isLineKind(markup.kind) && markup.line) {
     dict.set(name("L"), numbers(context, markup.line));
   } else if (isTextKind(markup.kind) && markup.quads) {
@@ -60,10 +64,12 @@ function setGeometry(context: PDFContext, dict: PDFDict, markup: Markup, rect: n
 function setStyle(context: PDFContext, dict: PDFDict, markup: Markup) {
   dict.set(name("C"), numbers(context, markup.color));
   dict.set(name("CA"), PDFNumber.of(round(markup.opacity)));
-  if (markup.fill) {
-    dict.set(name("IC"), numbers(context, markup.fill));
-  } else if (!isLineKind(markup.kind)) {
-    dict.delete(name("IC"));
+  if (!isOpenKind(markup.kind)) {
+    if (markup.fill) {
+      dict.set(name("IC"), numbers(context, markup.fill));
+    } else if (!isLineKind(markup.kind)) {
+      dict.delete(name("IC"));
+    }
   }
   if (markup.fill && markup.fillAlpha < 1 && !isLineKind(markup.kind)) {
     dict.set(FILL_ALPHA_KEY, PDFNumber.of(round(markup.fillAlpha)));
@@ -182,36 +188,6 @@ function updateMarkup(writer: Writer, dict: PDFDict, markup: Markup) {
   }
 }
 
-export function removeAnnotation(context: PDFContext, page: PDFDict, ref: PDFRef, dict: PDFDict) {
-  const gone = new Set<PDFRef>([ref]);
-  const annots = page.lookupMaybe(name("Annots"), PDFArray);
-  const entries = (annots?.asArray() ?? []).map((entry) => [entry, entry instanceof PDFRef ? context.lookupMaybe(entry, PDFDict) : undefined] as const);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const [entry, annotation] of entries) {
-      const parent = annotation?.get(name("IRT"));
-      if (entry instanceof PDFRef && !gone.has(entry) && parent instanceof PDFRef && gone.has(parent)) {
-        gone.add(entry);
-        grew = true;
-      }
-    }
-  }
-  for (const doomed of [...gone]) {
-    const popup = (doomed === ref ? dict : context.lookupMaybe(doomed, PDFDict))?.get(name("Popup"));
-    if (popup instanceof PDFRef) {
-      gone.add(popup);
-    }
-  }
-  for (let index = (annots?.size() ?? 0) - 1; index >= 0; index--) {
-    const entry = annots!.get(index);
-    if (entry instanceof PDFRef && gone.has(entry)) {
-      annots!.remove(index);
-    }
-  }
-  gone.forEach((doomed) => context.delete(doomed));
-}
-
 export function applyMarkup(doc: PDFDocument, markup: Markup[], pages = pageLeafRefs(doc), images = new Map<string, PDFRef>()) {
   const { context } = doc;
   let boldRef: PDFRef | null = null;
@@ -269,10 +245,10 @@ function borderOf(dict: PDFDict) {
   return { width: transparent ? 0 : width, dash };
 }
 
-function kindOf(dict: PDFDict): MarkupKind | null {
+function kindOf(dict: PDFDict, readOnly: boolean): MarkupKind | null {
   const measurement = measurementFromDict(dict);
   if (measurement) {
-    return measurement.leadered ? null : measurement.kind;
+    return measurement.leadered || (measurement.segmented && !readOnly) ? null : measurement.kind;
   }
   const subtype = dict.lookupMaybe(name("Subtype"), PDFName)?.decodeText();
   switch (subtype) {
@@ -304,7 +280,7 @@ const isMeasurement = (dict: PDFDict) =>
   !!dict.lookupMaybe(name("LL"), PDFNumber)?.asNumber() ||
   !!dict.lookupMaybe(name("LLO"), PDFNumber)?.asNumber();
 
-type ReadOptions = { anyFlags?: boolean; pageRotation?: number; viewports?: () => Viewport[] };
+type ReadOptions = { anyFlags?: boolean; readOnly?: boolean; pageRotation?: number; viewports?: () => Viewport[] };
 
 function measureOf(dict: PDFDict, points: number[], viewports?: () => Viewport[]): MeasureSettings | null {
   const own = measurementFromDict(dict);
@@ -316,8 +292,8 @@ function measureOf(dict: PDFDict, points: number[], viewports?: () => Viewport[]
   return own?.volume ? { scale: fullSize, format: defaultFormat, ...volume } : null;
 }
 
-export function markupFromDict(dict: PDFDict, id: string, pageIndex: number, { anyFlags = false, pageRotation = 0, viewports }: ReadOptions = {}): Markup | null {
-  const kind = kindOf(dict);
+export function markupFromDict(dict: PDFDict, id: string, pageIndex: number, { anyFlags = false, readOnly = false, pageRotation = 0, viewports }: ReadOptions = {}): Markup | null {
+  const kind = kindOf(dict, readOnly);
   const rect = rectOf(dict);
   const flags = dict.lookupMaybe(name("F"), PDFNumber)?.asNumber() ?? 0;
   if (!kind || !rect || dict.has(name("IRT")) || (!anyFlags && flags & SKIPPED_FLAGS) || (isLineKind(kind) && !isMeasureKind(kind) && isMeasurement(dict))) {
@@ -340,7 +316,7 @@ export function markupFromDict(dict: PDFDict, id: string, pageIndex: number, { a
         ? pointsBox(vertices)
         : boxFromRect(kind, rect, width, inner?.length === 4 ? inner : null);
   const stampName = kind === "stamp" ? dict.lookupMaybe(name("Name"), PDFName)!.decodeText().slice(STAMP_NAME_PREFIX.length) : null;
-  return {
+  const markup: Markup = {
     id,
     pageIndex,
     kind,
@@ -350,7 +326,7 @@ export function markupFromDict(dict: PDFDict, id: string, pageIndex: number, { a
     vertices,
     measure: isMeasureKind(kind) ? measureOf(dict, line ?? vertices ?? [], viewports) : null,
     color: rgbOf(dict.lookupMaybe(name("C"), PDFArray)) ?? [0, 0, 0],
-    fill: rgbOf(dict.lookupMaybe(name("IC"), PDFArray)),
+    fill: isOpenKind(kind) ? null : rgbOf(dict.lookupMaybe(name("IC"), PDFArray)),
     fillAlpha: dict.lookupMaybe(FILL_ALPHA_KEY, PDFNumber)?.asNumber() ?? 1,
     width: kind === "stamp" ? 0 : width,
     opacity: dict.lookupMaybe(name("CA"), PDFNumber)?.asNumber() ?? 1,
@@ -364,6 +340,7 @@ export function markupFromDict(dict: PDFDict, id: string, pageIndex: number, { a
     deleted: false,
     subject: textOf(dict.get(name("Subj"))),
   };
+  return isMeasureKind(kind) ? { ...markup, comment: commentIn(textOf(dict.lookup(name("Contents"))), kind, captionText(markup)) } : markup;
 }
 
 function rotationOf(page: PDFDict) {
@@ -378,37 +355,75 @@ function rotationOf(page: PDFDict) {
   return 0;
 }
 
-export function readSubjects(doc: PDFDocument): Record<string, string> {
+function attempt<T>(read: () => T): T | null {
+  try {
+    return read();
+  } catch {
+    return null;
+  }
+}
+
+function eachAnnotation(doc: PDFDocument, read: (dict: PDFDict, id: string, pageIndex: number, page: PDFDict) => void) {
   const { context } = doc;
-  const subjects: Record<string, string> = {};
-  for (const pageRef of pageLeafRefs(doc)) {
-    const annots = context.lookupMaybe(pageRef, PDFDict)?.lookupMaybe(name("Annots"), PDFArray);
-    for (const entry of annots?.asArray() ?? []) {
-      const subject = entry instanceof PDFRef ? textOf(context.lookupMaybe(entry, PDFDict)?.get(name("Subj"))) : null;
-      if (subject) {
-        subjects[idOfRef(entry as PDFRef)] = subject;
+  pageLeafRefs(doc).forEach((pageRef, pageIndex) => {
+    const page = context.lookup(pageRef);
+    const annots = page instanceof PDFDict ? page.lookup(name("Annots")) : undefined;
+    if (!(page instanceof PDFDict) || !(annots instanceof PDFArray)) {
+      return;
+    }
+    for (const entry of annots.asArray()) {
+      const dict = entry instanceof PDFRef ? context.lookup(entry) : undefined;
+      if (entry instanceof PDFRef && dict instanceof PDFDict) {
+        attempt(() => read(dict, idOfRef(entry), pageIndex, page));
       }
     }
-  }
+  });
+}
+
+export function readSubjects(doc: PDFDocument): Record<string, string> {
+  const subjects: Record<string, string> = {};
+  eachAnnotation(doc, (dict, id) => {
+    const subject = textOf(dict.get(name("Subj")));
+    if (subject) {
+      subjects[id] = subject;
+    }
+  });
   return subjects;
 }
 
-export function readMarkup(doc: PDFDocument): Markup[] {
-  const { context } = doc;
-  const found: Markup[] = [];
-  pageLeafRefs(doc).forEach((pageRef, pageIndex) => {
-    const page = context.lookupMaybe(pageRef, PDFDict);
-    const annots = page?.lookupMaybe(name("Annots"), PDFArray);
-    const pageRotation = page ? rotationOf(page) : 0;
-    let pageViewports: Viewport[] | null = null;
-    const viewports = () => (pageViewports ??= page ? viewportsOf(page) : []);
-    for (const entry of annots?.asArray() ?? []) {
-      const dict = entry instanceof PDFRef ? context.lookupMaybe(entry, PDFDict) : undefined;
-      const markup = dict && markupFromDict(dict, idOfRef(entry as PDFRef), pageIndex, { pageRotation, viewports });
-      if (markup) {
-        found.push(markup);
+export type FileAnnotations = { markup: Markup[]; measured: Markup[]; drawnTextBoxes: string[] };
+
+export function readAnnotations(doc: PDFDocument): FileAnnotations {
+  const found: FileAnnotations = { markup: [], measured: [], drawnTextBoxes: [] };
+  const pages = new Map<PDFDict, { pageRotation: number; viewports: () => Viewport[] }>();
+  const pageOptions = (page: PDFDict) => {
+    let known = pages.get(page);
+    if (!known) {
+      let viewports: Viewport[] | null = null;
+      known = { pageRotation: attempt(() => rotationOf(page)) ?? 0, viewports: () => (viewports ??= viewportsOf(page)) };
+      pages.set(page, known);
+    }
+    return known;
+  };
+  eachAnnotation(doc, (dict, id, pageIndex, page) => {
+    if (hasDrawnTextBox(dict)) {
+      found.drawnTextBoxes.push(id);
+      return;
+    }
+    const options = pageOptions(page);
+    const markup = markupFromDict(dict, id, pageIndex, options);
+    if (markup) {
+      found.markup.push(markup);
+      return;
+    }
+    if (measurementFromDict(dict)?.segmented && !((dict.lookupMaybe(name("F"), PDFNumber)?.asNumber() ?? 0) & UNSEEN_FLAGS)) {
+      const measured = markupFromDict(dict, id, pageIndex, { ...options, anyFlags: true, readOnly: true });
+      if (measured) {
+        found.measured.push(measured);
       }
     }
   });
   return found;
 }
+
+export const readMarkup = (doc: PDFDocument): Markup[] => readAnnotations(doc).markup;

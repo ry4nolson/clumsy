@@ -207,7 +207,7 @@ describe("measurements from other apps", () => {
     const saved = await writeAnnotations(bytes, [], [moved]);
     const doc = await PDFDocument.load(saved);
     const dict = doc.context.lookup(bare as PDFRef, PDFDict);
-    expect(textOf(dict, "Contents")).toBe("246.91 sq ft");
+    expect(textOf(dict, "Contents")).toBe("old\r246.91 sq ft");
     expect(textOf(dict, "T")).toBe("Estimator");
     expect(nums(dict, "Vertices")).toEqual([100, 100, 300, 100, 300, 200, 100, 200]);
     expect(dict.has(PDFName.of("Measure"))).toBe(true);

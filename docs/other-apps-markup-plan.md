@@ -54,6 +54,14 @@ Three real takeoffs, each with the count export that went with it. B's export ma
 
 ## Phase 1: stop losing people's work
 
+**Built 2026-12-28.** Row 11 shipped first, by itself. Notes from building the rest, all checked with small generated PDFs and not yet with the real takeoffs:
+
+- Row 4 reproduced in the app. Plain boxes with a border or fill lose their look too, so they're protected the same way as callouts. Neither can be edited or deleted in Clumsy.
+- Turning `isEditable` off isn't enough. pdf.js's worker still leaves those boxes off the page while any tool is on, so `textBoxOverlay.ts` draws them.
+- The `measured` result from phase 2 exists now, with only the polylengths in it. Phase 2 adds grouped, locked, and leadered measurements to it.
+- Changing a text box's comment through its popup made Save fail. Those boxes no longer offer Edit or Remove.
+- Arrowheads on ordinary polylengths still aren't redrawn after a move.
+
 **Page edits on these files (11).** Ship this first, by itself. pdf-lib only makes a `PDFCatalog` when the catalog says `/Type /Catalog`. After loading in `loadCapturing` (`pdfDecrypt.ts`), if the catalog is a plain `PDFDict`, rebuild it with `PDFCatalog.fromMapWithContext`, set `/Type`, assign it to the root ref, and put it on `doc.catalog`. Prototyped: every failing edit then worked on all three samples, and the 1,570 existing tests still passed. Check the other `PDFDocument.load` calls too (`pdfSignWrite.ts`, `pdfTitle.ts`, `loadForNotes`). The fixture is a small generated PDF with the `/Type` left out.
 
 **Polylengths (12).** `/IC` on a `/PolyLine` is the color of its line endings, not a fill. Don't read it as one for paths and angles, and don't draw or remove it. A rewrite also drops the value drawn on each segment, so polylengths with `/AlignOnSegment true` are read-only until Clumsy can draw those (decided 2026-12-28). They still have to be listed and totaled, so give them a read-only value the way phase 2 does for leadered lengths, in the same change.
@@ -129,8 +137,8 @@ One per row in the table, each written to fail on today's code first. Also:
 
 ## Decisions for Ryan
 
-1. **Deleting a group's lead: keep the rest grouped, or ungroup them?** Lean: keep them grouped under a new lead.
+1. **Deleting a group's lead: keep the rest grouped, or ungroup them?** Built that way. Lean: keep them grouped under a new lead.
 2. **Show locked and grouped measurements in the totals without marking them?** Lean: yes. They're real quantities. A small lock on the row is enough to explain why they can't be edited.
-3. **Callouts read-only for now?** Lean: yes. Losing the arrow is worse than not being able to edit the text.
+3. **Callouts read-only for now?** Built that way. Lean: yes. Losing the arrow is worse than not being able to edit the text.
 4. **One PR or three?** Lean: one per phase, with phase 1 shipping without waiting for more sample files, and row 11 going out ahead of it.
 5. **Polylengths with a value on every segment: draw them or make them read-only?** Decided 2026-12-28: read-only.
