@@ -15,7 +15,7 @@ export function decodeText(bytes: Uint8Array): DecodedText {
   const body = bom ? raw.slice(1) : raw;
   const crlf = body.match(/\r\n/g)?.length ?? 0;
   const lf = (body.match(/\n/g)?.length ?? 0) - crlf;
-  return { text: body.replace(/\r\n/g, "\n"), format: { bom, eol: crlf > lf ? "\r\n" : "\n" } };
+  return { text: body.replace(/\r\n?/g, "\n"), format: { bom, eol: crlf > lf ? "\r\n" : "\n" } };
 }
 
 export function encodeText(text: string, format: TextFormat) {

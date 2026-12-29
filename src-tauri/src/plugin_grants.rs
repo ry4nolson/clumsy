@@ -83,7 +83,15 @@ pub fn install_prompt(plugin: &Summary, installed: Option<&Summary>) -> String {
         ),
         Some(current) => {
             let added = new_lines(current, plugin);
-            let change = if added.is_empty() { "It asks for nothing new.".to_string() } else { format!("This version also asks to:\n{}", bullets(&added)) };
+            let resigned = sign_in_line(plugin).filter(|line| plugin.auth != current.auth && !added.contains(line));
+            let mut changes = Vec::new();
+            if !added.is_empty() {
+                changes.push(format!("This version also asks to:\n{}", bullets(&added)));
+            }
+            if let Some(line) = resigned {
+                changes.push(format!("It changed how it signs in and asks again to:\n{}", bullets(&[line])));
+            }
+            let change = if changes.is_empty() { "It asks for nothing new.".to_string() } else { changes.join("\n\n") };
             let versions = if current.version == plugin.version { format!("Replace “{}” {} with this copy?", plugin.name, plugin.version) } else { format!("Update “{}” from {} to {}?", plugin.name, current.version, plugin.version) };
             let source = if current.publisher == plugin.publisher { String::new() } else { format!("\n\nThis copy says it comes from {}. The one you have says {}, and what that one saved is removed.", plugin.publisher, current.publisher) };
             format!("{versions}{source}\n\n{change}\n\n{TRUST_NOTE}")

@@ -80,12 +80,15 @@ export function usePluginSources({ api, host, entries, safeMode, scope, held, be
         return await work();
       } finally {
         leave();
+        if (fromLink && !scope.current.busy(pluginId)) {
+          host.stop(pluginId);
+        }
         if (started) {
           void scope.current.settled(pluginId).then(() => pluginRunEnded(pluginId, runId)).catch(() => undefined);
         }
       }
     },
-    [began, interruptLink, scope],
+    [began, host, interruptLink, scope],
   );
 
   const sourceOf = (pluginId: string, source: string) => {
@@ -97,7 +100,7 @@ export function usePluginSources({ api, host, entries, safeMode, scope, held, be
   };
 
   const openRemote = useCallback(
-    async ({ pluginId, source, ref }: RemoteRef, fromLink = false) => {
+    async ({ pluginId, source, ref }: RemoteRef, fromLink = false, wanted: () => boolean = () => true) => {
       const from = sourceOf(pluginId, source);
       if (!isRef(ref)) {
         throw new Error("That isn't a document this source can open.");
@@ -111,6 +114,9 @@ export function usePluginSources({ api, host, entries, safeMode, scope, held, be
         const saves = (await host.sources(pluginId)).find((known) => known.id === source)?.save ?? false;
         const opened = cleanOpened(await host.ask(pluginId, source, "open", { ref }), saves);
         const bytes = await pluginDownloadTake(pluginId, opened.contentId);
+        if (!wanted()) {
+          return;
+        }
         const file = openedFile(opened.name, bytes);
         const remote: Remote = { pluginId, source, ref, version: opened.version, canSave: opened.canSave, from: from.title };
         await api.openSource(file.kind === "markdown" ? markdownSource(file.name, null, bytes) : { name: file.name, path: null, data: bytes }, { remote });
@@ -123,16 +129,16 @@ export function usePluginSources({ api, host, entries, safeMode, scope, held, be
     async (state: SourceSheetState, cursor: string | null) => {
       const id = ++asked.current;
       const { source, trail, query } = state;
-      setSheet({ ...state, loading: true, error: null, ...(cursor ? {} : { items: [], next: null }) });
+      setSheet({ ...state, loading: true, opening: null, error: null, ...(cursor ? {} : { items: [], next: null }) });
       const request: SourceRequest = { folder: trail[trail.length - 1]?.ref ?? null, query, cursor };
       try {
         const listed = await within(source.pluginId, "source", async () => cleanList(await host.ask(source.pluginId, source.source, "list", request)));
         if (asked.current === id && sheetRef.current) {
-          setSheet({ ...state, loading: false, error: null, items: cursor ? [...state.items, ...listed.items] : listed.items, next: listed.next, searchable: listed.searchable || state.searchable });
+          setSheet({ ...state, loading: false, opening: null, error: null, items: cursor ? [...state.items, ...listed.items] : listed.items, next: listed.next, searchable: listed.searchable || state.searchable });
         }
       } catch (error) {
         if (asked.current === id && sheetRef.current) {
-          setSheet({ ...state, loading: false, error: messageOf(error), ...(cursor ? {} : { items: [], next: null }) });
+          setSheet({ ...state, loading: false, opening: null, error: messageOf(error), ...(cursor ? {} : { items: [], next: null }) });
         }
       }
     },
@@ -164,12 +170,15 @@ export function usePluginSources({ api, host, entries, safeMode, scope, held, be
         void load({ ...state, trail: [...state.trail, { ref: item.ref, name: item.name }], query: "" }, null);
         return;
       }
-      setSheet({ ...state, opening: item.ref, error: null });
+      const id = ++asked.current;
+      setSheet({ ...state, loading: false, opening: item.ref, error: null });
       try {
-        await openRemote({ pluginId: state.source.pluginId, source: state.source.source, ref: item.ref });
-        close();
+        await openRemote({ pluginId: state.source.pluginId, source: state.source.source, ref: item.ref }, false, () => asked.current === id);
+        if (asked.current === id) {
+          close();
+        }
       } catch (error) {
-        if (sheetRef.current) {
+        if (asked.current === id && sheetRef.current) {
           setSheet({ ...sheetRef.current, opening: null, error: messageOf(error) });
         }
       }

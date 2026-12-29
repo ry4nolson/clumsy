@@ -6,7 +6,7 @@ import { forgetImageCoordinates } from "./imageRegions";
 import { MARKUP_KEY_PREFIX, editedFileIds, markupIn, visibleMarkup, type Markup } from "./markup";
 import { undoBursts } from "./markupDraft";
 import { isImageStamp } from "./markupSvg";
-import type { PageScale } from "./measurePdf";
+import type { PageScale, PageScales } from "./measurePdf";
 import { claimStamps } from "./pdfjs";
 
 
@@ -18,12 +18,32 @@ export type FileMarkup = { markup: Markup[]; measured: Markup[]; drawnTextBoxes:
 
 export type MarkupEntry = { id: string; pageIndex: number; after: Markup | null };
 
+type Known = { changes: Markup[]; all: Markup[]; byId: Map<string, Markup>; byPage: Map<number, Markup[]> };
+
+function groupByPage(markups: Markup[]) {
+  const pages = new Map<number, Markup[]>();
+  for (const markup of markups) {
+    const page = pages.get(markup.pageIndex);
+    if (page) {
+      page.push(markup);
+    } else {
+      pages.set(markup.pageIndex, [markup]);
+    }
+  }
+  return pages;
+}
+
+function readKnown(file: Markup[], changes: Markup[]): Known {
+  const all = visibleMarkup(file, changes);
+  return { changes, all, byId: new Map(all.map((markup) => [markup.id, markup])), byPage: groupByPage(all) };
+}
+
 export type StoreHooks = {
   addCommands(command: UndoableCommand): void;
   readFile(doc: PDFDocumentProxy): Promise<FileMarkup>;
-  readScales(doc: PDFDocumentProxy): Promise<Array<PageScale | null>>;
+  readScales(doc: PDFDocumentProxy): Promise<PageScales>;
   loaded(): void;
-  changed(pageIndex: number): void;
+  changed(pageIndexes: number[]): void;
 };
 
 export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
@@ -36,15 +56,18 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
   let hiddenIds = new Set<string>();
   let scales: Promise<Array<PageScale | null>> | null = null;
   let scaleList: Array<PageScale | null> = [];
+  let unitList: number[] = [];
   let scalesReady = false;
+  let known: Known | null = null;
   const burstType = undoBursts(1000);
 
-  const changes = () => markupIn(doc?.annotationStorage ?? []);
-  const all = () => visibleMarkup([...fileByPage.values()].flat(), changes());
-  const find = (id: string | null) => (id && all().find((markup) => markup.id === id)) || null;
-  const onPage = (pageIndex: number) => visibleMarkup(fileByPage.get(pageIndex) ?? [], changes(), pageIndex);
+  // Only this store writes markup to storage, so what it reads back stays true until put, a load, or a reset.
+  const current = () => (known ??= readKnown([...fileByPage.values()].flat(), markupIn(doc?.annotationStorage ?? [])));
+  const changes = () => current().changes;
+  const all = () => current().all;
+  const find = (id: string | null) => (id && current().byId.get(id)) || null;
+  const onPage = (pageIndex: number) => current().byPage.get(pageIndex) ?? [];
   const writable = () => !!doc && (viewer.pdfDocument ?? null) === doc;
-  const pageOf = (id: string) => [...fileByPage.values()].flat().find((markup) => markup.id === id)?.pageIndex;
 
   const loadFile = () => {
     const owner = doc;
@@ -57,10 +80,8 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
       .then(({ markup: list, ...found }) => {
         if (doc === owner) {
           ({ subjects, measured, drawnTextBoxes } = found);
-          fileByPage = new Map();
-          for (const markup of list) {
-            fileByPage.set(markup.pageIndex, [...(fileByPage.get(markup.pageIndex) ?? []), markup]);
-          }
+          fileByPage = groupByPage(list);
+          known = null;
           syncHidden();
           hooks.loaded();
         }
@@ -76,13 +97,14 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     }
     scales ??= hooks
       .readScales(owner)
-      .catch(() => [])
-      .then((list) => {
+      .catch((): PageScales => ({ scales: [], units: [] }))
+      .then((read) => {
         if (doc === owner) {
-          scaleList = list;
+          scaleList = read.scales;
+          unitList = read.units;
           scalesReady = true;
         }
-        return list;
+        return read.scales;
       });
     return scales;
   };
@@ -95,8 +117,10 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     drawnTextBoxes = [];
     scales = null;
     scaleList = [];
+    unitList = [];
     scalesReady = false;
     fileByPage = new Map();
+    known = null;
     hiddenIds = new Set();
     if (doc) {
       claimStamps(doc, () => loadFile().then((list) => new Set([...list.filter((markup) => markup.kind === "stamp" || markup.kind === "measure-angle" || markup.kind === "measure-volume").map((markup) => markup.id), ...drawnTextBoxes])));
@@ -124,10 +148,10 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     if (!hideAnnotations(doc, ids)) {
       return false;
     }
-    const pages = new Set([...ids, ...hiddenIds].filter((id) => ids.has(id) !== hiddenIds.has(id)).map(pageOf));
+    const pages = new Set([...fileByPage].filter(([, list]) => list.some(({ id }) => ids.has(id) !== hiddenIds.has(id))).map(([pageIndex]) => pageIndex));
     hiddenIds = ids;
     for (const pageIndex of pages) {
-      const view = pageIndex === undefined ? null : (viewer.getPageView(pageIndex) as unknown as StorePageView | undefined);
+      const view = viewer.getPageView(pageIndex) as unknown as StorePageView | undefined;
       if (view) {
         view.imageCoordinates = null;
         if (view.pdfPage) {
@@ -141,27 +165,30 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     return true;
   };
 
-  const put = (id: string, value: Markup | null, pageIndex: number) => {
+  const put = (entries: MarkupEntry[]) => {
     const storage = doc?.annotationStorage;
     if (!storage) {
       return;
     }
-    storage.remove(MARKUP_KEY_PREFIX + id);
-    if (value) {
-      storage.setValue(MARKUP_KEY_PREFIX + id, { ...value });
+    for (const { id, after } of entries) {
+      storage.remove(MARKUP_KEY_PREFIX + id);
+      if (after) {
+        storage.setValue(MARKUP_KEY_PREFIX + id, { ...after });
+      }
     }
+    known = null;
     syncHidden();
-    hooks.changed(pageIndex);
+    hooks.changed([...new Set(entries.map(({ pageIndex }) => pageIndex))]);
   };
 
   const command = (entries: MarkupEntry[]): UndoableCommand | null => {
     if (!writable() || !entries.length) {
       return null;
     }
-    const befores = entries.map(({ id }) => (doc!.annotationStorage.getRawValue(MARKUP_KEY_PREFIX + id) as Markup | undefined) ?? null);
+    const befores = entries.map((entry) => ({ ...entry, after: (doc!.annotationStorage.getRawValue(MARKUP_KEY_PREFIX + entry.id) as Markup | undefined) ?? null }));
     return {
-      cmd: () => entries.forEach(({ id, pageIndex, after }) => put(id, after, pageIndex)),
-      undo: () => entries.forEach(({ id, pageIndex }, index) => put(id, befores[index], pageIndex)),
+      cmd: () => put(entries),
+      undo: () => put(befores),
       mustExec: true,
     };
   };
@@ -189,6 +216,7 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     loadScales,
     scalesReady: () => scalesReady,
     scaleOf: (pageIndex: number) => scaleList[pageIndex] ?? null,
+    unitOf: (pageIndex: number) => unitList[pageIndex] ?? 1,
     hasFileMarkup: (pageIndex: number) => fileByPage.has(pageIndex),
     edited: () => editedFileIds(changes()),
     drawn,

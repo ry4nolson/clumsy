@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PDFDocument, PDFName, PDFString } from "@cantoo/pdf-lib";
+import { PDFDocument, PDFName, PDFRef, PDFString } from "@cantoo/pdf-lib";
 import { appendDss, prepareDocTimestamp, prepareSignature } from "../src/lib/pdfSignWrite";
 import { scanSignatures } from "../src/lib/pdfSignatures";
 import { CONTENTS_HEX_LENGTH, type PrepareSignatureOptions, type PreparedSignature } from "../src/lib/signatureTypes";
@@ -87,6 +87,53 @@ describe("saving before a second signature", () => {
     const pdf = await openPdf(first);
     const saved = await pdf.saveDocument();
     const [signature] = (await scanSignatures(saved)).signatures;
+    expect(signature.modifiedAfter).toBe(false);
+  });
+});
+
+describe("changes dressed up to look like signing", () => {
+  const latin1 = (bytes: Uint8Array) => Buffer.from(bytes).toString("latin1");
+
+  it("counts a changed object followed by a copy of the old one", async () => {
+    const first = await signed(await makePdf());
+    const doc = await PDFDocument.load(first, { forIncrementalUpdate: true, updateMetadata: false });
+    const page = doc.getPage(1);
+    const before = `${page.ref.objectNumber} 0 obj\n${page.node.toString()}\nendobj\n`;
+    page.setRotation({ type: "degrees", angle: 90 } as never);
+    const changed = latin1(await doc.commit({ useObjectStreams: false }));
+    const tail = changed.lastIndexOf("startxref");
+    const decoy = Buffer.from(changed.slice(0, tail) + before + changed.slice(tail), "latin1");
+    const [signature] = (await scanSignatures(new Uint8Array(decoy))).signatures;
+    expect(signature.modifiedAfter).toBe(true);
+  });
+
+  it("counts an unsigned signature field that draws something", async () => {
+    const doc = await PDFDocument.load(await signed(await makePdf()), { forIncrementalUpdate: true, updateMetadata: false });
+    const form = doc.context.register(doc.context.stream("0 0 612 792 re f", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 612, 792] }));
+    const field = doc.context.register(doc.context.obj({ Type: "Annot", Subtype: "Widget", FT: "Sig", T: PDFString.of("x"), Rect: [0, 0, 612, 792], F: 4, AP: { N: form } }));
+    doc.getPage(0).node.Annots()!.push(field);
+    const [signature] = (await scanSignatures(await doc.commit())).signatures;
+    expect(signature.modifiedAfter).toBe(true);
+  });
+
+  it("counts an object the signed file pointed at but didn't have", async () => {
+    const plain = await PDFDocument.create();
+    const page = plain.addPage([612, 792]);
+    const missing = PDFRef.of(500);
+    page.node.set(PDFName.of("Contents"), missing);
+    const doc = await PDFDocument.load(await signed(await plain.save({ useObjectStreams: false })), { forIncrementalUpdate: true, updateMetadata: false });
+    doc.context.largestObjectNumber = 499;
+    expect(doc.context.register(doc.context.stream("0 0 612 792 re f"))).toBe(missing);
+    const [signature] = (await scanSignatures(await doc.commit())).signatures;
+    expect(signature.modifiedAfter).toBe(true);
+  });
+
+  it("reads later revisions that use object streams", async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([612, 792]);
+    const first = await signed(await doc.save({ useObjectStreams: true }));
+    const [signature] = (await scanSignatures(await appendDss(first, material()))).signatures;
+    expect(signature.coversWholeFile).toBe(false);
     expect(signature.modifiedAfter).toBe(false);
   });
 });

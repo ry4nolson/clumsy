@@ -51,6 +51,8 @@ export function unsupportedVerdict(id: string): SignatureVerdict {
     signer: null,
     chain: [],
     trusted: false,
+  expired: false,
+  weak: false,
     signingTime: null,
     revocation: "not-checked",
     revocationSource: null,

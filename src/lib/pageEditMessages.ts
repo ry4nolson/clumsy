@@ -42,6 +42,7 @@ export type PageEditResult = {
   subjects?: Record<string, string>;
   stamps?: FileStamp[];
   scales?: Array<PageScale | null>;
+  units?: number[];
   scan?: SignatureScan;
   placeholder?: SignaturePlaceholder;
   fieldName?: string;

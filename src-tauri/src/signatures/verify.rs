@@ -36,6 +36,8 @@ fn base(item: &VerifyItem) -> SignatureVerdict {
         signer: None,
         chain: Vec::new(),
         trusted: false,
+        expired: false,
+        weak: false,
         signing_time: item.claimed_time.clone().map(|time| SigningTime { time, source: TimeSource::Claimed, authority: None }),
         revocation: Revocation::NotChecked,
         revocation_source: None,
@@ -143,6 +145,7 @@ fn check_revocation(judgement: &mut Judgement, at: i64, context: &Context<'_>) {
 
 fn apply(verdict: &mut SignatureVerdict, judgement: Judgement) {
     verdict.trusted = judgement.trusted;
+    verdict.expired = judgement.expired;
     verdict.chain = parsed_chain(&judgement.chain).iter().map(|(certificate, der)| certs::summary(certificate, der)).collect();
     verdict.revocation = judgement.revocation;
     verdict.revocation_source = judgement.source;
@@ -169,6 +172,7 @@ fn apply(verdict: &mut SignatureVerdict, judgement: Judgement) {
 }
 
 fn mark_weak(verdict: &mut SignatureVerdict, weak: bool) {
+    verdict.weak = weak;
     if weak {
         verdict.problems.push("The signature uses SHA-1 or a short RSA key, which can be forged.".into());
         verdict.status = verdict.status.max(SignatureStatus::Weak);
@@ -301,7 +305,7 @@ fn verify_signature(pdf: &[u8], item: &VerifyItem, contents: &[u8], context: &Co
     let long_term = judgement.all_from_dss;
     outcome.chains.push(judgement.chain.clone());
     apply(verdict, judgement);
-    let weak = digest == Digest::Sha1 || scheme.is_ok_and(|scheme| scheme.digest == Digest::Sha1) || certs::is_weak_key(certificate);
+    let weak = item.sub_filter == PKCS7_SHA1 || digest == Digest::Sha1 || scheme.is_ok_and(|scheme| scheme.digest == Digest::Sha1) || certs::is_weak_key(certificate);
     mark_weak(verdict, weak);
     if item.sub_filter == CADES {
         verdict.level = Some(match (proven, long_term) {

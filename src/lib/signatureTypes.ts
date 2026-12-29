@@ -60,6 +60,8 @@ export type SignatureVerdict = {
   signer: CertificateSummary | null;
   chain: CertificateSummary[];
   trusted: boolean;
+  expired: boolean;
+  weak: boolean;
   signingTime: { time: string; source: "timestamp" | "claimed"; authority: string | null } | null;
   revocation: "good" | "revoked" | "unknown" | "not-checked";
   revocationSource: "embedded" | "online" | null;

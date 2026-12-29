@@ -20,7 +20,7 @@ import {
   type ScaleDraft,
 } from "../lib/scaleChoice";
 
-export type ScaleRequest = { pages: number[]; pagesCount: number; pageName: string; scales: Array<PageScale | null>; calibration?: Calibration };
+export type ScaleRequest = { pages: number[]; pagesCount: number; pageName: string; scales: Array<PageScale | null>; units: number[]; calibration?: Calibration };
 
 type ScaleDialogProps = {
   request: ScaleRequest | null;

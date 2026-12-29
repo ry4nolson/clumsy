@@ -1,5 +1,6 @@
 import type { CompressProgress, CompressSettings } from "./compressPlan";
 import { errorFrom, jobBuffers, type PageEditJob, type PageEditResponse, type PageEditResult } from "./pageEditMessages";
+import type { PageScales } from "./measurePdf";
 import { stampsFor } from "./customStamps";
 import type { Markup } from "./markup";
 import type { StickyNote } from "./notes";
@@ -91,7 +92,10 @@ export async function readMarkupOffThread(bytes: Uint8Array, password?: string, 
   return { markup: result.markup ?? [], measured: result.measured ?? [], drawnTextBoxes: result.drawnTextBoxes ?? [], subjects: result.subjects ?? {}, stamps: result.stamps ?? [] };
 }
 
-export const readScalesOffThread = async (bytes: Uint8Array, password?: string) => (await runInWorker(spawn, { op: "readScales", bytes, password })).scales ?? [];
+export async function readScalesOffThread(bytes: Uint8Array, password?: string): Promise<PageScales> {
+  const { scales = [], units = [] } = await runInWorker(spawn, { op: "readScales", bytes, password });
+  return { scales, units };
+}
 
 export const passwordRoleOffThread = async (bytes: Uint8Array, password: string) => (await runInWorker(spawn, { op: "role", bytes, password })).role ?? null;
 

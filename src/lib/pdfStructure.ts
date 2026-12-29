@@ -14,6 +14,7 @@ import {
   PDFStream,
   PDFString,
 } from "@cantoo/pdf-lib";
+import { mergeLayers } from "./pdfLayers";
 import { dropStructParents, pruneIdTree, pruneStructTree } from "./pdfStructTree";
 
 const key = PDFName.of;
@@ -44,7 +45,6 @@ export function pageLeafRefs(doc: PDFDocument) {
     if (!(ref instanceof PDFRef) || seen.has(ref)) {
       continue;
     }
-    seen.add(ref);
     const node = doc.context.lookup(ref);
     if (node instanceof PDFPageLeaf) {
       refs.push(ref);
@@ -52,6 +52,7 @@ export function pageLeafRefs(doc: PDFDocument) {
       doc.context.assign(ref, typedPage(doc, node));
       refs.push(ref);
     } else if (node instanceof PDFDict) {
+      seen.add(ref);
       const kids = node.lookup(key("Kids"));
       if (kids instanceof PDFArray) {
         stack.push(...kids.asArray().reverse());
@@ -81,8 +82,35 @@ function inheritedValue(page: PDFDict, name: PDFName) {
   return undefined;
 }
 
+function typeRoot(doc: PDFDocument) {
+  const ref = rootRef(doc);
+  const node = doc.context.lookup(ref);
+  if (ref instanceof PDFRef && node instanceof PDFDict && !(node instanceof PDFPageTree) && node.has(key("Kids"))) {
+    const root = PDFPageTree.fromMapWithContext(new Map(node.entries()), doc.context);
+    root.set(key("Type"), key("Pages"));
+    doc.context.assign(ref, root);
+  }
+}
+
+function separateRepeats(doc: PDFDocument, refs: PDFRef[]) {
+  const seen = new Set<PDFRef>();
+  return refs.map((ref) => {
+    if (!seen.has(ref)) {
+      seen.add(ref);
+      return ref;
+    }
+    const copy = PDFPageLeaf.fromMapWithContext(new Map(doc.context.lookup(ref, PDFDict).entries()), doc.context);
+    const annots = copy.lookup(key("Annots"));
+    if (annots instanceof PDFArray) {
+      copy.set(key("Annots"), doc.context.obj(annots.asArray().slice()));
+    }
+    return doc.context.register(copy);
+  });
+}
+
 export function flattenPageTree(doc: PDFDocument) {
-  const refs = pageLeafRefs(doc);
+  typeRoot(doc);
+  const refs = separateRepeats(doc, pageLeafRefs(doc));
   for (const ref of refs) {
     const page = doc.context.lookup(ref, PDFDict);
     for (const name of PDFPageLeaf.InheritableEntries) {
@@ -117,6 +145,7 @@ export function importPageRefs(target: PDFDocument, source: PDFDocument) {
   const copiedRoot = target.context.lookup(copier.copy(rootRef(source)), PDFDict);
   const refs = copiedRoot.lookup(key("Kids"), PDFArray).asArray() as PDFRef[];
   dropStructParents(target, refs);
+  mergeLayers(target, source, copier);
   return refs;
 }
 
@@ -409,9 +438,17 @@ function pruneOpenAction(doc: PDFDocument, resolveName: ResolveName) {
 }
 
 export function removePageRefs(doc: PDFDocument, pageRefs: PDFRef[], removed: Set<PDFRef>) {
-  const doomedAnnotations = [...removed].flatMap((ref) => annotationRefs(doc, ref));
-  const doomed = new Set<PDFRef>([...removed, ...doomedAnnotations]);
   const remaining = pageRefs.filter((ref) => !removed.has(ref));
+  const keptOn = new Map(remaining.flatMap((page) => annotationRefs(doc, page).map((ref) => [ref, page] as const)));
+  const doomedAnnotations = [...removed].flatMap((ref) => annotationRefs(doc, ref)).filter((ref) => !keptOn.has(ref));
+  for (const [ref, page] of keptOn) {
+    const annotation = doc.context.lookup(ref);
+    const owner = annotation instanceof PDFDict ? annotation.get(key("P")) : undefined;
+    if (annotation instanceof PDFDict && owner instanceof PDFRef && removed.has(owner)) {
+      annotation.set(key("P"), page);
+    }
+  }
+  const doomed = new Set<PDFRef>([...removed, ...doomedAnnotations]);
   const removedElements = pruneStructTree(doc, doomed);
   pruneIdTree(doc, removedElements);
   setPageRefs(doc, remaining);
@@ -450,4 +487,9 @@ export function collectGarbage(doc: PDFDocument) {
       doc.context.delete(ref);
     }
   }
+}
+
+export function userUnitOf(page: PDFDict) {
+  const unit = page.lookup(key("UserUnit"));
+  return unit instanceof PDFNumber && unit.asNumber() > 0 ? unit.asNumber() : 1;
 }

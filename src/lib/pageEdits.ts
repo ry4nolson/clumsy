@@ -7,6 +7,7 @@ import { relabelRange } from "./pageLabels";
 import { pageRefsOf, readPageLabels, relabelPages, writePageLabels, type LabelSource } from "./pdfPageLabels";
 import { readCustomStamps } from "./customStampPdf";
 import { readAnnotations, readSubjects } from "./markupPdf";
+import { inPageUnits } from "./measure";
 import { pageScaleOf, setPageScale } from "./measurePdf";
 import { writeAnnotationsReporting } from "./notesPdf";
 import { addTextLayers, type OcrPage } from "./ocrPdf";
@@ -21,7 +22,7 @@ import { trimResources } from "./pdfResources";
 import { scanSignatures } from "./pdfSignatures";
 import { titledPdf } from "./pdfTitle";
 import { appendDss, prepareDocTimestamp, prepareSignature } from "./pdfSignWrite";
-import { collectGarbage, flattenPageTree, importPageRefs, pageLeafRefs, removePageRefs, setPageRefs } from "./pdfStructure";
+import { collectGarbage, flattenPageTree, importPageRefs, pageLeafRefs, removePageRefs, setPageRefs, userUnitOf } from "./pdfStructure";
 
 installDecryptedStrings();
 
@@ -106,7 +107,8 @@ export async function applyPageEdit(bytes: Uint8Array, edit: PageEdit, password?
       return save(doc);
     case "scale":
       for (const page of uniqueSorted(edit.pages).filter((index) => index >= 0 && index < refs.length)) {
-        setPageScale(doc.context, doc.context.lookup(refs[page], PDFDict), edit.scale, edit.format);
+        const target = doc.context.lookup(refs[page], PDFDict);
+        setPageScale(doc.context, target, edit.scale && inPageUnits(edit.scale, userUnitOf(target)), edit.format);
       }
       return save(doc);
     case "crop":
@@ -238,7 +240,8 @@ export async function runPageEditJob(job: PageEditJob, onProgress?: (progress: C
     }
     case "readScales": {
       const doc = await load(job.bytes, job.password);
-      return { bytes: new Uint8Array(), scales: pageLeafRefs(doc).map((ref) => pageScaleOf(doc.context.lookup(ref, PDFDict))) };
+      const pages = pageLeafRefs(doc).map((ref) => doc.context.lookup(ref, PDFDict));
+      return { bytes: new Uint8Array(), scales: pages.map(pageScaleOf), units: pages.map(userUnitOf) };
     }
     case "role":
       return { bytes: new Uint8Array(), role: await passwordRole(job.bytes, job.password).catch(() => null) };

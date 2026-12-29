@@ -159,8 +159,32 @@ pub(crate) fn file_dialog<R: Runtime>(window: &Window<R>) -> FileDialogBuilder<R
     dialog
 }
 
-fn chosen(app: &AppHandle, picked: Option<tauri_plugin_dialog::FilePath>, finish: fn(PathBuf) -> PathBuf) -> Option<String> {
-    let path = finish(picked?.into_path().ok()?);
+fn chosen(app: &AppHandle, picked: Option<tauri_plugin_dialog::FilePath>) -> Option<String> {
+    let path = picked?.into_path().ok()?;
+    app.state::<AllowedPaths>().allow(&path);
+    Some(path.to_string_lossy().into_owned())
+}
+
+#[cfg_attr(mobile, allow(unused_variables))]
+fn agreed_to_replace(window: &Window, path: &std::path::Path) -> bool {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let dialog = window
+        .dialog()
+        .message(format!("“{name}” already exists. Replace it?"))
+        .title("Replace existing file?")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom("Replace".into(), "Cancel".into()));
+    #[cfg(desktop)]
+    let dialog = dialog.parent(window);
+    dialog.blocking_show()
+}
+
+pub(crate) fn chosen_to_save(app: &AppHandle, window: &Window, picked: Option<tauri_plugin_dialog::FilePath>, extensions: &[&str]) -> Option<String> {
+    let picked = picked?.into_path().ok()?;
+    let path = files::with_extension_from(picked.clone(), extensions);
+    if path != picked && std::fs::symlink_metadata(&path).is_ok() && !agreed_to_replace(window, &path) {
+        return None;
+    }
     app.state::<AllowedPaths>().allow(&path);
     Some(path.to_string_lossy().into_owned())
 }
@@ -174,7 +198,7 @@ pub(crate) fn chosen_to_read(app: &AppHandle, picked: tauri_plugin_dialog::FileP
 #[tauri::command]
 async fn pick_pdf(app: AppHandle, window: Window) -> Option<String> {
     let picked = file_dialog(&window).add_filter("PDF", &["pdf"]).blocking_pick_file();
-    chosen(&app, picked, |path| path)
+    chosen(&app, picked)
 }
 
 #[tauri::command]
@@ -182,13 +206,13 @@ async fn pick_document(app: AppHandle, window: Window) -> Option<String> {
     let picked = file_dialog(&window)
         .add_filter("PDF and Markdown", &[&["pdf"], &MARKDOWN_EXTENSIONS[..]].concat())
         .blocking_pick_file();
-    chosen(&app, picked, |path| path)
+    chosen(&app, picked)
 }
 
 #[tauri::command]
 async fn pick_pdfs(app: AppHandle, window: Window) -> Vec<String> {
     let picked = file_dialog(&window).add_filter("PDF", &["pdf"]).blocking_pick_files().unwrap_or_default();
-    picked.into_iter().filter_map(|path| chosen(&app, Some(path), |path| path)).collect()
+    picked.into_iter().filter_map(|path| chosen(&app, Some(path))).collect()
 }
 
 #[tauri::command]
@@ -231,7 +255,7 @@ async fn pick_save_path(app: AppHandle, window: Window, suggested_name: String) 
         .add_filter("PDF", &["pdf"])
         .set_file_name(suggested_name)
         .blocking_save_file();
-    chosen(&app, picked, files::with_pdf_extension)
+    chosen_to_save(&app, &window, picked, &["pdf"])
 }
 
 #[tauri::command]
@@ -240,7 +264,7 @@ async fn pick_markdown_save_path(app: AppHandle, window: Window, suggested_name:
         .add_filter("Markdown", &MARKDOWN_EXTENSIONS)
         .set_file_name(suggested_name)
         .blocking_save_file();
-    chosen(&app, picked, files::with_markdown_extension)
+    chosen_to_save(&app, &window, picked, &MARKDOWN_EXTENSIONS)
 }
 
 #[tauri::command]
@@ -428,6 +452,9 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| launched_again(app, args, std::path::Path::new(&cwd))));
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_deep_link::init());
+    let loaded = navigation::Loaded::default();
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    let builder = builder.manage(loaded.clone()).on_web_content_process_terminate(navigation::reload_after_crash);
     let app = builder
         .manage(PendingFiles::default())
         .manage(uploads::Uploads::default())
@@ -439,7 +466,7 @@ pub fn run() {
         .manage(AllowedPaths::default())
         .manage(AllowedFolders::default())
         .manage(ReadOnlyPaths::default())
-        .plugin(navigation::guard())
+        .plugin(navigation::guard(loaded))
         .plugin(title_bar::plugin())
         .register_asynchronous_uri_scheme_protocol(form_question::SCHEME, form_question::answer)
         .manage(Documents::default())
@@ -471,6 +498,7 @@ pub fn run() {
             recent.load(app.handle());
             allow_recent(app.handle(), &recent.paths());
             plugins::start(app.handle());
+            print::clear_spool(app.handle());
             #[cfg(desktop)]
             listen_for_links(app.handle());
             if !session::load(app.handle()) {
@@ -573,7 +601,7 @@ pub fn run() {
     app.run(|_app, _event| {
         #[cfg(any(target_os = "macos", target_os = "ios"))]
         if let tauri::RunEvent::Opened { urls } = _event {
-            let paths = urls.into_iter().filter_map(|url| url.to_file_path().ok()).collect();
+            let paths = urls.into_iter().filter(|url| url.scheme() == "file").filter_map(|url| url.to_file_path().ok()).collect();
             queue_files(_app, paths);
         }
         #[cfg(target_os = "android")]

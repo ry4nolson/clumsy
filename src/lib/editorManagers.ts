@@ -133,7 +133,7 @@ async function migrateLegacySignature() {
   }
 }
 
-export function createEditorManagers(eventBus: EventBus, linkService: PDFLinkService) {
+export function createEditorManagers(eventBus: EventBus, linkService: PDFLinkService, edited: () => void = () => undefined) {
   let state = idleEditorUi;
   const listeners = new Set<() => void>();
   const set = (patch: Partial<EditorUiState>) => {
@@ -174,7 +174,7 @@ export function createEditorManagers(eventBus: EventBus, linkService: PDFLinkSer
     },
   };
 
-  const comments = createCommentManager(eventBus, linkService, { set, selected: () => state.selectedComment, undoBar: editorUndoBar });
+  const comments = createCommentManager(eventBus, linkService, { set, selected: () => state.selectedComment, undoBar: editorUndoBar, edited });
   let markup: MarkupLayer | null = null;
   let markupList: MarkupList | null = null;
   let textBoxes: (() => void) | null = null;
@@ -241,6 +241,7 @@ export function createEditorManagers(eventBus: EventBus, linkService: PDFLinkSer
     altTextEditor = null;
     if (result) {
       editor.altTextData = { altText: result.decorative ? "" : result.altText.trim(), decorative: result.decorative };
+      edited();
     }
     manager.addEditListeners();
     editor.altTextFinish();
@@ -329,6 +330,7 @@ export function createEditorManagers(eventBus: EventBus, linkService: PDFLinkSer
     describedEditor = null;
     if (description !== null) {
       editor.description = description;
+      edited();
     }
     editor._uiManager.addEditListeners();
     set({ description: null });

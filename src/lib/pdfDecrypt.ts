@@ -53,9 +53,23 @@ export function installDecryptedStrings(prototype = PDFObjectParser.prototype as
 
 let capture: Capture | null = null;
 
+type RootRecovery = { context: PDFContext; maybeRecoverRoot(): void };
+
+const hasPages = (dict: PDFObject | undefined): dict is PDFDict => dict instanceof PDFDict && dict.lookup(PDFName.of("Pages")) instanceof PDFDict;
+
+function keepNewestRoot(parser: RootRecovery) {
+  const recover = parser.maybeRecoverRoot.bind(parser);
+  parser.maybeRecoverRoot = () => {
+    if (!hasPages(parser.context.lookup(parser.context.trailerInfo.Root))) {
+      recover();
+    }
+  };
+}
+
 const forBytes = PDFParser.forBytesWithOptions;
 PDFParser.forBytesWithOptions = (...args: Parameters<typeof forBytes>) => {
   const parser = forBytes(...args);
+  keepNewestRoot(parser as unknown as RootRecovery);
   const current = capture;
   const factory = args[5] as KeyFactory | undefined;
   if (current && factory) {
@@ -73,9 +87,9 @@ PDFParser.forBytesWithOptions = (...args: Parameters<typeof forBytes>) => {
 
 function typeCatalog(doc: PDFDocument, trailer: Capture["trailer"]) {
   const { context } = doc;
-  const root = context.trailerInfo.Root ?? trailer?.Root;
+  const root = hasPages(context.lookup(trailer?.Root)) ? trailer?.Root : context.trailerInfo.Root;
   const dict = context.lookup(root);
-  if (!(root instanceof PDFRef) || !(dict instanceof PDFDict) || dict instanceof PDFCatalog) {
+  if (!(root instanceof PDFRef) || !(dict instanceof PDFDict) || dict === doc.catalog && dict instanceof PDFCatalog) {
     return;
   }
   const catalog = PDFCatalog.fromMapWithContext(new Map(dict.entries()), context);

@@ -4,6 +4,7 @@ import {
   defaultFormat,
   fractionPrecisions,
   fullSize,
+  inPageUnits,
   isFractional,
   parseLength,
   sameScale,
@@ -13,7 +14,12 @@ import {
   type MeasureFormat,
   type MeasureScale,
 } from "./measure";
-import type { PageScale } from "./measurePdf";
+import type { PageScale, PageScales } from "./measurePdf";
+
+export const physicalScales = ({ scales, units }: PageScales): PageScales => ({
+  scales: scales.map((entry, page) => entry && { ...entry, scale: inPageUnits(entry.scale, 1 / (units[page] ?? 1)) }),
+  units,
+});
 
 export const FULL_SIZE = "full";
 export const CUSTOM = "custom";

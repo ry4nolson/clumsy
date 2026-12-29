@@ -16,6 +16,23 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - **Whole-inch measurements stay whole inches.** A 40'-0" length from another app could turn into 39' 11 3/4" after you moved it. Clumsy now keeps its precision, and Set Scale offers the nearest 1/2" and 1" too
 - **One damaged markup doesn't hide the rest.** A single malformed markup in a file kept Clumsy from reading any of its shapes and measurements. Now it skips that one and reads the others
 - **A text box's comment can't block saving.** Changing the comment that some text boxes showed made the next save fail. Those comments are the box's own text, so they no longer offer Edit or Remove
+- **Saving never misses an edit you make while it runs.** Changes made while a save, a page edit, or a digital signature was still working could be left out or thrown away, and some edits to comments, notes, and markup didn't mark the document as edited, so closing it didn't ask. Both are fixed, and undoing back to what you saved now reads as saved
+- **Page edits hit the page you picked.** In PDFs that list the same page twice, deleting or rotating one could change the other. Deleting a page no longer removes comments it shares with a page you keep. Pages brought in from another file keep that file's layers, with hidden ones still hidden, and Clumsy edits the newest version of a file that holds several
+- **Scale and measurements stay right.** Cropping pages onto a smaller size now adjusts their scale and measurements along with them, and drawings that define their own page unit measure correctly. Zooming or scrolling halfway through Measure a Known Length no longer throws the length off
+- **Signature checks are stricter.** Clumsy catches more kinds of changes made after signing, ignores revocation answers that have expired or don't cover the certificate, only accepts timestamps from certificates meant for timestamping, and still says when a signer you trust used an expired certificate or a weak algorithm
+- **Forms in two tabs keep to themselves.** Filling in a field or picking an option could change the same-named field on screen in another open form
+- **Undo and redo keys work for markup on Windows and Linux.** Ctrl+Z and Ctrl+Shift+Z did nothing there unless you were typing
+- **Safer links and files.** A Markdown file can't point Clumsy at a network share, and on a Mac a window whose page crashes reloads instead of staying blank. Print copies are kept in a private folder and cleared at the next launch. If the name you save under gets an extension added and that file already exists, Clumsy asks before replacing it
+- **Plugins behave.** A replaced plugin runs its new code even when the version number didn't change, one that hangs while starting is turned off, an update that changes how it signs in says so, and picking a second file while the first is still opening opens the one you picked last
+- **Markdown keeps its place.** Zooming at the largest or smallest size, or switching back from source after an edit, could jump somewhere else in the document. Headings that run over two lines read correctly in the outline
+- **Smaller fixes.** Compress keeps a picture sharp when a stamp or comment also shows it larger, spreadsheets open exported markup lists with accents and symbols intact, and the Markups tab shows the newest status when another app answered a status with a status
+
+## [0.34.3] - 2026-12-29
+
+### Fixed
+
+- **Moving or deleting a lot of markups at once no longer freezes Clumsy.** With hundreds of shapes or stamps selected on one page, nudging, aligning, recoloring, or deleting them could lock the window for many seconds. It's now close to instant. Undo and deleting many sticky notes from the Markups tab got the same fix
+- **Turning pages is lighter in long documents.** Every page turn redrew the whole thumbnail list, in every open tab. Now only the thumbnails that change are updated
 
 ## [0.34.2] - 2026-12-29
 

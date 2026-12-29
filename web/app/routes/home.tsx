@@ -246,13 +246,13 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 On Windows, an installer for Windows 10 and 11. It&apos;s new
                 and not code-signed yet, so Windows warns before running it:
                 choose More info, then Run anyway. It doesn&apos;t update itself
-                yet, and printing and digital signatures are Mac-only for now.
+                yet, and digital signatures are Mac-only for now.
               </p>
               <p className="section__body">
                 On Linux, a .deb (Debian, Ubuntu 22.04 or later), an .rpm
                 (Fedora, openSUSE), and an AppImage, all for x64. It
-                doesn&apos;t update itself yet, and printing and digital
-                signatures aren&apos;t there yet either.
+                doesn&apos;t update itself yet, and digital signatures are Mac-only
+                for now.
               </p>
               <p className="section__body">
                 Clumsy is free and always will be, and the source is on GitHub.

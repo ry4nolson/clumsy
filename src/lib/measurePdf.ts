@@ -1,6 +1,6 @@
 import { PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFString, type PDFContext, type PDFObject } from "@cantoo/pdf-lib";
 import { contentsWith } from "./measureComment";
-import { areaPlaces, decimalPrecisions, defaultFormat, fractionPrecisions, isFractional, volumeUnits, type LengthUnit, type MeasureFormat, type MeasureKind, type MeasureScale, type VolumeSettings, type VolumeUnit } from "./measure";
+import { POINTS_PER_INCH, areaPlaces, decimalPrecisions, defaultFormat, finestFormat, formatInches, fractionPrecisions, isFractional, volumeUnits, type LengthUnit, type MeasureFormat, type MeasureKind, type MeasureScale, type VolumeSettings, type VolumeUnit } from "./measure";
 
 export type FormatDisplay = "D" | "F" | "R" | "T";
 export type NumberFormat = { unit: string; factor: number; display: FormatDisplay; denominator: number };
@@ -8,6 +8,7 @@ export type MeasureFormats = { ratio: string; x: NumberFormat[]; d: NumberFormat
 export type Viewport = { box: number[]; name: string | null; scale: MeasureScale | null; format: MeasureFormat | null };
 export type Measurement = { kind: MeasureKind; points: number[]; leadered: boolean; segmented: boolean; scale: MeasureScale | null; format: MeasureFormat | null; caption: string | null; volume: VolumeSettings | null };
 export type PageScale = { scale: MeasureScale; format: MeasureFormat };
+export type PageScales = { scales: Array<PageScale | null>; units: number[] };
 export type MeasureKeys = { kind: MeasureKind; points: number[]; scale: MeasureScale; format: MeasureFormat; caption: string; comment?: string | null; volume?: VolumeSettings };
 
 const DEPTH_KEY = PDFName.of("ClumsyDepth");
@@ -139,6 +140,30 @@ export function scaleFromMeasure(measure: PDFDict | undefined): MeasureScale | n
     return null;
   }
   return { label, inchesPerPoint: first.factor * perUnit };
+}
+
+export function rescaleMeasure(context: PDFContext, holder: PDFDict, factor: number) {
+  const measure = holder.lookupMaybe(name("Measure"), PDFDict);
+  if (!measure || !(factor > 0)) {
+    return;
+  }
+  const copy = measure.clone(context);
+  for (const axis of ["X", "Y"]) {
+    const formats = copy.lookupMaybe(name(axis), PDFArray);
+    const first = formats?.lookupMaybe(0, PDFDict);
+    const conversion = first?.lookupMaybe(name("C"), PDFNumber)?.asNumber();
+    if (formats && first && conversion !== undefined) {
+      const scaled = first.clone(context);
+      scaled.set(name("C"), PDFNumber.of(significant(conversion / factor)));
+      copy.set(name(axis), context.obj([scaled, ...formats.asArray().slice(1)]));
+    }
+  }
+  const scale = scaleFromMeasure(copy);
+  const format = formatFromMeasure(copy);
+  if (scale && format) {
+    copy.set(name("R"), textString(`1" = ${formatInches(scale.inchesPerPoint * POINTS_PER_INCH, finestFormat(format))}`));
+  }
+  holder.set(name("Measure"), copy);
 }
 
 const nearest = (value: number, choices: number[]) => choices.reduce((best, choice) => (Math.abs(choice - value) < Math.abs(best - value) ? choice : best));

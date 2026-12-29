@@ -38,6 +38,15 @@ describe("local images", () => {
   });
 });
 
+describe("network paths", () => {
+  it("are never opened or loaded, encoded or not", () => {
+    for (const path of ["//server/share/a", "\\\\server\\share\\a", "%5C%5Cserver%5Cshare%5Ca", "/%2Fserver/share/a", "/\\server/share/a"]) {
+      expect(classifyHref(`${path}.md`), path).toEqual({ kind: "ignored" });
+      expect(isLocalImage(`${path}.png`), path).toBe(false);
+    }
+  });
+});
+
 describe("isExternalUrl", () => {
   it("only lets web and mail links leave the app", () => {
     for (const url of ["https://example.com", "HTTP://example.com", " mailto:a@b.c"]) {

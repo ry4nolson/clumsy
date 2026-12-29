@@ -20,8 +20,17 @@ fn allows(url: &Url, loaded: bool, dev: bool) -> bool {
     is_app_url(url, dev) && (dev || !loaded)
 }
 
-pub fn guard() -> TauriPlugin<Wry> {
-    let loaded: Arc<Mutex<HashSet<String>>> = Arc::default();
+#[derive(Clone, Default)]
+pub struct Loaded(Arc<Mutex<HashSet<String>>>);
+
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub fn reload_after_crash(webview: &tauri::Webview<Wry>) {
+    use tauri::Manager;
+    webview.state::<Loaded>().0.lock().unwrap().remove(webview.label());
+    let _ = webview.reload();
+}
+
+pub fn guard(Loaded(loaded): Loaded) -> TauriPlugin<Wry> {
     let on_navigation = loaded.clone();
     let on_page_load = loaded.clone();
     Builder::new("navigation-guard")

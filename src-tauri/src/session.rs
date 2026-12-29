@@ -319,7 +319,7 @@ pub fn load(app: &AppHandle) -> bool {
                     return tab.transfer_id.is_some();
                 }
                 if tab.transfer_id.is_none() && !path.is_file() {
-                    return false;
+                    return true;
                 }
                 if tab.read_only {
                     app.state::<ReadOnlyPaths>().0.allow(&path);

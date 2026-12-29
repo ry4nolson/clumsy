@@ -44,6 +44,7 @@ pub(crate) struct Stored {
 #[derive(Default)]
 pub struct Plugins {
     pub(crate) stored: Mutex<Stored>,
+    revisions: Mutex<BTreeMap<String, u64>>,
     safe: Mutex<Option<&'static str>>,
     announced: AtomicBool,
     pub(crate) runs: Mutex<crate::plugin_runs::Runs>,
@@ -72,6 +73,7 @@ pub struct Listed {
     signed_in: bool,
     links: Option<bool>,
     problem: Option<String>,
+    revision: u64,
 }
 
 #[derive(Serialize)]
@@ -128,6 +130,10 @@ fn save(app: &AppHandle, stored: &Stored) -> Result<(), String> {
     fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
     let text = serde_json::to_vec_pretty(stored).map_err(|err| err.to_string())?;
     crate::files::write_file(&dir.join("state.json"), &text, true)
+}
+
+fn replaced(app: &AppHandle, id: &str) {
+    *lock(&app.state::<Plugins>().revisions).entry(id.into()).or_default() += 1;
 }
 
 fn changed(app: &AppHandle) {
@@ -263,8 +269,9 @@ pub(crate) fn permitted(app: &AppHandle, id: &str, permission: &str) -> Result<(
 }
 
 fn listing(app: &AppHandle, id: &str, entry: &Entry) -> Listed {
+    let revision = lock(&app.state::<Plugins>().revisions).get(id).copied().unwrap_or_default();
     let read = source_dir(app, id, entry).and_then(|dir| read_summary(&dir));
-    let blank = |problem: String| Listed { id: id.into(), manifest: None, enabled: entry.enabled, folder: entry.folder.clone(), grants: vec![], permissions: vec![], hosts: vec![], signed_in: false, links: None, problem: Some(problem) };
+    let blank = |problem: String| Listed { id: id.into(), manifest: None, enabled: entry.enabled, folder: entry.folder.clone(), grants: vec![], permissions: vec![], hosts: vec![], signed_in: false, links: None, problem: Some(problem), revision };
     match read {
         Err(reason) => blank(reason),
         Ok((plugin, _)) if plugin.id != id => blank(format!("Its id changed to {}. Load the folder again.", plugin.id)),
@@ -283,6 +290,7 @@ fn listing(app: &AppHandle, id: &str, entry: &Entry) -> Listed {
                 permissions: plugin.permissions,
                 hosts: plugin.hosts,
                 problem: wider.then(|| "It asks for more than you've allowed. Choose Reload Plugins to review what changed.".into()),
+                revision,
             }
         }
     }
@@ -313,6 +321,7 @@ fn approved_summary(app: &AppHandle, id: &str, entry: &Entry) -> Option<Summary>
 }
 
 fn record(app: &AppHandle, plugin: &Summary, folder: Option<String>) -> Result<(), String> {
+    replaced(app, &plugin.id);
     let plugins = app.state::<Plugins>();
     let kept = lock(&plugins.stored).plugins.get(&plugin.id).is_some_and(|entry| entry.signed_in && entry.auth == plugin.auth);
     if !kept {
@@ -432,6 +441,7 @@ pub async fn reload_plugin_folders(app: AppHandle, window: Window) -> Result<(),
     let plugins = app.state::<Plugins>();
     let folders: Vec<(String, Entry)> = lock(&plugins.stored).plugins.iter().filter(|(_, entry)| entry.folder.is_some()).map(|(id, entry)| (id.clone(), entry.clone())).collect();
     for (id, entry) in folders {
+        replaced(&app, &id);
         let Some(folder) = &entry.folder else { continue };
         let Ok((plugin, _)) = read_summary(Path::new(folder)) else { continue };
         if plugin.id != id || !asks_more(&plugin, &entry) {

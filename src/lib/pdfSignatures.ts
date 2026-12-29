@@ -15,6 +15,7 @@ import {
 } from "@cantoo/pdf-lib";
 import { installDecryptedStrings, loadDecrypting } from "./pdfDecrypt";
 import { onlySignaturesAdded } from "./pdfRevisionChanges";
+import { laterObjectsResolve } from "./revisionXref";
 import { acroForm, pageLeafRefs } from "./pdfStructure";
 import { hasEncryptEntry } from "./protection";
 import { checkByteRange, gapBytes, parseByteRange, pdfDateToIso, revisionEnds, type RevisionEnd } from "./signatureBytes";
@@ -30,7 +31,7 @@ const PASSWORD_FAILED = "This PDF's password didn't work.";
 
 type Widget = { dict: PDFDict; ref: PDFRef | null };
 
-type SignatureField = { name: string; value: PDFObject | undefined; widgets: Widget[] };
+type SignatureField = { dict: PDFDict; name: string; value: PDFObject | undefined; widgets: Widget[] };
 
 type Rect = [number, number, number, number];
 
@@ -106,7 +107,7 @@ export function signatureFields(doc: PDFDocument): SignatureField[] {
     if (nameOf(dict, "Subtype") === "Widget" || !widgets.length) {
       widgets.unshift({ dict, ref: object instanceof PDFRef ? object : null });
     }
-    found.push({ name, value, widgets });
+    found.push({ dict, name, value, widgets });
   }
   return found;
 }
@@ -251,15 +252,29 @@ export function scanDocument(doc: PDFDocument, bytes: Uint8Array, encrypted = fa
 const passwordRefused = (error: unknown) =>
   error instanceof EncryptedPDFError || (error instanceof Error && /^(NEEDS PASSWORD|Password incorrect)/.test(error.message));
 
+function signedFieldDicts(doc: PDFDocument) {
+  return new Set(
+    signatureFields(doc).flatMap(({ dict, value, widgets }) => {
+      const signature = asDict(doc, value);
+      return signature && numbersOf(doc, signature.get(key("ByteRange")))?.length === 4 ? [dict, ...widgets.map((widget) => widget.dict)] : [];
+    }),
+  );
+}
+
 async function markSignatureOnlyUpdates(scan: SignatureScan, doc: PDFDocument, bytes: Uint8Array, password: string) {
   const verdicts = new Map<number, boolean>();
+  const ends = revisionEnds(bytes);
+  const changedSince = (before: PDFDocument, revisionEnd: number) => {
+    const known = new Set(before.context.enumerateIndirectObjects().map(([ref]) => ref.objectNumber));
+    return !laterObjectsResolve(bytes, revisionEnd, ends, (objectNumber) => known.has(objectNumber)) || !onlySignaturesAdded(before, doc, signedFieldDicts(doc));
+  };
   for (const signature of scan.signatures) {
     if (!signature.modifiedAfter) {
       continue;
     }
     if (!verdicts.has(signature.revisionEnd)) {
       const before = await loadDecrypting(bytes.slice(0, signature.revisionEnd), { updateMetadata: false, password }).catch(() => null);
-      verdicts.set(signature.revisionEnd, !before || !onlySignaturesAdded(before, doc));
+      verdicts.set(signature.revisionEnd, !before || changedSince(before, signature.revisionEnd));
     }
     signature.modifiedAfter = verdicts.get(signature.revisionEnd) as boolean;
   }

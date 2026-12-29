@@ -59,7 +59,8 @@ export function changedAfter(signature: PdfSignature) {
 export function applyTrust(verdict: SignatureVerdict, trusted: ReadonlySet<string>): ShownVerdict {
   const fingerprint = verdict.signer?.fingerprint;
   const trustable = verdict.status === "unverified" && verdict.integrity === "intact" && !!fingerprint && trusted.has(normalizeFingerprint(fingerprint));
-  return trustable ? { ...verdict, status: "valid", trustedInClumsy: true } : { ...verdict, trustedInClumsy: false };
+  const status = verdict.weak ? "weak" : verdict.expired ? "expired" : "valid";
+  return trustable ? { ...verdict, status, trustedInClumsy: true } : { ...verdict, trustedInClumsy: false };
 }
 
 export const canTrust = (verdict: SignatureVerdict) => verdict.status === "unverified" && verdict.integrity === "intact" && !!verdict.signer;

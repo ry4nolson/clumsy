@@ -177,6 +177,7 @@ export function DocumentMap({ pdfDocument, layers, containerRef, paused, restore
   const selected = new Set(selection);
   const fullWidth = Math.max(0, area.width - 2 * MAP_PADDING);
   const pageWidth = layout.width - 2 * MAP_PADDING;
+  const isKept = (index: number) => index >= range.first - KEEP_RENDERED && index <= range.last + KEEP_RENDERED;
 
   const paint = useCallback(() => {
     const container = containerRef.current;
@@ -303,8 +304,8 @@ export function DocumentMap({ pdfDocument, layers, containerRef, paused, restore
             rotation={rotation}
             rect={rect}
             renderWidth={pageWidth > 0 ? Math.ceil((fullWidth * rect.width) / pageWidth) : 0}
-            visible={index >= range.first - KEEP_RENDERED && index <= range.last + KEEP_RENDERED}
-            paused={paused}
+            visible={isKept(index)}
+            paused={paused && isKept(index)}
             restoreImages={restoreImages}
             selected={selected.has(index)}
             marks={marks.get(index)}

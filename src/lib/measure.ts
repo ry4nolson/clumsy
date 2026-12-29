@@ -263,6 +263,8 @@ export function arcCurves({ x, y, radius, start, sweep }: AngleArc) {
   return curves;
 }
 
+export const inPageUnits = (scale: MeasureScale, userUnit: number): MeasureScale => ({ label: scale.label, inchesPerPoint: scale.inchesPerPoint * userUnit });
+
 export function scaleFromCalibration(points: number, inches: number, format: MeasureFormat): MeasureScale | null {
   if (!(points > 0) || !(inches > 0)) {
     return null;

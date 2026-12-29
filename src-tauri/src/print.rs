@@ -44,9 +44,26 @@ fn spool_path(app: &tauri::AppHandle, bytes: &[u8]) -> Result<std::path::PathBuf
     Ok(path)
 }
 
+fn spool_folder(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    Ok(app.path().app_cache_dir().map_err(|err| err.to_string())?.join("print"))
+}
+
+pub fn clear_spool(app: &tauri::AppHandle) {
+    if let Ok(folder) = spool_folder(app) {
+        let _ = std::fs::remove_dir_all(folder);
+    }
+}
+
+fn private_folder(folder: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(folder)?;
+    #[cfg(unix)]
+    std::fs::set_permissions(folder, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
+    Ok(())
+}
+
 fn spool_target(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    let folder = app.path().app_cache_dir().map_err(|err| err.to_string())?.join("print");
-    std::fs::create_dir_all(&folder).map_err(|err| err.to_string())?;
+    let folder = spool_folder(app)?;
+    private_folder(&folder).map_err(|err| err.to_string())?;
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|elapsed| elapsed.as_nanos()).unwrap_or_default();
     Ok(folder.join(format!("{stamp}.pdf")))
 }
