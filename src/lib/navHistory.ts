@@ -34,8 +34,9 @@ export function stepNav(history: NavHistory, direction: NavDirection, current: N
   return { target: stops[index], history: { [direction]: remaining, [other]: pushed } as NavHistory };
 }
 
-export function remapStops(history: NavHistory, pageAt: (page: number) => number): NavHistory {
-  const remap = (stops: NavStop[]) => stops.map((stop) => ({ ...stop, page: pageAt(stop.page - 1) + 1 }));
+export function remapStops(history: NavHistory, pageAt: (page: number) => number, keepsOffset: (page: number) => boolean = () => true): NavHistory {
+  const remap = (stops: NavStop[]) =>
+    stops.map((stop) => ({ ...(keepsOffset(stop.page - 1) ? stop : { left: null, top: null }), page: pageAt(stop.page - 1) + 1 }));
   return { back: remap(history.back), forward: remap(history.forward) };
 }
 
@@ -62,6 +63,9 @@ export function createNavigator(current: () => NavStop | null, go: (stop: NavSto
     },
   };
 }
+
+export const scrollTarget = ({ page, left, top }: NavStop) =>
+  top === null ? { pageNumber: page } : { pageNumber: page, destArray: [null, { name: "XYZ" }, left, top, null], allowNegativeOffset: true };
 
 export function clampStop(stop: NavStop, pagesCount: number): NavStop {
   const page = Math.min(Math.max(1, stop.page), Math.max(1, pagesCount));

@@ -61,6 +61,11 @@ export function pageAfterEdit(edit: PageEdit, page: number, count: number, inser
   }
 }
 
+export const keepsOffset = (edit: PageEdit, page: number) => !((edit.kind === "delete" || edit.kind === "rotate") && edit.pages.includes(page));
+
+export const staysInPlace = (edit: PageEdit, page: number, count: number, insertedCount = 0) =>
+  keepsOffset(edit, page) && pageAfterEdit(edit, page, count, insertedCount) === page;
+
 export function countAfterEdit(edit: PageEdit, count: number, insertedCount = 0) {
   switch (edit.kind) {
     case "delete":

@@ -12,7 +12,7 @@ import { attachTapToEdit } from "../lib/touchEdit";
 import { attachZoomGestures } from "../lib/zoomGestures";
 import { PAGE_RENDERED } from "../lib/scanHints";
 import { restoreImages, restoreRenderedImages, type RenderedPageView } from "../lib/imageRestore";
-import { clampStop, createNavigator, type NavDirection, type NavStop } from "../lib/navHistory";
+import { clampStop, createNavigator, scrollTarget, type NavDirection, type NavStop } from "../lib/navHistory";
 import { publishPageCanvas } from "../lib/pageCanvases";
 import { markupIn } from "../lib/markup";
 import { trackModified, type ModifiedStorage } from "../lib/modifiedState";
@@ -115,11 +115,7 @@ export function usePdfViewer() {
         }
         const target = clampStop(stop, viewer.pagesCount);
         locationRef.current = { pageNumber: target.page, left: target.left ?? 0, top: target.top ?? 0, rotation: viewer.pagesRotation };
-        viewer.scrollPageIntoView(
-          target.top === null
-            ? { pageNumber: target.page }
-            : { pageNumber: target.page, destArray: [null, { name: "XYZ" }, target.left, target.top, null], allowNegativeOffset: true },
-        );
+        viewer.scrollPageIntoView(scrollTarget(target));
       },
     ),
   );
@@ -191,11 +187,7 @@ export function usePdfViewer() {
       }
       viewer.currentScaleValue = initial?.scaleValue || "page-width";
       if (initial) {
-        viewer.scrollPageIntoView({
-          pageNumber: Math.min(initial.page, viewer.pagesCount),
-          destArray: [null, { name: "XYZ" }, initial.left, initial.top, null],
-          allowNegativeOffset: true,
-        });
+        viewer.scrollPageIntoView(scrollTarget({ ...initial, page: Math.min(initial.page, viewer.pagesCount) }));
       } else if (start?.destination && viewer.pdfDocument) {
         goToDestination(viewer.pdfDocument, start.destination);
       }

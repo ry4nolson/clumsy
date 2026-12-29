@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFString } from "@cantoo/pdf-lib";
 import { applyPageEdit, combinePdfs, extractPages } from "../src/lib/pageEdits";
-import { PageEditError, changesDocument, countAfterEdit, pageAfterEdit, pageRanges, reorderedPages, selectionAfterEdit } from "../src/lib/pageEditPlan";
+import { PageEditError, changesDocument, countAfterEdit, keepsOffset, pageAfterEdit, pageRanges, reorderedPages, selectionAfterEdit, staysInPlace } from "../src/lib/pageEditPlan";
 
 async function makePdf(widths: number[], extra?: (doc: PDFDocument) => void) {
   const doc = await PDFDocument.create();
@@ -47,6 +47,36 @@ describe("pageAfterEdit", () => {
     expect(pageAfterEdit({ kind: "rotate", pages: [0], by: 90 }, 3, 5)).toBe(3);
     expect(pageAfterEdit({ kind: "insert", data: new Uint8Array(), at: 2 }, 2, 5, 3)).toBe(5);
     expect(pageAfterEdit({ kind: "insert", data: new Uint8Array(), at: 2 }, 1, 5, 3)).toBe(1);
+  });
+});
+
+describe("staysInPlace", () => {
+  it("is false for a deleted page, whose number now belongs to the next page", () => {
+    expect(pageAfterEdit({ kind: "delete", pages: [1] }, 1, 4)).toBe(1);
+    expect([0, 1, 2, 3].map((page) => staysInPlace({ kind: "delete", pages: [1] }, page, 4))).toEqual([true, false, false, false]);
+  });
+
+  it("is false for a rotated page, whose coordinates now point elsewhere on screen", () => {
+    expect([0, 1, 2].map((page) => staysInPlace({ kind: "rotate", pages: [1], by: -90 }, page, 3))).toEqual([true, false, true]);
+  });
+
+  it("is false once a page has a different number", () => {
+    expect([0, 1, 2, 3].map((page) => staysInPlace({ kind: "move", pages: [2], to: 1 }, page, 4))).toEqual([true, false, false, true]);
+    expect([0, 1, 2].map((page) => staysInPlace({ kind: "insert", data: new Uint8Array(), at: 1 }, page, 3, 2))).toEqual([true, false, false]);
+  });
+
+  it("is true for edits that leave the page as it was", () => {
+    expect(staysInPlace({ kind: "flatten" }, 1, 3)).toBe(true);
+    expect(staysInPlace({ kind: "protect", password: null }, 1, 3)).toBe(true);
+  });
+});
+
+describe("keepsOffset", () => {
+  it("only drops the offset on pages that were deleted or rotated", () => {
+    expect(keepsOffset({ kind: "delete", pages: [1] }, 1)).toBe(false);
+    expect(keepsOffset({ kind: "delete", pages: [1] }, 2)).toBe(true);
+    expect(keepsOffset({ kind: "rotate", pages: [0], by: 90 }, 0)).toBe(false);
+    expect(keepsOffset({ kind: "move", pages: [0], to: 3 }, 0)).toBe(true);
   });
 });
 
