@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Deleting or rotating a page keeps you in the right place.** Deleting a page you had just rotated could skip past the page that took its place, and deleting one while scrolled partway down it left you partway down the next. You now land at the top of the page that took its place. Rotate Pages Left, and undoing a rotation, could also jump to the next page; both now stay on the page you turned
+
 ## [0.34.1] - 2026-12-28
 
 ### Fixed

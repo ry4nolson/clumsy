@@ -2,7 +2,7 @@ import { useCallback, useRef } from "react";
 import type { PageAction } from "../components/DocumentTab";
 import type { CommandId } from "../lib/commands";
 import { dropTargetAt } from "../lib/dropTarget";
-import { changesDocument, countAfterEdit, pageAfterEdit, pageRanges, selectionAfterEdit, type PageEdit } from "../lib/pageEditPlan";
+import { changesDocument, countAfterEdit, keepsOffset, pageAfterEdit, pageRanges, selectionAfterEdit, staysInPlace, type PageEdit } from "../lib/pageEditPlan";
 import { openedFiles, pickImages, type OpenedFile } from "../lib/imageFiles";
 import { imagesIn, imagesToSource, markdownIn, pagesFrom, pdfsIn } from "../lib/imageImport";
 import { remapStops } from "../lib/navHistory";
@@ -25,6 +25,8 @@ type TabEdits = {
   waiters: Array<() => void>;
   restoring: boolean;
 };
+
+type Landing = { edited?: { pageAt: (page: number) => number; keepsOffset: (page: number) => boolean }; inPlace?: Version["inPlace"]; keepPlace?: boolean };
 
 class StaleEditError extends Error {}
 
@@ -134,7 +136,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
     return bytes ? { bytes, page: snapshot.pageNumber - 1, count: snapshot.pagesCount, protection } : null;
   };
 
-  const show = (tabId: string, version: Version, selection: number[], baseline: PdfSource | null, pageAt?: (page: number) => number, keepPlace = false) => {
+  const show = (tabId: string, version: Version, selection: number[], baseline: PdfSource | null, { edited, inPlace, keepPlace }: Landing = {}) => {
     const edits = editsFor(tabId);
     const tab = docTab(tabId);
     if (!tab || tab.source !== baseline) {
@@ -143,10 +145,10 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
     const previous = handles.current.get(tabId)?.viewer.viewState();
     const shown = keepPlace && previous ? previous.page - 1 : (selection[0] ?? version.page);
     const page = Math.min(Math.max(0, shown), version.count - 1);
-    const samePage = previous?.page === page + 1;
+    const samePage = previous?.page === page + 1 && (inPlace?.(page) ?? true);
     const view = {
       ...previous,
-      history: previous?.history && pageAt ? remapStops(previous.history, pageAt) : previous?.history,
+      history: previous?.history && edited ? remapStops(previous.history, edited.pageAt, edited.keepsOffset) : previous?.history,
       page: page + 1,
       scaleValue: previous?.scaleValue ?? "page-width",
       left: samePage ? previous.left : null,
@@ -154,7 +156,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
       rotation: previous?.rotation ?? 0,
     };
     const source = { ...tab.source, data: version.bytes };
-    edits.pending = { ...version, bytes: version.bytes.slice() };
+    edits.pending = { ...version, bytes: version.bytes.slice(), inPlace: undefined };
     edits.source = source;
     edits.generation += 1;
     update((current) => ws.replaceTab(current, { ...tab, source, protection: version.protection, carriedChanges: true, view, selection }));
@@ -185,6 +187,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
     const { bytes, original, inserted, unchanged } = await applyPageEditOffThread(before.bytes, edit, before.protection?.password);
     const protection = protectionAfter(edit, before.protection);
     const page = pageAfterEdit(edit, before.page, before.count, inserted);
+    const inPlace = (at: number) => staysInPlace(edit, at, before.count, inserted);
     if (unchanged) {
       protect(tabId, protection, baseline);
     } else {
@@ -193,11 +196,14 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
         { bytes, page, count: countAfterEdit(edit, before.count, inserted), protection },
         selectionAfterEdit(edit, before.count, inserted),
         baseline,
-        (old) => pageAfterEdit(edit, old, before.count, inserted),
-        edit.kind === "rotate" || edit.kind === "scale" || edit.kind === "crop" || edit.kind === "protect",
+        {
+          edited: { pageAt: (old) => pageAfterEdit(edit, old, before.count, inserted), keepsOffset: (old) => keepsOffset(edit, old) },
+          inPlace,
+          keepPlace: edit.kind === "rotate" || edit.kind === "scale" || edit.kind === "crop" || edit.kind === "protect",
+        },
       );
     }
-    edits.undo = trimHistory([...edits.undo, { ...before, bytes: original }]);
+    edits.undo = trimHistory([...edits.undo, { ...before, bytes: original, inPlace }]);
     edits.redo = [];
     trimWindow();
     warnOfLeftovers(bytes);
@@ -236,7 +242,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
         if (atRisk && !(await confirmSignatureRemoval(atRisk, action))) {
           return;
         }
-        show(tabId, { ...version, bytes }, [], source, undefined, true);
+        show(tabId, { ...version, bytes }, [], source, { keepPlace: true });
         edits.undo = trimHistory([...edits.undo, version]);
         edits.redo = [];
         trimWindow();
@@ -287,7 +293,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
     edits.restoring = true;
     edits.undo.pop();
     edits.redo = [];
-    show(tabId, previous, [], docTab(tabId)?.source ?? null);
+    show(tabId, previous, [], docTab(tabId)?.source ?? null, { inPlace: previous.inPlace });
     showError("Couldn't open the changed pages, so that change was undone.");
     return true;
   }, []);
@@ -334,8 +340,8 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
         if (!target || !current) {
           return;
         }
-        show(tab.id, target, [], baseline);
-        edits[direction === "undo" ? "redo" : "undo"].push(current);
+        show(tab.id, target, [], baseline, { inPlace: target.inPlace });
+        edits[direction === "undo" ? "redo" : "undo"].push({ ...current, inPlace: target.inPlace });
         trimWindow();
       });
       return true;

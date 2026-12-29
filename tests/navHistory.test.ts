@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NAV_HISTORY_LIMIT, clampStop, createNavigator, emptyNavHistory, remapStops, recordStop, stepNav, type NavStop } from "../src/lib/navHistory";
+import { NAV_HISTORY_LIMIT, clampStop, createNavigator, emptyNavHistory, remapStops, recordStop, scrollTarget, stepNav, type NavStop } from "../src/lib/navHistory";
 
 const stop = (page: number, top = 700, left = 0): NavStop => ({ page, left, top });
 
@@ -107,6 +107,25 @@ describe("remapStops", () => {
   it("moves every stop to its page's new position", () => {
     const pageAt = (page: number) => (page < 2 ? page : page - 1);
     expect(remapStops({ back: [stop(1), stop(5)], forward: [stop(9)] }, pageAt)).toEqual({ back: [stop(1), stop(4)], forward: [stop(8)] });
+  });
+
+  it("drops the offset of stops whose page was deleted or turned", () => {
+    const remapped = remapStops({ back: [stop(1), stop(2)], forward: [] }, (page) => page, (page) => page !== 1);
+    expect(remapped.back).toEqual([stop(1), { page: 2, left: null, top: null }]);
+  });
+});
+
+describe("scrollTarget", () => {
+  it("names only the page when there's no offset, so a page with any /Rotate starts at its top", () => {
+    expect(scrollTarget({ page: 3, left: null, top: null })).toEqual({ pageNumber: 3 });
+  });
+
+  it("keeps an exact spot, including one above the page", () => {
+    expect(scrollTarget(stop(2, 800, -10))).toEqual({
+      pageNumber: 2,
+      destArray: [null, { name: "XYZ" }, -10, 800, null],
+      allowNegativeOffset: true,
+    });
   });
 });
 
