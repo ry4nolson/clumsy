@@ -20,6 +20,7 @@ export type CommandId =
   | "exportSelectedPagesAsImages"
   | "print"
   | "printSelectedPages"
+  | "printPoster"
   | "compressPdf"
   | "recognizeText"
   | "documentProperties"
@@ -239,6 +240,7 @@ export const commands: Command[] = [
   { id: "setPassword", label: "Set Password…", menu: "File", combos: [], needsDocument: true },
   { id: "removePassword", label: "Remove Password", menu: "File", combos: [], needsDocument: true, needsProtection: true },
   { id: "print", label: "Print…", menu: "File", combos: ["mod+p"], needsDocument: true, markdown: true, needsPrinting: true },
+  { id: "printPoster", label: "Print Poster…", menu: "File", combos: [], needsDocument: true, needsPrinting: true, needsDesktop: true },
 
   { id: "undo", label: "Undo", menu: "Edit", combos: ["mod+z"] },
   { id: "redo", label: "Redo", menu: "Edit", combos: ["mod+shift+z"] },

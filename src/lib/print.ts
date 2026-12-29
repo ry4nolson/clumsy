@@ -26,7 +26,7 @@ export const RASTER_MIN_DPI = 100;
 
 export const RASTER_QUALITY = 0.85;
 
-export const printCommands = new Set<CommandId>(["print", "printSelectedPages"]);
+export const printCommands = new Set<CommandId>(["print", "printSelectedPages", "printPoster"]);
 
 export function pagesToPrint(id: CommandId, selected: number[], pageCount: number) {
   if (id !== "printSelectedPages") {

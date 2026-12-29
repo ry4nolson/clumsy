@@ -3,7 +3,7 @@ import { applyMatrix, type PageBox } from "./alignment";
 import type { Matrix } from "./contentPlacements";
 import { rescaleMeasure } from "./measurePdf";
 import { cropPlan, type CropRect, type PaperSize } from "./cropPlan";
-import { visibleBox } from "./overlayPdf";
+import { visibleBox } from "./pdfPageForm";
 
 const key = PDFName.of;
 const POINT_KEYS = ["QuadPoints", "Vertices", "L", "CL"];

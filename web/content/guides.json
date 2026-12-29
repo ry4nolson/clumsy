@@ -110,7 +110,7 @@
         {
           "slug": "compress-export-print",
           "title": "Compress, export, and print",
-          "summary": "Shrink a scan before emailing it, turn pages into images, and print with your markup on the page."
+          "summary": "Shrink a scan before emailing it, turn pages into images, and print with your markup on the page, or as a poster across several sheets."
         },
         {
           "slug": "ocr",

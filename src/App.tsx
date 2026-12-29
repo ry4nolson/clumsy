@@ -4,6 +4,7 @@ import { CompressDialog } from "./components/CompressDialog";
 import { OverlayDialog } from "./components/OverlayDialog";
 import { OcrDialog } from "./components/OcrDialog";
 import { ExportImagesDialog } from "./components/ExportImagesDialog";
+import { PosterDialog } from "./components/PosterDialog";
 import { PrintProgressDialog } from "./components/PrintProgressDialog";
 import { PresenterView } from "./components/PresenterView";
 import { SlideshowStart } from "./components/SlideshowStart";
@@ -573,6 +574,7 @@ export default function App() {
       <CompressDialog {...compress.dialog} />
       <OverlayDialog {...overlay.dialog} />
       <OcrDialog {...ocr.dialog} />
+      <PosterDialog {...printing.posterDialog} />
       <PrintProgressDialog {...printing.progressDialog} />
       <SlideshowStart {...slideshow.start} />
       {slideshow.presenter && <PresenterView {...slideshow.presenter} />}

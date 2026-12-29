@@ -25,7 +25,7 @@ describe("visibleSlots", () => {
   const slotsOf = (name: string) => menuLayout.find(([menu]) => menu === name)![1];
 
   it("shows the print commands where the platform can print", () => {
-    expect(visibleSlots(slotsOf("File"), { canPrint: true }).slice(-8)).toEqual(["documentProperties", "-", "compressPdf", "recognizeText", "setPassword", "removePassword", "-", "print"]);
+    expect(visibleSlots(slotsOf("File"), { canPrint: true }).slice(-9)).toEqual(["documentProperties", "-", "compressPdf", "recognizeText", "setPassword", "removePassword", "-", "print", "printPoster"]);
     expect(visibleSlots(slotsOf("Pages"), { canPrint: true })).toContain("printSelectedPages");
   });
 

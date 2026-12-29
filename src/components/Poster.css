@@ -1,0 +1,131 @@
+.dialog.poster-dialog {
+  width: min(900px, calc(100vw - 32px));
+  max-width: none;
+}
+
+.poster-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 376px;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .poster-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.poster-result {
+  display: block;
+}
+
+.poster-preview {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 316px;
+  border-radius: 8px;
+  background: var(--ink);
+}
+
+.poster-stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--page);
+  box-shadow: 0 0 0 1px var(--page-edge);
+}
+
+.poster-canvas,
+.poster-overlap,
+.poster-sheet {
+  position: absolute;
+}
+
+.poster-overlap {
+  background: var(--ember-fill);
+  opacity: 0.18;
+  pointer-events: none;
+}
+
+.poster-sheet {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  outline: 1px solid var(--ember-fill);
+  background: none;
+  cursor: pointer;
+}
+
+.poster-sheet:hover {
+  background: color-mix(in srgb, var(--ember-fill) 14%, transparent);
+}
+
+.poster-sheet:focus-visible {
+  outline-width: 3px;
+  z-index: 1;
+}
+
+.poster-sheet[aria-pressed="false"] {
+  background: color-mix(in srgb, var(--page-note) 72%, transparent);
+}
+
+.poster-number {
+  min-width: 18px;
+  padding: 1px 4px;
+  border-radius: 9px;
+  background: var(--ember-fill);
+  color: var(--on-ember);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.poster-sheet[aria-pressed="false"] .poster-number {
+  background: var(--page-note);
+  color: var(--page);
+  text-decoration: line-through;
+}
+
+.poster-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin: 10px 0;
+  color: var(--ash);
+}
+
+.poster-pair {
+  display: grid;
+  grid-template-columns: 1fr 96px;
+  gap: 8px;
+}
+
+.poster-pair.wide {
+  grid-template-columns: 1fr 120px;
+}
+
+.poster-dialog .poster-unit {
+  width: 64px;
+  margin-left: auto;
+}
+
+.poster-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+
+.poster-checks .checkbox {
+  margin-top: 0;
+}
+
+.poster-checks .checkbox:nth-child(5) {
+  grid-column: 1 / -1;
+}
+
+.poster-checks-name {
+  align-self: start;
+}
