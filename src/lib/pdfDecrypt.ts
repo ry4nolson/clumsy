@@ -71,11 +71,29 @@ PDFParser.forBytesWithOptions = (...args: Parameters<typeof forBytes>) => {
   return parser;
 };
 
+function typeCatalog(doc: PDFDocument, trailer: Capture["trailer"]) {
+  const { context } = doc;
+  const root = context.trailerInfo.Root ?? trailer?.Root;
+  const dict = context.lookup(root);
+  if (!(root instanceof PDFRef) || !(dict instanceof PDFDict) || dict instanceof PDFCatalog) {
+    return;
+  }
+  const catalog = PDFCatalog.fromMapWithContext(new Map(dict.entries()), context);
+  catalog.set(PDFName.of("Type"), PDFName.of("Catalog"));
+  context.assign(root, catalog);
+  context.trailerInfo.Root = root;
+  Object.assign(doc, { catalog });
+}
+
 async function loadCapturing(bytes: Uint8Array, options: LoadOptions) {
   const current: Capture = {};
   capture = current;
   try {
-    return { doc: await PDFDocument.load(bytes, options), ...current };
+    const doc = await PDFDocument.load(bytes, options);
+    if (!options.forIncrementalUpdate) {
+      typeCatalog(doc, current.trailer);
+    }
+    return { doc, ...current };
   } finally {
     if (capture === current) {
       capture = null;
