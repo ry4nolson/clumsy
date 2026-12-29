@@ -7,8 +7,6 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.34.4] - 2026-12-29
-
 ### Fixed
 
 - **Deleting one markup no longer deletes its whole group.** In a drawing marked up in another app, deleting one item of a group, such as one dot of a count, removed the rest of the group when you saved. Now only the one you deleted goes. If it was the group's first item, the next one takes its place and keeps the group's author, comment, and color
@@ -18,6 +16,11 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - **Whole-inch measurements stay whole inches.** A 40'-0" length from another app could turn into 39' 11 3/4" after you moved it. Clumsy now keeps its precision, and Set Scale offers the nearest 1/2" and 1" too
 - **One damaged markup doesn't hide the rest.** A single malformed markup in a file kept Clumsy from reading any of its shapes and measurements. Now it skips that one and reads the others
 - **A text box's comment can't block saving.** Changing the comment that some text boxes showed made the next save fail. Those comments are the box's own text, so they no longer offer Edit or Remove
+
+## [0.34.4] - 2026-12-29
+
+### Fixed
+
 - **Saving never misses an edit you make while it runs.** Changes made while a save, a page edit, or a digital signature was still working could be left out or thrown away, and some edits to comments, notes, and markup didn't mark the document as edited, so closing it didn't ask. Both are fixed, and undoing back to what you saved now reads as saved
 - **Page edits hit the page you picked.** In PDFs that list the same page twice, deleting or rotating one could change the other. Deleting a page no longer removes comments it shares with a page you keep. Pages brought in from another file keep that file's layers, with hidden ones still hidden, and Clumsy edits the newest version of a file that holds several
 - **Scale and measurements stay right.** Cropping pages onto a smaller size now adjusts their scale and measurements along with them, and drawings that define their own page unit measure correctly. Zooming or scrolling halfway through Measure a Known Length no longer throws the length off
