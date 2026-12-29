@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.34.4] - 2026-12-29
+
 ### Fixed
 
 - **Deleting one markup no longer deletes its whole group.** In a drawing marked up in another app, deleting one item of a group, such as one dot of a count, removed the rest of the group when you saved. Now only the one you deleted goes. If it was the group's first item, the next one takes its place and keeps the group's author, comment, and color
