@@ -24,7 +24,7 @@ use x509_tsp::{MessageImprint, TimeStampResp, TspVersion, TstInfo};
 
 use super::algorithms::{Digest, EC_PUBLIC_KEY, Padding, RSA_ENCRYPTION, Scheme};
 use super::cms::ID_TST_INFO;
-use super::revocation::{Pair, cert_id};
+use super::revocation::{ISSUING_DISTRIBUTION_POINT, Pair, cert_id};
 use super::util::now;
 
 pub const YEAR: i64 = 365 * 86_400;
@@ -176,7 +176,7 @@ pub fn crl(issuer: &Issued, revoked: &[(&Issued, i64)]) -> Vec<u8> {
 }
 
 pub fn scope(point: IssuingDistributionPoint) -> Extension {
-    extension(&point, true)
+    Extension { extn_id: ISSUING_DISTRIBUTION_POINT, ..extension(&point, true) }
 }
 
 pub fn scoped_crl(issuer: &Issued, revoked: &[(&Issued, i64)], (this_update, next_update): (i64, Option<i64>), extensions: Vec<Extension>) -> Vec<u8> {
