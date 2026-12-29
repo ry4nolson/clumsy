@@ -15,7 +15,7 @@ import { restoreImages, restoreRenderedImages, type RenderedPageView } from "../
 import { clampStop, createNavigator, scrollTarget, type NavDirection, type NavStop } from "../lib/navHistory";
 import { publishPageCanvas } from "../lib/pageCanvases";
 import { markupIn } from "../lib/markup";
-import { trackModified, type ModifiedStorage } from "../lib/modifiedState";
+import { createSaveMarks, trackModified, type CommandHost, type ModifiedStorage, type ModifiedTracker } from "../lib/modifiedState";
 import { notesIn } from "../lib/notes";
 import { withAuthor } from "../lib/authorName";
 import { writeAnnotationsOffThread } from "../lib/pageEditWorker";
@@ -96,7 +96,8 @@ export function usePdfViewer() {
   const [scaleValue, setScaleValue] = useState("page-width");
   const [pagesRotation, setPagesRotation] = useState(0);
   const [modified, setModifiedState] = useState(false);
-  const markSavedRef = useRef<(() => void) | null>(null);
+  const trackerRef = useRef<ModifiedTracker | null>(null);
+  const [saveMarks] = useState(createSaveMarks);
   const [modes, setModes] = useState<ViewModes>(defaultViewModes);
   const [pageLabels, setPageLabelsState] = useState<string[] | null>(null);
   const [caretBrowsing, setCaretBrowsingState] = useState(false);
@@ -129,7 +130,8 @@ export function usePdfViewer() {
     const eventBus = new EventBus();
     const linkService = new PDFLinkService({ eventBus, externalLinkTarget: LinkTarget.BLANK });
     const findController = new PatternFindController({ eventBus, linkService });
-    const editorUi = createEditorManagers(eventBus, linkService);
+    const editorUi = createEditorManagers(eventBus, linkService, () => trackerRef.current?.touch());
+    eventBus.on("annotationeditoruimanager", ({ uiManager }: { uiManager: CommandHost }) => trackerRef.current?.watchCommands(uiManager));
     const teardown = new AbortController();
     const viewer = new PDFViewer({
       container,
@@ -303,7 +305,7 @@ export function usePdfViewer() {
       diffRef.current = { overlays: null, current: -1 };
       stops.reset(start?.view?.history);
       resetTools();
-      markSavedRef.current = null;
+      trackerRef.current = null;
       setModified(false);
       setPageNumber(1);
       setPagesCount(doc?.numPages ?? 0);
@@ -312,7 +314,7 @@ export function usePdfViewer() {
       applyLabels(null);
       loadFields(doc);
       if (doc) {
-        markSavedRef.current = trackModified(doc.annotationStorage as unknown as ModifiedStorage, setModified);
+        trackerRef.current = trackModified(doc.annotationStorage as unknown as ModifiedStorage, setModified);
         doc
           .getPageLabels()
           .then((labels) => {
@@ -432,14 +434,18 @@ export function usePdfViewer() {
       return null;
     }
     commitEdits();
-    const bytes = await saveKeepingModified(doc);
+    const tracker = trackerRef.current;
+    const mark = tracker?.snapshot();
     const { notes, markup } = withAuthor(notesIn(doc.annotationStorage), markupIn(doc.annotationStorage));
-    return notes.length || markup.length ? writeAnnotationsOffThread(bytes, notes, markup, passwordOf(doc)) : bytes;
-  }), [commitEdits]);
+    const bytes = await saveKeepingModified(doc);
+    const saved = notes.length || markup.length ? await writeAnnotationsOffThread(bytes, notes, markup, passwordOf(doc)) : bytes;
+    saveMarks.record(saved, tracker, mark);
+    return saved;
+  }), [commitEdits, saveMarks]);
 
-  const markSaved = useCallback(() => {
-    markSavedRef.current?.();
-  }, []);
+  const markSaved = useCallback((saved: Uint8Array) => saveMarks.markSaved(saved, trackerRef.current), [saveMarks]);
+
+  const changedSince = useCallback((saved: Uint8Array) => saveMarks.changedSince(saved, () => trackerRef.current, commitEdits), [commitEdits, saveMarks]);
 
   return {
     containerRef,
@@ -479,6 +485,7 @@ export function usePdfViewer() {
     viewState,
     save,
     markSaved,
+    changedSince,
     ...scroll,
   };
 }

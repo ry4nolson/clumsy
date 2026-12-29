@@ -45,6 +45,8 @@ const verdict = (id: string, status: SignatureStatus, patch: Partial<SignatureVe
   signer: { commonName: `Signer ${id}`, email: null, organization: null, issuer: "Test CA", serial: "01", notBefore: "", notAfter: "", fingerprint: `ab:cd:${id}` },
   chain: [],
   trusted: status === "valid",
+  expired: status === "expired",
+  weak: status === "weak",
   signingTime: null,
   revocation: "good",
   revocationSource: null,
@@ -53,6 +55,16 @@ const verdict = (id: string, status: SignatureStatus, patch: Partial<SignatureVe
   level: "B-B",
   problems: [],
   ...patch,
+});
+
+describe("trusting a signer in Clumsy", () => {
+  it("doesn't hide an expired certificate or a weak algorithm", () => {
+    const trusted = new Set(["ABCD1"]);
+    const statusOf = (patch: Partial<SignatureVerdict>) => applyTrust(verdict("1", "unverified", { signer: { ...verdict("1", "valid").signer!, fingerprint: "abcd1" }, ...patch }), trusted).status;
+    expect(statusOf({})).toBe("valid");
+    expect(statusOf({ expired: true })).toBe("expired");
+    expect(statusOf({ expired: true, weak: true })).toBe("weak");
+  });
 });
 
 const scanOf = (...signatures: PdfSignature[]): SignatureScan => ({ signatures, emptyFields: [], dss: null, encrypted: false, certified: null });

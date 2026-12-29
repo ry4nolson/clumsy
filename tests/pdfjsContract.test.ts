@@ -206,6 +206,15 @@ describe("viewer internals", () => {
     expect(sorted(Array.from(viewer.matchAll(/pdfHistory\??\.(\w+)\(/g), ([, name]) => name))).toEqual(methods);
   });
 
+  it("look form fields up the way fieldScope.ts scopes them", () => {
+    const lookups = Array.from(display.matchAll(/document\.(querySelector|getElementsByName)\(([^)]*)\)/g), ([, method, argument]) => `${method} ${argument}`);
+    expect(lookups).toEqual(["querySelector `[data-element-id=\"${id}\"]`", "getElementsByName name", "querySelector `[data-element-id=\"${id}\"]`"]);
+    expectIn(methodSource(display, "AnnotationElement", "_getElementsByName"), "this._fieldObjects.get(name)");
+    const radio = classSource(display, "RadioButtonWidgetAnnotationElement");
+    expectIn(radio, "element.name = data.fieldName");
+    expectIn(methodSource(display, "AnnotationLayer", "render"), "fieldObjects: params.fieldObjects");
+  });
+
   it("let PatternFindController replace match()", () => {
     expectIn(methodSource(viewer, "PDFFindController", "#calculateMatch"), "this.match(query, pageContent, pageIndex)");
     const members = classMembers(viewer, "PDFFindController");

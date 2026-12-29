@@ -136,7 +136,7 @@ function csvCell(text: string) {
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
-export const csvText = (lines: string[][]) => lines.map((line) => line.map(csvCell).join(",")).join("\r\n") + "\r\n";
+export const csvText = (lines: string[][]) => "\uFEFF" + lines.map((line) => line.map(csvCell).join(",")).join("\r\n") + "\r\n";
 
 const tsvCell = (text: string) => inert(text.replace(/[\t\r\n]+/g, " "));
 

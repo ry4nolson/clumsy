@@ -103,6 +103,24 @@ const rectOf = (dict: PDFDict | undefined) => {
   return [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)];
 };
 
+function directNoteRef(context: PDFContext, page: PDFDict, { original }: StickyNote) {
+  const annots = page.lookupMaybe(PDFName.of("Annots"), PDFArray);
+  const index = (annots?.asArray() ?? []).findIndex(
+    (entry) =>
+      entry instanceof PDFDict &&
+      entry.lookup(PDFName.of("Subtype")) === PDFName.of("Text") &&
+      !!original &&
+      !!rectOf(entry)?.every((value, at) => Math.abs(value - original.rect[at]) < 0.01) &&
+      (entry.lookupMaybe(PDFName.of("Contents"), PDFString, PDFHexString)?.decodeText() ?? "").replace(/\r\n?/g, "\n") === original.text.replace(/\r\n?/g, "\n"),
+  );
+  if (!annots || index < 0) {
+    return null;
+  }
+  const ref = context.register(annots.get(index));
+  annots.set(index, ref);
+  return ref;
+}
+
 function moveNote(context: PDFContext, note: PDFDict, rect: number[]) {
   const before = rectOf(note);
   if (before?.every((value, index) => value === rect[index])) {
@@ -179,7 +197,7 @@ export async function writeAnnotationsReporting(bytes: Uint8Array, notes: Sticky
       }
       continue;
     }
-    const ref = refFromId(note.id);
+    const ref = refFromId(note.id) ?? directNoteRef(context, page, note);
     const existing = ref && context.lookupMaybe(ref, PDFDict);
     if (!existing) {
       continue;

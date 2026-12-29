@@ -6,7 +6,7 @@ import { forgetImageCoordinates } from "./imageRegions";
 import { MARKUP_KEY_PREFIX, editedFileIds, markupIn, visibleMarkup, type Markup } from "./markup";
 import { undoBursts } from "./markupDraft";
 import { isImageStamp } from "./markupSvg";
-import type { PageScale } from "./measurePdf";
+import type { PageScale, PageScales } from "./measurePdf";
 import { claimStamps } from "./pdfjs";
 
 
@@ -41,7 +41,7 @@ function readKnown(file: Markup[], changes: Markup[]): Known {
 export type StoreHooks = {
   addCommands(command: UndoableCommand): void;
   readFile(doc: PDFDocumentProxy): Promise<FileMarkup>;
-  readScales(doc: PDFDocumentProxy): Promise<Array<PageScale | null>>;
+  readScales(doc: PDFDocumentProxy): Promise<PageScales>;
   loaded(): void;
   changed(pageIndexes: number[]): void;
 };
@@ -54,6 +54,7 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
   let hiddenIds = new Set<string>();
   let scales: Promise<Array<PageScale | null>> | null = null;
   let scaleList: Array<PageScale | null> = [];
+  let unitList: number[] = [];
   let scalesReady = false;
   let known: Known | null = null;
   const burstType = undoBursts(1000);
@@ -94,13 +95,14 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     }
     scales ??= hooks
       .readScales(owner)
-      .catch(() => [])
-      .then((list) => {
+      .catch((): PageScales => ({ scales: [], units: [] }))
+      .then((read) => {
         if (doc === owner) {
-          scaleList = list;
+          scaleList = read.scales;
+          unitList = read.units;
           scalesReady = true;
         }
-        return list;
+        return read.scales;
       });
     return scales;
   };
@@ -111,6 +113,7 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     subjects = {};
     scales = null;
     scaleList = [];
+    unitList = [];
     scalesReady = false;
     fileByPage = new Map();
     known = null;
@@ -209,6 +212,7 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     loadScales,
     scalesReady: () => scalesReady,
     scaleOf: (pageIndex: number) => scaleList[pageIndex] ?? null,
+    unitOf: (pageIndex: number) => unitList[pageIndex] ?? 1,
     hasFileMarkup: (pageIndex: number) => fileByPage.has(pageIndex),
     edited: () => editedFileIds(changes()),
     drawn,

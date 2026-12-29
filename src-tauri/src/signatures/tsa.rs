@@ -1,16 +1,20 @@
 use cmpv2::status::PkiStatus;
-use der::asn1::{Int, OctetString};
+use der::asn1::{Int, ObjectIdentifier, OctetString};
 use der::{Any, Decode, Encode};
 use security_framework::random::SecRandom;
+use x509_cert::ext::pkix::ExtendedKeyUsage;
 use x509_cert::spki::AlgorithmIdentifier;
 use x509_tsp::{MessageImprint, TimeStampReq, TimeStampResp, TspVersion, TstInfo};
 
 use super::algorithms::Digest;
+use super::certs;
 use super::cms::{self, Cms, ID_TST_INFO};
 use super::http;
 
 const DEFAULT_URL: &str = "http://timestamp.digicert.com";
 const FALLBACK_URL: &str = "http://timestamp.sectigo.com";
+
+const TIME_STAMPING: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.6.1.5.5.7.3.8");
 
 pub struct Token {
     pub cms: Cms,
@@ -41,7 +45,12 @@ impl Token {
         if !self.cms.content_type_is(ID_TST_INFO) {
             return Err("The timestamp's signed content type is wrong".into());
         }
-        self.cms.check(&digest.hash(&[&content])).map_err(|err| format!("The timestamp's signature isn't valid: {err}"))
+        let index = self.cms.check(&digest.hash(&[&content])).map_err(|err| format!("The timestamp's signature isn't valid: {err}"))?;
+        let usage = certs::extension::<ExtendedKeyUsage>(&self.cms.certificates[index].0);
+        if !usage.is_some_and(|usage| usage.0.contains(&TIME_STAMPING)) {
+            return Err("The timestamp's certificate isn't meant for timestamps".into());
+        }
+        Ok(index)
     }
 }
 

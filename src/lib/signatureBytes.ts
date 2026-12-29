@@ -159,6 +159,8 @@ export const malformedVerdict = (signature: PdfSignature): SignatureVerdict => (
   signer: null,
   chain: [],
   trusted: false,
+  expired: false,
+  weak: false,
   signingTime: signature.claimedTime ? { time: signature.claimedTime, source: "claimed", authority: null } : null,
   revocation: "not-checked",
   revocationSource: null,

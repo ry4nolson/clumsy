@@ -40,7 +40,24 @@ export function useKeyboardShortcuts(isMac: boolean, onCommand: (id: CommandId) 
       event.preventDefault();
       handlers.current.onCommand(id);
     };
+    const onEditingKey = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229 || isTypingTarget(event.target) || document.querySelector("dialog[open]")) {
+        return;
+      }
+      const id = resolveCommand(event, isMac, false);
+      if (id === "undo" || id === "redo") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        handlers.current.onCommand(id);
+      }
+    };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    if (!isMac) {
+      window.addEventListener("keydown", onEditingKey, true);
+    }
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onEditingKey, true);
+    };
   }, [isMac]);
 }

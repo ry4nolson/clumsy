@@ -336,6 +336,11 @@ mod tests {
         let moved = Summary { auth: Some(Auth { token_url: "https://other.example.com/token".into(), ..current.auth.clone().unwrap() }), ..current.clone() };
         assert_eq!(new_lines(&current, &moved), ["Sign you in at id.example.com and other.example.com and make requests as you to api.example.com"]);
         assert!(new_lines(&current, &current).is_empty());
+        assert!(install_prompt(&moved, Some(&current)).contains("This version also asks to:"));
+        assert!(!install_prompt(&moved, Some(&current)).contains("changed how it signs in"));
+        let quietly = Summary { auth: Some(Auth { token_url: "https://tokens.example.com/elsewhere".into(), ..current.auth.clone().unwrap() }), ..current.clone() };
+        assert!(install_prompt(&quietly, Some(&current)).contains("It changed how it signs in and asks again to:"));
+        assert!(install_prompt(&current, Some(&current)).contains("It asks for nothing new."));
     }
 
     #[test]

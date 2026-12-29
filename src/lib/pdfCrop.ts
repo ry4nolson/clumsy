@@ -1,6 +1,7 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, PDFRef, type PDFDocument, type PDFStream } from "@cantoo/pdf-lib";
 import { applyMatrix, type PageBox } from "./alignment";
 import type { Matrix } from "./contentPlacements";
+import { rescaleMeasure } from "./measurePdf";
 import { cropPlan, type CropRect, type PaperSize } from "./cropPlan";
 import { visibleBox } from "./overlayPdf";
 
@@ -45,9 +46,10 @@ export function transformAnnotation(doc: PDFDocument, annot: PDFDict, matrix: Ma
   }
   const ink = annot.lookupMaybe(key("InkList"), PDFArray);
   if (ink) {
-    const paths = ink.asArray().map((path) => {
+    const paths = ink.asArray().map((entry) => {
+      const path = doc.context.lookup(entry);
       const values = path instanceof PDFArray ? numbers(path) : null;
-      return values ? mappedPoints(values, matrix) : [];
+      return values ? mappedPoints(values, matrix) : entry;
     });
     annot.set(key("InkList"), doc.context.obj(paths));
   }
@@ -56,6 +58,29 @@ export function transformAnnotation(doc: PDFDocument, annot: PDFDict, matrix: Ma
   if (insets) {
     set("RD", insets.map((value) => num(value * matrix[0])));
   }
+  rescaleMeasure(doc.context, annot, matrix[0]);
+}
+
+function transformViewports(doc: PDFDocument, page: PDFDict, matrix: Matrix) {
+  const viewports = page.lookupMaybe(key("VP"), PDFArray);
+  if (!viewports) {
+    return;
+  }
+  const moved = viewports.asArray().map((entry) => {
+    const viewport = doc.context.lookup(entry);
+    if (!(viewport instanceof PDFDict)) {
+      return entry;
+    }
+    const copy = viewport.clone(doc.context);
+    const box = copy.lookupMaybe(key("BBox"), PDFArray);
+    const values = box && numbers(box);
+    if (values?.length === 4) {
+      copy.set(key("BBox"), doc.context.obj(mappedRect(values, matrix)));
+    }
+    rescaleMeasure(doc.context, copy, matrix[0]);
+    return copy;
+  });
+  page.set(key("VP"), doc.context.obj(moved));
 }
 
 const boxArray = (box: PageBox) => [num(box.left), num(box.bottom), num(box.right), num(box.top)];
@@ -88,6 +113,7 @@ export function cropPages(doc: PDFDocument, refs: PDFRef[], pages: number[], rec
       wrapContent(doc, page, plan.matrix, plan.clip);
     }
     if (plan.matrix) {
+      transformViewports(doc, page, plan.matrix);
       const annots = page.lookupMaybe(key("Annots"), PDFArray);
       for (const item of annots?.asArray() ?? []) {
         const annot = doc.context.lookup(item);

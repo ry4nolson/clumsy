@@ -69,7 +69,7 @@ const GUIDES: Record<Platform, Guide> = {
       },
       {
         title: "Open Clumsy from the Start menu",
-        body: "It doesn't update itself on Windows yet, so check back here for new versions. Printing and digital signatures are Mac-only for now.",
+        body: "It doesn't update itself on Windows yet, so check back here for new versions. Digital signatures are Mac-only for now.",
       },
     ],
   },
@@ -93,7 +93,7 @@ const GUIDES: Record<Platform, Guide> = {
       },
       {
         title: "Open Clumsy from your apps",
-        body: "The .deb and .rpm add Clumsy to your app list and let you make it your default PDF app. It doesn't update itself on Linux yet, so check back here for new versions. Printing and digital signatures aren't there yet either.",
+        body: "The .deb and .rpm add Clumsy to your app list and let you make it your default PDF app. It doesn't update itself on Linux yet, so check back here for new versions. Digital signatures are Mac-only for now.",
       },
     ],
   },

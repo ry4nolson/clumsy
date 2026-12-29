@@ -6,6 +6,7 @@ export type LinkTarget =
 
 const external = /^(https?|mailto):/i;
 const scheme = /^[a-z][a-z0-9+.-]*:/i;
+const networkPath = /^[/\\]{2}/;
 const openable = /\.(md|markdown|pdf)$/i;
 
 export const isExternalUrl = (url: string) => external.test(url.trim());
@@ -36,12 +37,12 @@ export function classifyHref(href: string | null): LinkTarget {
   if (isExternalUrl(value)) {
     return { kind: "external", url: value };
   }
-  if (scheme.test(value) || value.startsWith("//")) {
+  if (scheme.test(value) || networkPath.test(value)) {
     return { kind: "ignored" };
   }
   const [withoutHash, hash] = value.split(/#(.*)/s, 2);
   const path = decode(withoutHash.split("?")[0]);
-  return openable.test(path) ? { kind: "file", path, anchor: hash ? decode(hash) : null } : { kind: "ignored" };
+  return openable.test(path) && !networkPath.test(path) ? { kind: "file", path, anchor: hash ? decode(hash) : null } : { kind: "ignored" };
 }
 
 export const namedPrefix = "user-content-";
@@ -49,6 +50,11 @@ export const namedPrefix = "user-content-";
 export function anchorIds(id: string) {
   return id.startsWith(namedPrefix) ? [namedPrefix + id, id] : [namedPrefix + id];
 }
+
+export const anchorSelector = (id: string) =>
+  anchorIds(id)
+    .flatMap((value) => [`[id="${CSS.escape(value)}"]`, `[name="${CSS.escape(value)}"]`])
+    .join(", ");
 
 export const printedId = (id: string) => `print-${id}`;
 
@@ -63,7 +69,7 @@ export function printedHref(href: string | null, hasTarget: (id: string) => bool
 
 export function isLocalImage(src: string | null) {
   const value = src?.trim() ?? "";
-  return !!value && !scheme.test(value) && !value.startsWith("//") && !value.startsWith("#");
+  return !!value && !scheme.test(value) && !networkPath.test(localImagePath(value)) && !value.startsWith("#");
 }
 
 export function localImagePath(src: string) {

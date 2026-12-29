@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { invokeWithBytes } from "./ipcBytes";
 import { isDesktop, isMobile, type DroppedFile } from "./platform";
@@ -56,7 +57,7 @@ export const takePluginLinks = (known: string[]) => (canUsePlugins ? invoke<Plug
 export const setPluginLinks = (id: string, allowed: boolean) => invoke<void>("set_plugin_links", { id, allowed });
 
 export async function onPluginLinks(handler: () => void) {
-  return canUsePlugins ? listen("plugin-links", handler) : () => undefined;
+  return canUsePlugins ? getCurrentWebview().listen("plugin-links", handler) : () => undefined;
 }
 
 export const pluginRunEnded = (id: string, run: string) => invoke<void>("plugin_run_ended", { id, run });

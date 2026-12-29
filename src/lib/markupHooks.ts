@@ -3,14 +3,14 @@ import type { UndoableCommand } from "./commentManager";
 import type { Markup, MarkupStyle } from "./markup";
 import type { FileMarkup } from "./markupStore";
 import type { VolumeSettings } from "./measure";
-import type { PageScale } from "./measurePdf";
+import type { PageScales } from "./measurePdf";
 
 export type MarkupHooks = {
   addCommands(command: UndoableCommand): void;
   style(): MarkupStyle;
   volume(): VolumeSettings;
   readFile(doc: PDFDocumentProxy): Promise<FileMarkup>;
-  readScales(doc: PDFDocumentProxy): Promise<Array<PageScale | null>>;
+  readScales(doc: PDFDocumentProxy): Promise<PageScales>;
   stampDate(): string;
   askScale(): Promise<boolean>;
   notify(text: string): void;

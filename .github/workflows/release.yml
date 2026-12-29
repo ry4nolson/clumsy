@@ -26,6 +26,7 @@ env:
 
 jobs:
   version:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.handoff.outputs.sha }}
@@ -694,9 +695,14 @@ jobs:
             echo "No version or changelog changes to commit"
           else
             git commit -m "Release v$VERSION"
+            STAMPED_CHANGELOG="$RUNNER_TEMP/release-metadata/metadata/CHANGELOG.md"
+            keep_changelog_entries() {
+              node scripts/check-changelog.mjs --fix "$STAMPED_CHANGELOG" || echo "::warning::Check CHANGELOG.md: an entry may be under a released version"
+              git diff --quiet -- CHANGELOG.md || git commit --amend --no-edit CHANGELOG.md
+            }
             pushed=false
             for attempt in 1 2 3; do
-              if git pull --rebase origin main && git push origin HEAD:main; then
+              if git pull --rebase origin main && keep_changelog_entries && git push origin HEAD:main; then
                 pushed=true
                 break
               fi

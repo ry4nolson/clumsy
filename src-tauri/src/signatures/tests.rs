@@ -1,5 +1,6 @@
 use der::Decode;
 use der::asn1::ObjectIdentifier;
+use x509_cert::ext::pkix::IssuingDistributionPoint;
 use x509_tsp::TimeStampReq;
 
 use super::algorithms::{self, Digest, Padding, Scheme, sha256};
@@ -213,6 +214,16 @@ fn an_untrusted_chain_is_unverified() {
     assert!(!verdict.trusted);
     assert_eq!(verdict.status, SignatureStatus::Unverified);
     assert_eq!(verdict.revocation, Revocation::NotChecked);
+    assert!(!verdict.expired && !verdict.weak);
+}
+
+#[test]
+fn an_untrusted_signature_still_says_it_is_expired_or_weak() {
+    let pki = pki_with(ec_key(), (JAN_2020, JAN_2020 + YEAR));
+    let (pdf, range) = signed_pdf(&pki, ecdsa(Digest::Sha1), |der| der);
+    let verdict = &verify(&pdf, &[item("a", range, CADES)], None, &[])[0];
+    assert_eq!(verdict.status, SignatureStatus::Unverified);
+    assert!(verdict.expired && verdict.weak);
 }
 
 #[test]
@@ -274,6 +285,53 @@ fn crls_are_checked() {
 }
 
 #[test]
+fn old_revocation_answers_say_nothing_about_today() {
+    let pki = pki();
+    let link = pair(&pki.leaf, &pki.root);
+    let dates = (JAN_2020, Some(JAN_2020 + 86_400));
+    let ocsp = dated_ocsp_response(&pki.leaf, &pki.root, &pki.root, None, dates);
+    let list = scoped_crl(&pki.root, &[], dates, Vec::new());
+    assert_eq!(revocation::ocsp_status(&ocsp, &link, JAN_2020 + 3600).unwrap(), Status::Good);
+    assert_eq!(revocation::crl_status(&list, &link, JAN_2020 + 3600).unwrap(), Status::Good);
+    assert!(revocation::ocsp_status(&ocsp, &link, now()).is_err());
+    assert!(revocation::crl_status(&list, &link, now()).is_err());
+    let undated = dated_ocsp_response(&pki.leaf, &pki.root, &pki.root, None, (JAN_2020, None));
+    assert!(revocation::ocsp_status(&undated, &link, now()).is_err());
+    let revoked = dated_ocsp_response(&pki.leaf, &pki.root, &pki.root, Some(JAN_2020), dates);
+    assert_eq!(revocation::ocsp_status(&revoked, &link, now()).unwrap(), Status::Revoked(JAN_2020));
+    let (pdf, range) = signed_pdf(&pki, ecdsa(Digest::Sha256), |der| der);
+    let material = Material { ocsps: vec![ocsp], crls: vec![list], ..Material::default() };
+    let verdict = &verify(&pdf, &[item("a", range, CADES)], Some(material), &[&pki.root])[0];
+    assert_eq!(verdict.status, SignatureStatus::Unknown);
+}
+
+#[test]
+fn a_crl_only_speaks_for_the_certificates_it_covers() {
+    let pki = pki();
+    let url = "http://crl.example/a.crl";
+    let listed = issue(ec_key(), "Listed", 5, Some(&pki.root), (JAN_2020, JAN_2020 + 15 * YEAR), Role::ListedSigner(url));
+    let everything = IssuingDistributionPoint {
+        distribution_point: None,
+        only_contains_user_certs: false,
+        only_contains_ca_certs: false,
+        only_some_reasons: None,
+        indirect_crl: false,
+        only_contains_attribute_certs: false,
+    };
+    let scoped = |point: IssuingDistributionPoint, revoked: &[(&Issued, i64)]| scoped_crl(&pki.root, revoked, (now() - 3600, None), vec![scope(point)]);
+    let status = |crl: &[u8]| revocation::crl_status(crl, &pair(&listed, &pki.root), now());
+    let here = IssuingDistributionPoint { distribution_point: Some(point_name(url)), only_contains_user_certs: true, ..everything.clone() };
+    let elsewhere = IssuingDistributionPoint { distribution_point: Some(point_name("http://crl.example/b.crl")), ..everything.clone() };
+    let authorities = IssuingDistributionPoint { only_contains_ca_certs: true, ..everything.clone() };
+    let indirect = IssuingDistributionPoint { indirect_crl: true, ..everything.clone() };
+    assert_eq!(status(&scoped(here, &[])).unwrap(), Status::Good);
+    assert!(status(&scoped(elsewhere.clone(), &[])).is_err());
+    assert_eq!(status(&scoped(elsewhere, &[(&listed, JAN_2020)])).unwrap(), Status::Revoked(JAN_2020));
+    assert!(status(&scoped(authorities, &[])).is_err());
+    assert!(status(&scoped(indirect, &[(&listed, JAN_2020)])).is_err());
+}
+
+#[test]
 fn an_embedded_revocation_marks_the_signature_revoked() {
     let pki = pki();
     let (pdf, range) = signed_pdf(&pki, ecdsa(Digest::Sha256), |der| der);
@@ -297,6 +355,8 @@ fn timestamp_replies_are_checked_against_the_request() {
     assert!(tsa::accept(&reply, &imprint, &[1, 2, 3]).is_err());
     assert!(tsa::accept(&reply, &sha256(b"other"), &nonce).is_err());
     assert!(tsa::accept(b"not a reply", &imprint, &nonce).is_err());
+    let borrowed = timestamp_reply(&timestamp_token(&pki.leaf, &imprint, Some(&nonce), JAN_2020));
+    assert!(tsa::accept(&borrowed, &imprint, &nonce).is_err());
 }
 
 #[test]

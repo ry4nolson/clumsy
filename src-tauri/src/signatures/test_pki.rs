@@ -4,14 +4,16 @@ use std::time::Duration;
 use cms::cert::{CertificateChoices, IssuerAndSerialNumber};
 use cms::content_info::{CmsVersion, ContentInfo};
 use cms::signed_data::{CertificateSet, EncapsulatedContentInfo, SignedData, SignerIdentifier, SignerInfo, SignerInfos};
-use der::asn1::{BitString, GeneralizedTime, Int, ObjectIdentifier, OctetString, SetOfVec, UtcTime};
+use der::asn1::{BitString, GeneralizedTime, Ia5String, Int, ObjectIdentifier, OctetString, SetOfVec, UtcTime};
 use der::{Any, Decode, Encode};
 use security_framework::key::{GenerateKeyOptions, KeyType as SecKeyType, SecKey};
 use x509_cert::attr::Attribute;
 use x509_cert::certificate::{TbsCertificate, Version};
 use x509_cert::crl::{CertificateList, RevokedCert, TbsCertList};
 use x509_cert::ext::Extension;
-use x509_cert::ext::pkix::{BasicConstraints, ExtendedKeyUsage, KeyUsage, KeyUsages};
+use x509_cert::ext::pkix::crl::dp::DistributionPoint;
+use x509_cert::ext::pkix::name::{DistributionPointName, GeneralName};
+use x509_cert::ext::pkix::{BasicConstraints, CrlDistributionPoints, ExtendedKeyUsage, IssuingDistributionPoint, KeyUsage, KeyUsages};
 use x509_cert::name::Name;
 use x509_cert::serial_number::SerialNumber;
 use x509_cert::spki::{AlgorithmIdentifierOwned, SubjectPublicKeyInfoOwned};
@@ -22,7 +24,8 @@ use x509_tsp::{MessageImprint, TimeStampResp, TspVersion, TstInfo};
 
 use super::algorithms::{Digest, EC_PUBLIC_KEY, Padding, RSA_ENCRYPTION, Scheme};
 use super::cms::ID_TST_INFO;
-use super::revocation::{Pair, cert_id};
+use super::revocation::{ISSUING_DISTRIBUTION_POINT, Pair, cert_id};
+use super::util::now;
 
 pub const YEAR: i64 = 365 * 86_400;
 pub const JAN_2020: i64 = 1_577_836_800;
@@ -83,7 +86,12 @@ fn extension<T: Encode + const_oid::AssociatedOid>(value: &T, critical: bool) ->
 pub enum Role {
     Authority,
     Signer,
+    ListedSigner(&'static str),
     Timestamping,
+}
+
+pub fn point_name(url: &str) -> DistributionPointName {
+    DistributionPointName::FullName(vec![GeneralName::UniformResourceIdentifier(Ia5String::new(url).unwrap())])
 }
 
 pub fn issue(key: TestKey, common_name: &str, serial: u8, issuer: Option<&Issued>, validity: (i64, i64), role: Role) -> Issued {
@@ -95,6 +103,7 @@ pub fn issue(key: TestKey, common_name: &str, serial: u8, issuer: Option<&Issued
             extensions.push(extension(&KeyUsage(KeyUsages::KeyCertSign | KeyUsages::CRLSign), true));
         }
         Role::Signer => extensions.push(extension(&KeyUsage(KeyUsages::DigitalSignature | KeyUsages::NonRepudiation), true)),
+        Role::ListedSigner(url) => extensions.push(extension(&CrlDistributionPoints(vec![DistributionPoint { distribution_point: Some(point_name(url)), reasons: None, crl_issuer: None }]), false)),
         Role::Timestamping => {
             extensions.push(extension(&KeyUsage(KeyUsages::DigitalSignature.into()), true));
             extensions.push(extension(&ExtendedKeyUsage(vec![ObjectIdentifier::new_unwrap("1.3.6.1.5.5.7.3.8")]), true));
@@ -131,6 +140,10 @@ fn echoed_cert_id(cert: &Issued, issuer: &Issued) -> x509_ocsp::CertId {
 }
 
 pub fn ocsp_response(cert: &Issued, issuer: &Issued, signer: &Issued, revoked_at: Option<i64>) -> Vec<u8> {
+    dated_ocsp_response(cert, issuer, signer, revoked_at, (now() - 3600, None))
+}
+
+pub fn dated_ocsp_response(cert: &Issued, issuer: &Issued, signer: &Issued, revoked_at: Option<i64>, (this_update, next_update): (i64, Option<i64>)) -> Vec<u8> {
     let status = match revoked_at {
         Some(at) => CertStatus::Revoked(RevokedInfo { revocation_time: OcspGeneralizedTime(generalized(at)), revocation_reason: None }),
         None => CertStatus::good(),
@@ -138,12 +151,12 @@ pub fn ocsp_response(cert: &Issued, issuer: &Issued, signer: &Issued, revoked_at
     let data = ResponseData {
         version: x509_ocsp::Version::V1,
         responder_id: ResponderId::ByName(signer.cert.tbs_certificate.subject.clone()),
-        produced_at: OcspGeneralizedTime(generalized(JAN_2020)),
+        produced_at: OcspGeneralizedTime(generalized(this_update)),
         responses: vec![SingleResponse {
             cert_id: echoed_cert_id(cert, issuer),
             cert_status: status,
-            this_update: OcspGeneralizedTime(generalized(JAN_2020)),
-            next_update: None,
+            this_update: OcspGeneralizedTime(generalized(this_update)),
+            next_update: next_update.map(|at| OcspGeneralizedTime(generalized(at))),
             single_extensions: None,
         }],
         response_extensions: None,
@@ -159,6 +172,14 @@ pub fn ocsp_response(cert: &Issued, issuer: &Issued, signer: &Issued, revoked_at
 }
 
 pub fn crl(issuer: &Issued, revoked: &[(&Issued, i64)]) -> Vec<u8> {
+    scoped_crl(issuer, revoked, (now() - 3600, None), Vec::new())
+}
+
+pub fn scope(point: IssuingDistributionPoint) -> Extension {
+    Extension { extn_id: ISSUING_DISTRIBUTION_POINT, ..extension(&point, true) }
+}
+
+pub fn scoped_crl(issuer: &Issued, revoked: &[(&Issued, i64)], (this_update, next_update): (i64, Option<i64>), extensions: Vec<Extension>) -> Vec<u8> {
     let entries: Vec<RevokedCert> = revoked
         .iter()
         .map(|(cert, at)| RevokedCert { serial_number: cert.cert.tbs_certificate.serial_number.clone(), revocation_date: time(*at), crl_entry_extensions: None })
@@ -167,10 +188,10 @@ pub fn crl(issuer: &Issued, revoked: &[(&Issued, i64)]) -> Vec<u8> {
         version: Version::V2,
         signature: issuer.key.scheme.identifier(),
         issuer: issuer.cert.tbs_certificate.subject.clone(),
-        this_update: time(JAN_2020),
-        next_update: None,
+        this_update: time(this_update),
+        next_update: next_update.map(time),
         revoked_certificates: (!entries.is_empty()).then_some(entries),
-        crl_extensions: None,
+        crl_extensions: (!extensions.is_empty()).then_some(extensions),
     };
     let signature = sign_with(&issuer.key, issuer.key.scheme, &tbs.to_der().unwrap());
     let list = CertificateList { tbs_cert_list: tbs, signature_algorithm: issuer.key.scheme.identifier(), signature: BitString::from_bytes(&signature).unwrap() };

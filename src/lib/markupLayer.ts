@@ -1,6 +1,6 @@
 import type { EventBus, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { mayBeMarkup, movedMarkup, withPreset, type Markup, type MarkupPreset, type ShapeKind, type TextMarkupKind } from "./markup";
-import { defaultFormat, fullSize, type MeasureKind } from "./measure";
+import { defaultFormat, fullSize, inPageUnits, type MeasureKind } from "./measure";
 import { toolSettings } from "./measureMarkup";
 import { createFillTool, forgetInk } from "./fillTool";
 import { createMeasureTool } from "./measureTool";
@@ -87,7 +87,7 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
   };
 
   const measureSettings = (pageIndex: number) => {
-    const settings = store.scaleOf(pageIndex) ?? { scale: fullSize, format: defaultFormat };
+    const settings = store.scaleOf(pageIndex) ?? { scale: inPageUnits(fullSize, store.unitOf(pageIndex)), format: defaultFormat };
     return tool?.kind === "measure" ? toolSettings(settings, tool.measure, tool.preset, hooks.volume) : settings;
   };
 
