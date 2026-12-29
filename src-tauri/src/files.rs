@@ -91,7 +91,9 @@ fn drive_of(path: &Path) -> Option<Result<u8, std::ffi::OsString>> {
 
 fn stays_on_drive(folder: &Path, href: &str) -> bool {
     let bytes = href.as_bytes();
-    !(bytes.len() > 1 && is_separator(bytes[0]) && is_separator(bytes[1])) && drive_of(&folder.join(href)) == drive_of(folder)
+    let doubled = bytes.len() > 1 && is_separator(bytes[0]) && is_separator(bytes[1]);
+    let names_a_drive = matches!(drive_of(Path::new(href)), Some(Ok(_)));
+    (!doubled || names_a_drive) && drive_of(&folder.join(href)) == drive_of(folder)
 }
 
 pub fn resolve_linked(document: &Path, href: &str) -> Option<PathBuf> {
