@@ -173,6 +173,11 @@ export function useViewerTools(partsRef: RefObject<ToolParts | null>) {
     const onShowEditorUi = ({ mode }: { mode: number }) => {
       viewer.annotationEditorMode = { mode };
     };
+    const onPlaced = () => {
+      markupToolRef.current = null;
+      setMarkupToolState(null);
+      parts.editorUi.markup?.setTool(null);
+    };
     const onEditorLayer = ({ source, pageNumber }: { source: EditorLayerPage; pageNumber: number }) => {
       if (viewer.getPageView(pageNumber - 1) !== source || !source.annotationEditorLayer?.annotationEditorLayer) {
         return;
@@ -185,6 +190,7 @@ export function useViewerTools(partsRef: RefObject<ToolParts | null>) {
     eventBus.on("annotationeditormodechanged", onMode);
     eventBus.on("showannotationeditorui", onShowEditorUi);
     eventBus.on("annotationeditorlayerrendered", onEditorLayer);
+    viewer.container.addEventListener("clumsy-markup-placed", onPlaced);
     return () => {
       releasePreset(parts);
       eventBus.off("editingstateschanged", onStates);
@@ -192,6 +198,7 @@ export function useViewerTools(partsRef: RefObject<ToolParts | null>) {
       eventBus.off("annotationeditormodechanged", onMode);
       eventBus.off("showannotationeditorui", onShowEditorUi);
       eventBus.off("annotationeditorlayerrendered", onEditorLayer);
+      viewer.container.removeEventListener("clumsy-markup-placed", onPlaced);
       placement.dispose();
       markRef.current.placement = null;
       viewer.container.removeEventListener("pointerdown", onPointerDown, true);

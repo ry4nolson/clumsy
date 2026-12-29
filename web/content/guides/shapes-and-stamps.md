@@ -36,7 +36,7 @@ Change a color or thickness while a shape is selected and that shape changes. Wi
 
 Tap a shape to select it, then drag it to move it or drag a corner to resize it. You don't have to hit the handle exactly: anywhere close to it works. A selected shape moves when you drag inside it too, even if it isn't filled. Tap empty space, or inside the shape, to deselect it. **Delete** is in the bar at the bottom.
 
-One finger draws while a shape tool is on. Use two fingers to scroll and zoom, or switch back to Select.
+With a shape or stamp tool on, one finger draws and two fingers scroll and zoom. Once you've placed one, Clumsy switches back to Select with it still selected, so you can move or resize it right away and one finger scrolls again. Tap the tool again to add another.
 
 ## Selecting several
 

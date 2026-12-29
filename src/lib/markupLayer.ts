@@ -365,6 +365,9 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
       if (created && (ended.moved || created.kind === "stamp") && drawable(created)) {
         change(created, created);
         select(created.id);
+        if (event.pointerType === "touch") {
+          container.dispatchEvent(new Event("clumsy-markup-placed"));
+        }
       }
     } else if (ended.mode === "move") {
       if (finished && ended.moved) {

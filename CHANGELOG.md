@@ -9,6 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **One shape at a time by touch.** On phones and tablets, drawing a shape or placing a stamp with your finger switches back to Select, so the next one-finger drag scrolls the page instead of drawing another. Tap the tool again to add one more
 - **Measure by touch.** On phones and tablets, a point lands where you lift your finger, so you can slide it into place first. While you're measuring, a bar at the bottom has Done, Undo Point, and Cancel, and tapping near the first corner closes an area. Measure a Known Length has a Cancel button too
 
 ### Fixed
