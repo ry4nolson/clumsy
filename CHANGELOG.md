@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.34.4] - 2026-12-29
+
 ### Fixed
 
 - **Saving never misses an edit you make while it runs.** Changes made while a save, a page edit, or a digital signature was still working could be left out or thrown away, and some edits to comments, notes, and markup didn't mark the document as edited, so closing it didn't ask. Both are fixed, and undoing back to what you saved now reads as saved
