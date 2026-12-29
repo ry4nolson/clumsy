@@ -268,20 +268,22 @@ export function attachStickyNotes(viewer: PDFViewer, eventBus: EventBus, linkSer
     return allLoaded;
   };
 
-  const put = (id: string, value: StickyNote | null, pageIndex: number) => {
+  const put = (entries: Array<{ id: string; pageIndex: number; value: StickyNote | null }>) => {
     const storage = doc?.annotationStorage;
     if (!storage) {
       return;
     }
-    const key = NOTE_KEY_PREFIX + id;
-    storage.remove(key);
-    if (value) {
-      storage.setValue(key, { ...value });
+    for (const { id, pageIndex, value } of entries) {
+      const key = NOTE_KEY_PREFIX + id;
+      storage.remove(key);
+      if (value) {
+        storage.setValue(key, { ...value });
+      }
+      if (!fileNotes.has(pageIndex)) {
+        fileNotes.set(pageIndex, []);
+      }
     }
-    if (!fileNotes.has(pageIndex)) {
-      fileNotes.set(pageIndex, []);
-    }
-    paint(pageIndex);
+    new Set(entries.map(({ pageIndex }) => pageIndex)).forEach(paint);
     hooks.changed();
   };
 
@@ -304,7 +306,7 @@ export function attachStickyNotes(viewer: PDFViewer, eventBus: EventBus, linkSer
 
   const commit = (id: string, pageIndex: number, after: StickyNote | null) => {
     const before = (doc?.annotationStorage.getRawValue(NOTE_KEY_PREFIX + id) as StickyNote | undefined) ?? null;
-    hooks.addCommands({ cmd: () => put(id, after, pageIndex), undo: () => put(id, before, pageIndex), mustExec: true });
+    hooks.addCommands({ cmd: () => put([{ id, pageIndex, value: after }]), undo: () => put([{ id, pageIndex, value: before }]), mustExec: true });
   };
 
   const startDrag = (id: string, button: HTMLButtonElement, event: PointerEvent) => {
@@ -425,14 +427,15 @@ export function attachStickyNotes(viewer: PDFViewer, eventBus: EventBus, linkSer
     async removal(ids: string[]): Promise<Parameters<NoteHooks["addCommands"]>[0] | null> {
       await loadAll();
       const date = pdfDate(new Date());
+      const notes = new Map(allNotes().map((note) => [note.id, note]));
       const entries = ids.flatMap((id) => {
-        const note = findNote(id);
+        const note = notes.get(id);
         return note ? [{ id, pageIndex: note.pageIndex, before: (doc?.annotationStorage.getRawValue(NOTE_KEY_PREFIX + id) as StickyNote | undefined) ?? null, after: changedNote(note, null, date) }] : [];
       });
       return entries.length
         ? {
-            cmd: () => entries.forEach(({ id, pageIndex, after }) => put(id, after, pageIndex)),
-            undo: () => entries.forEach(({ id, pageIndex, before }) => put(id, before, pageIndex)),
+            cmd: () => put(entries.map(({ id, pageIndex, after }) => ({ id, pageIndex, value: after }))),
+            undo: () => put(entries.map(({ id, pageIndex, before }) => ({ id, pageIndex, value: before }))),
             mustExec: true,
           }
         : null;

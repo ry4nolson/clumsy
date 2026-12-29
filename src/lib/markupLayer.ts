@@ -83,8 +83,8 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
       paintAll();
       hooks.listed();
     },
-    changed: (pageIndex) => {
-      paint(pageIndex);
+    changed: (pageIndexes) => {
+      pageIndexes.forEach(paint);
       hooks.listed();
       selection = selection.filter((id) => store.find(id));
       publishSelection();
@@ -215,8 +215,8 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
       return;
     }
     const previews = previewsOf(pageIndex);
-    const onPage = store.onPage(pageIndex);
-    const markups = [...onPage.map((markup) => previews.find((preview) => preview.id === markup.id) ?? markup), ...previews.filter((preview) => !onPage.some((markup) => markup.id === preview.id))];
+    const previewed = new Set(previews);
+    const markups = [...new Map([...store.onPage(pageIndex), ...previews].map((markup) => [markup.id, markup])).values()];
     let layer = view.div.querySelector<SVGSVGElement>(":scope > svg.markup-layer");
     if (!layer && !markups.length && !surfaced()) {
       return;
@@ -231,7 +231,7 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
     const drawn = store.drawn();
     const entries = markups.map((markup) => {
       const group = svg("g", { class: "markup", "data-markup": markup.id });
-      const draws = markup.fresh || drawn.has(markup.id) || previews.includes(markup);
+      const draws = markup.fresh || drawn.has(markup.id) || previewed.has(markup);
       if (draws) {
         group.append(markupDrawing(markup));
       }
@@ -239,8 +239,8 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
       return { image: draws && isImageStamp(markup), group };
     });
     const band = drag?.mode === "draw" && drag.pageIndex === pageIndex && drag.moved && tool?.kind === "pick" ? drag : null;
-    const caught = band ? enclosed(markups, band.start, band.end) : [];
-    const selected = markups.filter((markup) => selection.includes(markup.id) || caught.includes(markup));
+    const outlined = new Set([...selection, ...(band ? enclosed(markups, band.start, band.end) : []).map((markup) => markup.id)]);
+    const selected = markups.filter((markup) => outlined.has(markup.id));
     layer.replaceChildren(svg("rect", { class: "markup-surface", width: viewport.width, height: viewport.height }), ...orderedRuns(entries, matrixAttribute(viewport.transform)), ...selected.map((markup) => selectionOverlay(markup, viewport, selected.length === 1 && !band)), ...(band ? [marquee(viewport, band.start, band.end)] : []));
   };
 

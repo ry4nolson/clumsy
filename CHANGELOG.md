@@ -7,6 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Moving or deleting a lot of markups at once no longer freezes Clumsy.** With hundreds of shapes or stamps selected on one page, nudging, aligning, recoloring, or deleting them could lock the window for many seconds. It's now close to instant. Undo and deleting many sticky notes from the Markups tab got the same fix
+- **Turning pages is lighter in long documents.** Every page turn redrew the whole thumbnail list, in every open tab. Now only the thumbnails that change are updated
+
 ## [0.34.2] - 2026-12-29
 
 ### Fixed

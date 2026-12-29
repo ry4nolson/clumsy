@@ -55,7 +55,8 @@ export function MarkupList({ list, version, visible, pageLabels, currentPage, pa
   }
 
   const ordered = shown.map((row) => row.id);
-  const chosen = shown.filter((row) => selected.includes(row.id));
+  const picked = new Set(selected);
+  const chosen = shown.filter((row) => picked.has(row.id));
   const totals = rowTotals(shown);
 
   const click = (row: MarkupRow, event: MouseEvent) => {
@@ -142,7 +143,7 @@ export function MarkupList({ list, version, visible, pageLabels, currentPage, pa
         {items.slice(0, limit).map((item) =>
           item.row ? (
             <li key={item.row.id}>
-              <button type="button" className="change-row markup-row" aria-current={selected.includes(item.row.id) || undefined} onClick={(event) => click(item.row!, event)}>
+              <button type="button" className="change-row markup-row" aria-current={picked.has(item.row.id) || undefined} onClick={(event) => click(item.row!, event)}>
                 <span className="change-meta">
                   <span className="change-dot" style={{ background: item.row.color ?? "transparent" }} />
                   <span className="markup-subject">{item.row.subject}</span>
