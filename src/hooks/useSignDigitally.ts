@@ -87,6 +87,15 @@ export function useSignDigitally(
     return { ...current, saved, removed };
   };
 
+  const stillCurrent = async ({ tab, viewer, saved }: NonNullable<Awaited<ReturnType<typeof savedBytes>>>, dropped: string) => {
+    const latest = documentOf(tab.id);
+    if (latest && latest.tab.source === tab.source && !viewer.changedSince(saved)) {
+      return true;
+    }
+    await tellUser(`“${tab.name}” changed while Clumsy was working, so ${dropped}. Your changes are still here. Try again when you're done editing.`);
+    return false;
+  };
+
   const openSheet = async (tabId: string, certify: boolean) => {
     await settled(tabId);
     const current = documentOf(tabId);
@@ -181,6 +190,9 @@ export function useSignDigitally(
     if (hasMaterial(material)) {
       final = await appendDssOffThread(signed.slice(), material);
     }
+    if (!(await stillCurrent(ready, "the signature wasn't kept"))) {
+      return;
+    }
     if (!(await writeAndReload(sheet.tabId, final))) {
       await tellUser(`“${tab.name}” was signed, but it wasn't saved, so the signature wasn't kept. Sign it again to save it.`);
     }
@@ -206,7 +218,10 @@ export function useSignDigitally(
     if (material.problems.length && !(await offerPartialValidationData(tab.name, material.problems))) {
       return;
     }
-    await writeAndReload(tabId, await appendDssOffThread(saved, material));
+    const updated = await appendDssOffThread(saved, material);
+    if (await stillCurrent(ready, "the validation data wasn't added")) {
+      await writeAndReload(tabId, updated);
+    }
   };
 
   const sealWithTimestamp = async (tabId: string) => {
@@ -217,7 +232,9 @@ export function useSignDigitally(
     const prepared = await prepareDocTimestampOffThread(ready.saved);
     try {
       const sealed = await timestampPdf(prepared.bytes, prepared.placeholder, timestampServer());
-      await writeAndReload(tabId, sealed);
+      if (await stillCurrent(ready, "the timestamp wasn't added")) {
+        await writeAndReload(tabId, sealed);
+      }
     } catch (error) {
       if (!isTimestampFailure(error)) {
         throw error;

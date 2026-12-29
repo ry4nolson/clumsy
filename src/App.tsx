@@ -84,6 +84,7 @@ import {
   requestQuit,
   revealInFinder,
   setWindowTitle,
+  confirmDiscard,
 } from "./lib/platform";
 import { usePersistentState } from "./lib/preferences";
 import { createPaneId, createStartTab, isFileTab, isModified, tabItemFor } from "./lib/tabs";
@@ -260,6 +261,16 @@ export default function App() {
     onPluginCommand: (id) => void plugins.run(id),
     onPreviewTheme: theme.preview,
   });
+
+  const passwordFor = async (name: string, incorrect: boolean, tabId: string) => {
+    for (;;) {
+      const password = await passwords.requestPassword(name, incorrect);
+      const tab = workspaceRef.current.tabs[tabId];
+      if (password !== null || !isFileTab(tab) || !tab.carriedChanges || (await confirmDiscard([tab.name]))) {
+        return password;
+      }
+    }
+  };
 
   const editingCommand = (name: "undo" | "redo") => {
     if (markdown.editingCommand(name)) {
@@ -526,7 +537,7 @@ export default function App() {
             defaultModes: viewControls.defaultModes,
             editorDefaults: editorOptions.remembered,
             onDocumentSidebar: showSidebar,
-            requestPassword: passwords.requestPassword,
+            requestPassword: passwordFor,
             onSnapshot: handleSnapshot,
             onLoaded: (id, source, protection) => {
               handleLoaded(id);

@@ -13,6 +13,7 @@ export type StickyNote = {
   date: string | null;
   fresh: boolean;
   deleted: boolean;
+  original?: { rect: number[]; text: string };
   author?: string | null;
   reply?: { to: string; state: string } | null;
 };
@@ -47,11 +48,14 @@ export function noteFromAnnotation(annotation: AnnotationData, pageIndex = annot
   if (!isStickyNote(annotation) || annotation.hidden) {
     return null;
   }
+  const rect = Array.from(annotation.rect);
+  const text = annotation.contentsObj?.str || annotation.richText?.str || "";
   return {
     id: annotation.id,
     pageIndex,
-    rect: Array.from(annotation.rect),
-    text: annotation.contentsObj?.str || annotation.richText?.str || "",
+    rect,
+    text,
+    ...(annotation.id.startsWith("annot_") ? { original: { rect, text } } : {}),
     color: annotation.color ? Array.from(annotation.color) : null,
     date: annotation.modificationDate || annotation.creationDate || null,
     fresh: false,

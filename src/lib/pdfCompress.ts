@@ -2,7 +2,7 @@ import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStre
 import { MAX_IMAGE_PIXELS, MIN_IMAGE_BYTES, targetSize, worthReplacing, type CompressProgress, type CompressSettings, type Size } from "./compressPlan";
 import { IDENTITY, drawnSize, multiply, placementsIn, type Matrix } from "./contentPlacements";
 import { jpegInfo, jpegWithoutMetadata, toRgba, unpredict } from "./imagePixels";
-import { flattenPageTree } from "./pdfStructure";
+import { flattenPageTree, userUnitOf } from "./pdfStructure";
 
 export type ImageSource = { kind: "jpeg"; bytes: Uint8Array } | { kind: "pixels"; rgba: Uint8ClampedArray; width: number; height: number };
 
@@ -150,7 +150,8 @@ export function drawnSizes(doc: PDFDocument, pages: PDFRef[]) {
     for (const ref of pages) {
       const page = doc.context.lookup(ref, PDFDict);
       const resources = page.lookup(key("Resources"));
-      walk(pageContent(page), resources instanceof PDFDict ? resources : undefined, IDENTITY);
+      const unit = userUnitOf(page);
+      walk(pageContent(page), resources instanceof PDFDict ? resources : undefined, [unit, 0, 0, unit, 0, 0]);
     }
   } catch {
     return new Map<PDFRef, Size>();

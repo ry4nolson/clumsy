@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, decodePDFRawStream, degrees } from "@cantoo/pdf-lib";
 import { applyPageEdit } from "../src/lib/pageEdits";
 import { changesDocument, pageAfterEdit, selectionAfterEdit, type PageEdit } from "../src/lib/pageEditPlan";
+import { measureDict, scaleFromMeasure } from "../src/lib/measurePdf";
 import { paperFor, WHOLE_PAGE } from "../src/lib/cropPlan";
 
 const label = paperFor("label-4x6");
@@ -62,5 +63,26 @@ describe("crop page edit", () => {
     expect(selectionAfterEdit({ ...ebayCrop, pages: [2, 0] }, 3)).toEqual([0, 2]);
     expect(changesDocument(ebayCrop, 1)).toBe(true);
     expect(changesDocument({ ...ebayCrop, pages: [5] }, 1)).toBe(false);
+  });
+});
+
+describe("cropping onto smaller paper", () => {
+  it("keeps what measurements read and every drawn path", async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([1200, 1800]);
+    const { context } = doc;
+    const measure = context.register(measureDict(context, { label: "1:1", inchesPerPoint: 1 }, { unit: "in", precision: 16 }));
+    const line = context.obj({ Type: "Annot", Subtype: "Line", IT: "LineDimension", Rect: [0, 0, 600, 10], L: [0, 5, 600, 5], Measure: measure });
+    const path = context.register(context.obj([10, 10, 20, 20]));
+    const ink = context.obj({ Type: "Annot", Subtype: "Ink", Rect: [0, 0, 30, 30], InkList: [path] });
+    page.node.set(PDFName.of("Annots"), context.obj([context.register(line), context.register(ink)]));
+    const { page: cropped } = await firstPage(await applyPageEdit(await doc.save(), { kind: "crop", pages: [0], rect: WHOLE_PAGE, paper: label }));
+    const annots = cropped.lookup(PDFName.of("Annots"), PDFArray);
+    const [x1, , x2] = numbers(annots.lookup(0, PDFDict).lookup(PDFName.of("L"), PDFArray))!;
+    const scale = scaleFromMeasure(annots.lookup(0, PDFDict).lookup(PDFName.of("Measure"), PDFDict))!;
+    expect(x2 - x1).toBeLessThan(300);
+    expect((x2 - x1) * scale.inchesPerPoint).toBeCloseTo(600, 3);
+    const drawn = annots.lookup(1, PDFDict).lookup(PDFName.of("InkList"), PDFArray).lookup(0, PDFArray);
+    expect(drawn.size()).toBe(4);
   });
 });

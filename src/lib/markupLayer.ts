@@ -2,9 +2,9 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { EventBus, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import type { UndoableCommand } from "./commentManager";
 import { mayBeMarkup, movedMarkup, withPreset, type Markup, type MarkupPreset, type MarkupStyle, type ShapeKind, type TextMarkupKind } from "./markup";
-import { defaultFormat, fullSize, type MeasureKind, type VolumeSettings } from "./measure";
+import { defaultFormat, fullSize, inPageUnits, type MeasureKind, type VolumeSettings } from "./measure";
 import { toolSettings } from "./measureMarkup";
-import type { PageScale } from "./measurePdf";
+import type { PageScales } from "./measurePdf";
 import { createFillTool, forgetInk } from "./fillTool";
 import { createMeasureTool } from "./measureTool";
 import { draftFor, drawable, insidePage, resizedMarkup, withVertexToggled } from "./markupDraft";
@@ -46,7 +46,7 @@ export type MarkupHooks = {
   style(): MarkupStyle;
   volume(): VolumeSettings;
   readFile(doc: PDFDocumentProxy): Promise<FileMarkup>;
-  readScales(doc: PDFDocumentProxy): Promise<Array<PageScale | null>>;
+  readScales(doc: PDFDocumentProxy): Promise<PageScales>;
   stampDate(): string;
   askScale(): Promise<boolean>;
   notify(text: string): void;
@@ -125,7 +125,7 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
   };
 
   const measureSettings = (pageIndex: number) => {
-    const settings = store.scaleOf(pageIndex) ?? { scale: fullSize, format: defaultFormat };
+    const settings = store.scaleOf(pageIndex) ?? { scale: inPageUnits(fullSize, store.unitOf(pageIndex)), format: defaultFormat };
     return tool?.kind === "measure" ? toolSettings(settings, tool.measure, tool.preset, hooks.volume) : settings;
   };
 

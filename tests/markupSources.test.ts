@@ -97,3 +97,11 @@ describe("gathering markup rows", () => {
     expect(rows[2]).toMatchObject({ page: "3", color: "#0000ff" });
   });
 });
+
+describe("a chain of status replies", () => {
+  it("shows the newest one on the markup it started from", () => {
+    const state = (id: string, inReplyTo: string, value: string, date: string) => record({ id, annotationType: 1, inReplyTo, stateModel: "Review", state: value, modificationDate: date });
+    const rows = assembleRows(sources({ annotations: [record({ id: "1R" }), state("2R", "1R", "Rejected", "D:5"), state("3R", "2R", "Accepted", "D:6"), state("8R", "9R", "Accepted", "D:7"), state("9R", "8R", "Accepted", "D:7")] }));
+    expect(rows.map((row) => [row.id, row.status])).toEqual([["1R", "Accepted"]]);
+  });
+});

@@ -177,7 +177,7 @@ export function useSaveDocument({ workspaceRef, handles, markdownHandles, update
       const bytes = await bytesForDisk(saved, tab.protection, encryptPdfOffThread);
       if (!isDesktop) {
         downloadPdf(tab.name, bytes);
-        handle.viewer.markSaved();
+        handle.viewer.markSaved(saved);
         return;
       }
       const remote = await saveToSource(tab, saveAs, () => bytes);
@@ -191,7 +191,7 @@ export function useSaveDocument({ workspaceRef, handles, markdownHandles, update
       const latestTab = workspaceRef.current.tabs[tab.id];
       const unchanged = latestTab?.kind === "document" && latestTab.source === tab.source;
       if (unchanged) {
-        handle.viewer.markSaved();
+        handle.viewer.markSaved(saved);
       }
       update((current) => {
         const latest = current.tabs[tab.id];

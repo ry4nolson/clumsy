@@ -1,4 +1,4 @@
-import { PDFArray, PDFContentStream, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFObjectCopier, PDFRawStream, PDFRef, decodePDFRawStream, type PDFObject } from "@cantoo/pdf-lib";
+import { PDFArray, PDFContentStream, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFObjectCopier, PDFRawStream, PDFRef, type PDFObject } from "@cantoo/pdf-lib";
 import { centered, pageView, placedOn, type PageBox, type PageView } from "./alignment";
 import type { CompressProgress } from "./compressPlan";
 import { IDENTITY, multiply, type Matrix } from "./contentPlacements";
@@ -8,7 +8,9 @@ import { pdfDate } from "./notes";
 import { CHANGE_SUBJECT, CURRENT_LAYER, PREVIOUS_LAYER, layerName, type OverlayOptions, type Rgb } from "./overlayPlan";
 import { PageEditError } from "./pageEditPlan";
 import { writePageLabels } from "./pdfPageLabels";
-import { flattenPageTree, setPageRefs } from "./pdfStructure";
+import { streamBytes } from "./streamBytes";
+import { copiedLayers } from "./pdfLayers";
+import { flattenPageTree, setPageRefs, userUnitOf } from "./pdfStructure";
 
 const key = PDFName.of;
 const CHANGE_STYLE: MarkupStyle = { color: [0.93, 0.55, 0], fill: false, width: 1.5, opacity: 1 };
@@ -51,38 +53,16 @@ function rotationOf(page: PDFDict) {
   return rotate instanceof PDFNumber ? rotate.asNumber() : 0;
 }
 
-function userUnitOf(page: PDFDict) {
-  const unit = page.lookup(key("UserUnit"));
-  return unit instanceof PDFNumber && unit.asNumber() > 0 ? unit.asNumber() : 1;
-}
-
 const scaled = (factor: number): Matrix => [factor, 0, 0, factor, 0, 0];
 
 const physical = (page: EmbeddedPage) => ({ width: page.view.width * page.unit, height: page.view.height * page.unit });
 
-function refsIn(array: PDFObject | undefined) {
-  return array instanceof PDFArray ? array.asArray().filter((entry): entry is PDFRef => entry instanceof PDFRef) : [];
-}
-
-function sourceLayers(side: Side) {
-  const properties = side.doc.catalog.lookup(key("OCProperties"));
-  if (!(properties instanceof PDFDict)) {
-    return { all: [], hidden: [] };
-  }
-  const groups = refsIn(properties.lookup(key("OCGs")));
-  const config = properties.lookup(key("D"));
-  const settings = config instanceof PDFDict ? config : null;
-  const on = new Set(refsIn(settings?.lookup(key("ON"))));
-  const off = new Set(refsIn(settings?.lookup(key("OFF"))));
-  const baseOff = settings?.lookup(key("BaseState")) === key("OFF");
-  const copied = (ref: PDFRef) => side.copier.copy(ref) as PDFRef;
-  return { all: groups.map(copied), hidden: groups.filter((ref) => (baseOff ? !on.has(ref) : off.has(ref))).map(copied) };
-}
+const sourceLayers = (side: Side) => copiedLayers(side.doc, side.copier);
 
 function decoded(stream: PDFObject | undefined) {
   try {
     if (stream instanceof PDFRawStream) {
-      return decodePDFRawStream(stream).decode();
+      return streamBytes(stream);
     }
     if (stream instanceof PDFContentStream) {
       return stream.getUnencodedContents();

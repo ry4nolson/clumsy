@@ -57,7 +57,16 @@ const textOf = (record: AnnotationRecord) => record.contentsObj?.str || record.r
 export function assembleRows(sources: RowSources): MarkupRow[] {
   const { annotations, subjects, clumsy, clumsyFileIds, noteChanges, editors, pageLabels, author, time } = sources;
   const byId = new Map(annotations.map((record) => [record.id, record]));
-  const replies = annotations.filter(isStateReply).map((record) => ({ parent: record.inReplyTo!, state: stateText(record.state), time: time(record.modificationDate || record.creationDate) }));
+  const statusParent = (record: AnnotationRecord) => {
+    const seen = new Set<string>();
+    let parent = record.inReplyTo!;
+    for (let next = byId.get(parent); next && isStateReply(next) && !seen.has(parent); next = byId.get(parent)) {
+      seen.add(parent);
+      parent = next.inReplyTo!;
+    }
+    return parent;
+  };
+  const replies = annotations.filter(isStateReply).map((record) => ({ parent: statusParent(record), state: stateText(record.state), time: time(record.modificationDate || record.creationDate) }));
   const statuses = latestStatuses(replies, noteChanges);
   const statusOf = (id: string) => statuses.get(id) ?? null;
   const edited = new Map(editors.filter((editor) => editor.id).map((editor) => [editor.id!, editor]));

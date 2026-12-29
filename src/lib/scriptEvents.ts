@@ -88,8 +88,8 @@ export function scriptRequest({ id, command }: SandboxUpdate): ScriptRequest | n
   return command === "print" ? "print" : command === "SaveAs" ? "saveAs" : null;
 }
 
-export function passThrough({ id, name, value, change, willCommit, selStart, selEnd }: SandboxEvent): SandboxUpdate | null {
-  if (name !== "Keystroke" || typeof value !== "string") {
+export function passThrough({ id, name, value, change, changeEx, willCommit, selStart, selEnd }: SandboxEvent): SandboxUpdate | null {
+  if (name !== "Keystroke" || typeof value !== "string" || changeEx !== undefined) {
     return null;
   }
   if (willCommit) {
