@@ -17,6 +17,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - **Shapes resize by touch.** On phones and tablets, the corner handles were too small for a finger, so a near miss moved the shape or drew a new one on top of it. Handles are bigger now and grab from well outside the dot, and dragging inside a selected shape moves it instead of drawing another. Tap empty space, or inside the shape, to let go of it
 - **No more stray marks from scrolling and zooming by touch.** Scrolling with the Text tool on left an empty text box behind, and pinching to zoom left stray highlights, measurement points, or fill-in marks. With the Select tool, dragging across a shape you haven't selected now scrolls the page instead of moving the shape
 - **Tool bars fit on phones.** The Align bar ran off both sides of the screen and sat under the Delete button, and deleting a shape briefly put the Highlight and Underline buttons under your finger. Choosing a Measure tool on a phone no longer opens the sidebar over the drawing, and picking a tool from the Tool Chest closes it
+- **Moving or deleting a lot of markups at once no longer freezes Clumsy.** With hundreds of shapes or stamps selected on one page, nudging, aligning, recoloring, or deleting them could lock the window for many seconds. It's now close to instant. Undo and deleting many sticky notes from the Markups tab got the same fix
+- **Turning pages is lighter in long documents.** Every page turn redrew the whole thumbnail list, in every open tab. Now only the thumbnails that change are updated
 
 ## [0.34.2] - 2026-12-29
 

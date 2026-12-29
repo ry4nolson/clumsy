@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { usePreviewImages } from "../hooks/usePreviewImages";
 import { slotAt } from "../lib/dropTarget";
@@ -13,9 +13,9 @@ const AUTOSCROLL_EDGE = 40;
 type ThumbnailProps = {
   pdfDocument: PDFDocumentProxy;
   layers: PreviewLayers;
+  visible: boolean;
   paused: boolean;
   restoreImages: boolean;
-  scrollRoot: HTMLElement | null;
   pageNumber: number;
   label: string | null;
   aspectRatio: number;
@@ -31,9 +31,9 @@ type ThumbnailProps = {
 const Thumbnail = memo(function Thumbnail({
   pdfDocument,
   layers,
+  visible,
   paused,
   restoreImages,
-  scrollRoot,
   pageNumber,
   label,
   aspectRatio,
@@ -48,18 +48,7 @@ const Thumbnail = memo(function Thumbnail({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawn = useRef(false);
-  const [visible, setVisible] = useState(false);
   const { overlayRef, show } = usePreviewImages(restoreImages);
-
-  useEffect(() => {
-    const element = buttonRef.current;
-    if (!element || !scrollRoot) {
-      return;
-    }
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { root: scrollRoot, rootMargin: "800px 0px" });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [scrollRoot]);
 
   const layersHash = layers?.hash;
   useEffect(() => {
@@ -147,6 +136,46 @@ const Thumbnail = memo(function Thumbnail({
   );
 });
 
+function useStable<Args extends unknown[]>(handler: (...args: Args) => void) {
+  const latest = useRef(handler);
+  latest.current = handler;
+  return useCallback((...args: Args) => latest.current(...args), []);
+}
+
+function useVisiblePages(containerRef: RefObject<HTMLElement | null>, numPages: number) {
+  const [visible, setVisible] = useState<ReadonlySet<number>>(new Set());
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) =>
+        setVisible((current) => {
+          const next = new Set(current);
+          for (const { target, isIntersecting } of entries) {
+            const page = Number((target as HTMLElement).dataset.page);
+            if (isIntersecting) {
+              next.add(page);
+            } else {
+              next.delete(page);
+            }
+          }
+          return next;
+        }),
+      { root: container.parentElement, rootMargin: "800px 0px" },
+    );
+    container.querySelectorAll("[data-page]").forEach((thumbnail) => observer.observe(thumbnail));
+    return () => {
+      observer.disconnect();
+      setVisible(new Set());
+    };
+  }, [containerRef, numPages]);
+
+  return visible;
+}
+
 type Drag = { page: number; startY: number; active: boolean; slot: number | null };
 
 type ThumbnailsProps = {
@@ -170,10 +199,8 @@ export function Thumbnails({ pdfDocument, layers, paused, restoreImages, current
   const dragRef = useRef(drag);
   dragRef.current = drag;
   const suppressClick = useRef(false);
-  const [scrollRoot, setScrollRoot] = useState<HTMLElement | null>(null);
+  const visible = useVisiblePages(containerRef, pdfDocument.numPages);
   const selected = new Set(selection);
-
-  useEffect(() => setScrollRoot(containerRef.current?.parentElement ?? null), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -188,7 +215,7 @@ export function Thumbnails({ pdfDocument, layers, paused, restoreImages, current
     };
   }, [pdfDocument]);
 
-  const startDrag = (page: number, event: PointerEvent<HTMLButtonElement>) => {
+  const startDrag = useStable((page: number, event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) {
       return;
     }
@@ -199,7 +226,7 @@ export function Thumbnails({ pdfDocument, layers, paused, restoreImages, current
       // Synthetic pointers can't be captured; the drag still works inside the sidebar.
     }
     setDrag({ page, startY: event.clientY, active: false, slot: null });
-  };
+  });
 
   const moveDrag = (event: PointerEvent<HTMLDivElement>) => {
     const current = dragRef.current;
@@ -232,18 +259,18 @@ export function Thumbnails({ pdfDocument, layers, paused, restoreImages, current
     }
   };
 
-  const click = (page: number, event: MouseEvent<HTMLButtonElement>) => {
+  const click = useStable((page: number, event: MouseEvent<HTMLButtonElement>) => {
     if (suppressClick.current) {
       suppressClick.current = false;
       return;
     }
     onSelect(page, { toggle: event.metaKey || event.ctrlKey, range: event.shiftKey });
-  };
+  });
 
-  const contextMenu = (page: number, event: MouseEvent<HTMLButtonElement>) => {
+  const contextMenu = useStable((page: number, event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
     onContextMenu(page, { x: event.clientX, y: event.clientY });
-  };
+  });
 
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Delete" || event.key === "Backspace") {
@@ -275,9 +302,9 @@ export function Thumbnails({ pdfDocument, layers, paused, restoreImages, current
           key={index}
           pdfDocument={pdfDocument}
           layers={layers}
-          paused={paused}
+          visible={visible.has(index)}
+          paused={paused && visible.has(index)}
           restoreImages={restoreImages}
-          scrollRoot={scrollRoot}
           pageNumber={index + 1}
           label={pageLabels?.[index] || null}
           aspectRatio={aspectRatio}
