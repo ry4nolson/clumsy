@@ -8,6 +8,7 @@ and this project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+
 - **Saving never misses an edit you make while it runs.** Changes made while a save, a page edit, or a digital signature was still working could be left out or thrown away, and some edits to comments, notes, and markup didn't mark the document as edited, so closing it didn't ask. Both are fixed, and undoing back to what you saved now reads as saved
 - **Page edits hit the page you picked.** In PDFs that list the same page twice, deleting or rotating one could change the other. Deleting a page no longer removes comments it shares with a page you keep. Pages brought in from another file keep that file's layers, with hidden ones still hidden, and Clumsy edits the newest version of a file that holds several
 - **Scale and measurements stay right.** Cropping pages onto a smaller size now adjusts their scale and measurements along with them, and drawings that define their own page unit measure correctly. Zooming or scrolling halfway through Measure a Known Length no longer throws the length off
@@ -18,6 +19,13 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - **Plugins behave.** A replaced plugin runs its new code even when the version number didn't change, one that hangs while starting is turned off, an update that changes how it signs in says so, and picking a second file while the first is still opening opens the one you picked last
 - **Markdown keeps its place.** Zooming at the largest or smallest size, or switching back from source after an edit, could jump somewhere else in the document. Headings that run over two lines read correctly in the outline
 - **Smaller fixes.** Compress keeps a picture sharp when a stamp or comment also shows it larger, spreadsheets open exported markup lists with accents and symbols intact, and the Markups tab shows the newest status when another app answered a status with a status
+
+## [0.34.3] - 2026-12-29
+
+### Fixed
+
+- **Moving or deleting a lot of markups at once no longer freezes Clumsy.** With hundreds of shapes or stamps selected on one page, nudging, aligning, recoloring, or deleting them could lock the window for many seconds. It's now close to instant. Undo and deleting many sticky notes from the Markups tab got the same fix
+- **Turning pages is lighter in long documents.** Every page turn redrew the whole thumbnail list, in every open tab. Now only the thumbnails that change are updated
 
 ## [0.34.2] - 2026-12-29
 

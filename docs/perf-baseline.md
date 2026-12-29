@@ -219,3 +219,18 @@ Deleting a page now gives every page that stays its own `/Resources` (`trimResou
 | annotations-5000 | 18 ms | 201 ms |
 
 The cost is reading page content, so dense text is the slow case, not the size of the shared dictionary. In the worker (Chromium, dev server), deleting from the shared file took 1.18–1.19 s against 1.14–1.16 s for a rotate, which trims nothing; nearly all of both is the dev server loading the worker's modules.
+
+## Many markups at once, and page turns (2026-12-28)
+
+Measured in Chromium (headless, isolated context, 1× display) on a 4-core Linux container, so compare the two columns with each other and not with the tables above. The markup fixtures are 10 pages with 100 or 500 `/Square` annotations each, written by a scratch script. Script time is `ScriptDuration` from the DevTools protocol.
+
+| Script time | v0.34.1 plus #73–#75 | After |
+|---|---|---|
+| Nudge 50 selected shapes, 100 on the page | 181 ms | 12 ms |
+| Nudge 350 selected shapes, 500 on the page | 27.4 s | 35 ms |
+| Delete those 350 | 14.2 s | 23 ms |
+| One page turn, text-1200 alone | 64 ms | 37 ms |
+| One page turn, text-1200 open in 6 tabs | 134 ms | 48 ms |
+
+- **Bulk edits.** Each changed markup was put into storage on its own, and each of those re-read every markup in the file once per selected markup, then repainted the page. `MarkupStore` now writes a command's entries together, repaints each page once, and looks markup up by id and page. Sticky notes deleted together do the same.
+- **Page turns.** `Thumbnail` was memoized but got new click handlers on every render, so every thumbnail in every open tab re-rendered on each page turn, and again when scrolling started and stopped. Handlers now keep their identity, and one `IntersectionObserver` replaces one per thumbnail.
