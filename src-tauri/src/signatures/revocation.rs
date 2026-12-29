@@ -3,7 +3,7 @@ use der::{Decode, Encode};
 use x509_cert::Certificate;
 use x509_cert::crl::CertificateList;
 use x509_cert::ext::pkix::name::{DistributionPointName, GeneralName};
-use x509_cert::ext::pkix::{AuthorityInfoAccessSyntax, CrlDistributionPoints, ExtendedKeyUsage};
+use x509_cert::ext::pkix::{AuthorityInfoAccessSyntax, BasicConstraints, CrlDistributionPoints, ExtendedKeyUsage, IssuingDistributionPoint};
 use x509_cert::spki::AlgorithmIdentifierOwned;
 use x509_ocsp::{BasicOcspResponse, CertId, CertStatus, OcspRequest, OcspResponse, OcspResponseStatus, Request, TbsRequest, Version};
 
@@ -16,6 +16,10 @@ use super::util::first_child;
 const OCSP_BASIC: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.6.1.5.5.7.48.1.1");
 const AIA_OCSP: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.6.1.5.5.7.48.1");
 const OCSP_SIGNING: ObjectIdentifier = ObjectIdentifier::new_unwrap("1.3.6.1.5.5.7.3.9");
+const ISSUING_DISTRIBUTION_POINT: ObjectIdentifier = ObjectIdentifier::new_unwrap("2.5.29.28");
+const DELTA_CRL_INDICATOR: ObjectIdentifier = ObjectIdentifier::new_unwrap("2.5.29.27");
+const CLOCK_SKEW: i64 = 10 * 60;
+const UNDATED_LIFETIME: i64 = 7 * 86_400;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
@@ -73,6 +77,10 @@ fn judged(revoked_at: i64, at: i64) -> Status {
     if revoked_at <= at { Status::Revoked(revoked_at) } else { Status::Good }
 }
 
+fn covers(this_update: i64, next_update: Option<i64>, at: i64) -> bool {
+    at <= next_update.unwrap_or(this_update + UNDATED_LIFETIME).max(this_update) + CLOCK_SKEW
+}
+
 pub fn ocsp_status(response: &[u8], pair: &Pair<'_>, at: i64) -> Result<Status, String> {
     let response = OcspResponse::from_der(response).map_err(|err| format!("unreadable OCSP response ({err})"))?;
     if response.response_status != OcspResponseStatus::Successful {
@@ -103,11 +111,58 @@ pub fn ocsp_status(response: &[u8], pair: &Pair<'_>, at: i64) -> Result<Status, 
     if !by_issuer && !by_delegate() {
         return Err("the OCSP response isn't signed by the certificate's issuer".into());
     }
+    let next_update = single.next_update.as_ref().map(|time| time.0.to_unix_duration().as_secs() as i64);
     Ok(match &single.cert_status {
+        CertStatus::Good(_) if !covers(single.this_update.0.to_unix_duration().as_secs() as i64, next_update, at) => return Err("the OCSP response is out of date".into()),
         CertStatus::Good(_) => Status::Good,
         CertStatus::Revoked(info) => judged(info.revocation_time.0.to_unix_duration().as_secs() as i64, at),
         CertStatus::Unknown(_) => Status::Unknown,
     })
+}
+
+fn distribution_points(cert: &Certificate) -> Vec<GeneralName> {
+    let points = certs::extension::<CrlDistributionPoints>(cert).map(|points| points.0).unwrap_or_default();
+    let names = points.into_iter().filter_map(|point| match point.distribution_point {
+        Some(DistributionPointName::FullName(names)) => Some(names),
+        _ => None,
+    });
+    names.flatten().collect()
+}
+
+fn issuing_point(list: &CertificateList) -> Result<Option<IssuingDistributionPoint>, String> {
+    let extensions = list.tbs_cert_list.crl_extensions.as_deref().unwrap_or_default();
+    if extensions.iter().any(|extension| extension.extn_id == DELTA_CRL_INDICATOR) {
+        return Err("the CRL only lists changes".into());
+    }
+    let point = extensions
+        .iter()
+        .find(|extension| extension.extn_id == ISSUING_DISTRIBUTION_POINT)
+        .map(|extension| IssuingDistributionPoint::from_der(extension.extn_value.as_bytes()))
+        .transpose()
+        .map_err(|err| format!("unreadable CRL scope ({err})"))?;
+    if point.as_ref().is_some_and(|point| point.indirect_crl) {
+        return Err("the CRL covers several issuers".into());
+    }
+    Ok(point)
+}
+
+fn in_scope(list: &CertificateList, point: Option<&IssuingDistributionPoint>, cert: &Certificate) -> bool {
+    let unknown = list.tbs_cert_list.crl_extensions.iter().flatten().any(|extension| extension.critical && extension.extn_id != ISSUING_DISTRIBUTION_POINT);
+    if unknown {
+        return false;
+    }
+    let Some(point) = point else { return true };
+    let authority = certs::extension::<BasicConstraints>(cert).is_some_and(|constraints| constraints.ca);
+    let named = match &point.distribution_point {
+        None => true,
+        Some(DistributionPointName::FullName(names)) => {
+            let ours = distribution_points(cert);
+            names.iter().any(|name| ours.contains(name))
+        }
+        Some(_) => false,
+    };
+    let wrong_kind = if authority { point.only_contains_user_certs } else { point.only_contains_ca_certs };
+    named && !wrong_kind && !point.only_contains_attribute_certs && point.only_some_reasons.is_none()
 }
 
 pub fn crl_status(crl: &[u8], pair: &Pair<'_>, at: i64) -> Result<Status, String> {
@@ -120,9 +175,19 @@ pub fn crl_status(crl: &[u8], pair: &Pair<'_>, at: i64) -> Result<Status, String
     if !signed_by(raw.raw, &list.signature_algorithm, list.signature.raw_bytes(), pair.issuer_der) {
         return Err("the CRL isn't signed by the certificate's issuer".into());
     }
+    let point = issuing_point(&list)?;
     let serial = &pair.cert.tbs_certificate.serial_number;
-    let revoked = tbs.revoked_certificates.iter().flatten().find(|entry| entry.serial_number == *serial);
-    Ok(revoked.map_or(Status::Good, |entry| judged(entry.revocation_date.to_unix_duration().as_secs() as i64, at)))
+    if let Some(entry) = tbs.revoked_certificates.iter().flatten().find(|entry| entry.serial_number == *serial) {
+        return Ok(judged(entry.revocation_date.to_unix_duration().as_secs() as i64, at));
+    }
+    if !in_scope(&list, point.as_ref(), pair.cert) {
+        return Err("the CRL doesn't cover this certificate".into());
+    }
+    let next_update = tbs.next_update.map(|time| time.to_unix_duration().as_secs() as i64);
+    if !covers(tbs.this_update.to_unix_duration().as_secs() as i64, next_update, at) {
+        return Err("the CRL is out of date".into());
+    }
+    Ok(Status::Good)
 }
 
 pub fn embedded_status(pair: &Pair<'_>, material: &Material, at: i64) -> Option<Status> {
@@ -145,12 +210,7 @@ pub fn ocsp_urls(cert: &Certificate) -> Vec<String> {
 }
 
 pub fn crl_urls(cert: &Certificate) -> Vec<String> {
-    let points = certs::extension::<CrlDistributionPoints>(cert).map(|points| points.0).unwrap_or_default();
-    let names = points.into_iter().filter_map(|point| match point.distribution_point {
-        Some(DistributionPointName::FullName(names)) => Some(names),
-        _ => None,
-    });
-    urls(names.flatten()).filter(|url| http::is_web_url(url)).collect()
+    urls(distribution_points(cert).into_iter()).filter(|url| http::is_web_url(url)).collect()
 }
 
 pub enum Fetched {

@@ -114,9 +114,43 @@ function pageContent(page: PDFDict) {
   return joined;
 }
 
+function imagesDrawnOutside(doc: PDFDocument, onPages: ReadonlySet<PDFRawStream>) {
+  const images = new Set<PDFRef>();
+  const visited = new Set<PDFRawStream>();
+  const drawsAlone = ({ dict }: PDFRawStream) => dict.lookup(key("Subtype")) === key("Form") || dict.lookup(key("PatternType")) !== undefined;
+  const waiting = doc.context.enumerateIndirectObjects().flatMap(([, object]) => (object instanceof PDFRawStream && drawsAlone(object) && !onPages.has(object) ? [object] : []));
+  for (let stream = waiting.pop(); stream; stream = waiting.pop()) {
+    const resources = stream.dict.lookup(key("Resources"));
+    const xobjects = resources instanceof PDFDict ? resources.lookup(key("XObject")) : undefined;
+    if (visited.has(stream) || !(xobjects instanceof PDFDict)) {
+      continue;
+    }
+    visited.add(stream);
+    for (const name of drawnNames(stream) ?? xobjects.keys()) {
+      const ref = xobjects.get(name);
+      const target = xobjects.lookup(name);
+      if (isImage(target) && ref instanceof PDFRef) {
+        images.add(ref);
+      } else if (target instanceof PDFRawStream) {
+        waiting.push(target);
+      }
+    }
+  }
+  return images;
+}
+
+function drawnNames(stream: PDFRawStream) {
+  try {
+    return placementsIn(decodePDFRawStream(stream).decode(), IDENTITY).map(({ name }) => key(name));
+  } catch {
+    return null;
+  }
+}
+
 export function drawnSizes(doc: PDFDocument, pages: PDFRef[]) {
   const sizes = new Map<PDFRef, Size>();
   const open = new Set<PDFRawStream>();
+  const seen = new Set<PDFRawStream>();
   let walked = 0;
   const walk = (content: Uint8Array, resources: PDFDict | undefined, base: Matrix) => {
     walked += 1;
@@ -141,6 +175,7 @@ export function drawnSizes(doc: PDFDocument, pages: PDFRef[]) {
       } else if (subtype === key("Form") && !open.has(target) && open.size < MAX_FORM_DEPTH) {
         const own = target.dict.lookup(key("Resources"));
         open.add(target);
+        seen.add(target);
         walk(decodePDFRawStream(target).decode(), own instanceof PDFDict ? own : resources, multiply(matrixOf(target.dict), matrix));
         open.delete(target);
       }
@@ -156,6 +191,7 @@ export function drawnSizes(doc: PDFDocument, pages: PDFRef[]) {
   } catch {
     return new Map<PDFRef, Size>();
   }
+  imagesDrawnOutside(doc, seen).forEach((ref) => sizes.delete(ref));
   return sizes;
 }
 

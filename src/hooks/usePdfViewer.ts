@@ -15,7 +15,7 @@ import { restoreImages, restoreRenderedImages, type RenderedPageView } from "../
 import { clampStop, createNavigator, scrollTarget, type NavDirection, type NavStop } from "../lib/navHistory";
 import { publishPageCanvas } from "../lib/pageCanvases";
 import { markupIn } from "../lib/markup";
-import { trackModified, type CommandHost, type ModifiedStorage, type ModifiedTracker, type SaveMark } from "../lib/modifiedState";
+import { createSaveMarks, trackModified, type CommandHost, type ModifiedStorage, type ModifiedTracker } from "../lib/modifiedState";
 import { notesIn } from "../lib/notes";
 import { withAuthor } from "../lib/authorName";
 import { writeAnnotationsOffThread } from "../lib/pageEditWorker";
@@ -97,7 +97,7 @@ export function usePdfViewer() {
   const [pagesRotation, setPagesRotation] = useState(0);
   const [modified, setModifiedState] = useState(false);
   const trackerRef = useRef<ModifiedTracker | null>(null);
-  const saveMarksRef = useRef(new WeakMap<Uint8Array, { tracker: ModifiedTracker; mark: SaveMark }>());
+  const [saveMarks] = useState(createSaveMarks);
   const [modes, setModes] = useState<ViewModes>(defaultViewModes);
   const [pageLabels, setPageLabelsState] = useState<string[] | null>(null);
   const [caretBrowsing, setCaretBrowsingState] = useState(false);
@@ -438,30 +438,13 @@ export function usePdfViewer() {
     const { notes, markup } = withAuthor(notesIn(doc.annotationStorage), markupIn(doc.annotationStorage));
     const bytes = await saveKeepingModified(doc);
     const saved = notes.length || markup.length ? await writeAnnotationsOffThread(bytes, notes, markup, passwordOf(doc)) : bytes;
-    if (tracker && mark) {
-      saveMarksRef.current.set(saved, { tracker, mark });
-    }
+    saveMarks.record(saved, tracker, mark);
     return saved;
-  }), [commitEdits]);
+  }), [commitEdits, saveMarks]);
 
-  const markSaved = useCallback((saved: Uint8Array) => {
-    const at = saveMarksRef.current.get(saved);
-    if (at && at.tracker === trackerRef.current) {
-      at.tracker.markSaved(at.mark);
-    }
-  }, []);
+  const markSaved = useCallback((saved: Uint8Array) => saveMarks.markSaved(saved, trackerRef.current), [saveMarks]);
 
-  const changedSince = useCallback(
-    (saved: Uint8Array) => {
-      const at = saveMarksRef.current.get(saved);
-      if (!at) {
-        return false;
-      }
-      commitEdits();
-      return at.tracker !== trackerRef.current || at.tracker.revision() !== at.mark.revision;
-    },
-    [commitEdits],
-  );
+  const changedSince = useCallback((saved: Uint8Array) => saveMarks.changedSince(saved, () => trackerRef.current, commitEdits), [commitEdits, saveMarks]);
 
   return {
     containerRef,

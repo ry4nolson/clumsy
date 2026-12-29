@@ -1,8 +1,9 @@
 use std::collections::HashSet;
 use std::fs;
 use std::fs::OpenOptions;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{ErrorKind, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::Mutex;
 
 use crate::lock;
@@ -52,14 +53,6 @@ pub fn with_extension_from(path: PathBuf, allowed: &[&str]) -> PathBuf {
     path.with_file_name(name)
 }
 
-pub fn with_pdf_extension(path: PathBuf) -> PathBuf {
-    with_extension_from(path, &["pdf"])
-}
-
-pub fn with_markdown_extension(path: PathBuf) -> PathBuf {
-    with_extension_from(path, &MARKDOWN_EXTENSIONS)
-}
-
 pub fn plain_file_name(name: &str) -> Option<&str> {
     let mut components = Path::new(name).components();
     match (components.next(), components.next()) {
@@ -82,20 +75,41 @@ pub fn link_root(folder: &Path) -> &Path {
     folder.ancestors().find(|dir| dir.join(".git").exists()).unwrap_or(folder)
 }
 
+fn is_separator(byte: u8) -> bool {
+    matches!(byte, b'/' | b'\\')
+}
+
+fn drive_of(path: &Path) -> Option<Result<u8, std::ffi::OsString>> {
+    match path.components().next()? {
+        Component::Prefix(prefix) => Some(match prefix.kind() {
+            Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => Ok(letter.to_ascii_uppercase()),
+            _ => Err(prefix.as_os_str().to_os_string()),
+        }),
+        _ => None,
+    }
+}
+
+fn stays_on_drive(folder: &Path, href: &str) -> bool {
+    let bytes = href.as_bytes();
+    !(bytes.len() > 1 && is_separator(bytes[0]) && is_separator(bytes[1])) && drive_of(&folder.join(href)) == drive_of(folder)
+}
+
 pub fn resolve_linked(document: &Path, href: &str) -> Option<PathBuf> {
     if href.is_empty() || href.contains('\0') {
         return None;
     }
     let folder = fs::canonicalize(document.parent()?).ok()?;
+    if !stays_on_drive(&folder, href) {
+        return None;
+    }
     let target = fs::canonicalize(folder.join(href)).ok().filter(|path| path.is_file())?;
     target.starts_with(link_root(&folder)).then_some(target)
 }
 
 fn saving_path(path: &Path) -> PathBuf {
-    let mut name = std::ffi::OsString::from(".");
-    name.push(path.file_name().unwrap_or_default());
-    name.push(".saving");
-    path.with_file_name(name)
+    let mut hasher = DefaultHasher::new();
+    path.file_name().hash(&mut hasher);
+    path.with_file_name(format!(".clumsy-{:016x}.saving", hasher.finish()))
 }
 
 fn write_new(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
@@ -252,9 +266,9 @@ mod tests {
 
     #[test]
     fn adds_a_pdf_extension_only_when_missing() {
-        assert_eq!(with_pdf_extension(PathBuf::from("/a/b.PDF")), PathBuf::from("/a/b.PDF"));
-        assert_eq!(with_pdf_extension(PathBuf::from("/a/b")), PathBuf::from("/a/b.pdf"));
-        assert_eq!(with_pdf_extension(PathBuf::from("/a/b.txt")), PathBuf::from("/a/b.txt.pdf"));
+        assert_eq!(with_extension_from(PathBuf::from("/a/b.PDF"), &["pdf"]), PathBuf::from("/a/b.PDF"));
+        assert_eq!(with_extension_from(PathBuf::from("/a/b"), &["pdf"]), PathBuf::from("/a/b.pdf"));
+        assert_eq!(with_extension_from(PathBuf::from("/a/b.txt"), &["pdf"]), PathBuf::from("/a/b.txt.pdf"));
     }
 
     #[test]
@@ -340,8 +354,8 @@ mod tests {
         assert!(is_document(Path::new("/x/a.md")));
         assert!(!is_document(Path::new("/x/a.mdx")));
         assert!(!is_markdown(Path::new("/x/a.pdf")));
-        assert_eq!(with_markdown_extension(PathBuf::from("/a/b")), PathBuf::from("/a/b.md"));
-        assert_eq!(with_markdown_extension(PathBuf::from("/a/b.markdown")), PathBuf::from("/a/b.markdown"));
+        assert_eq!(with_extension_from(PathBuf::from("/a/b"), &MARKDOWN_EXTENSIONS), PathBuf::from("/a/b.md"));
+        assert_eq!(with_extension_from(PathBuf::from("/a/b.markdown"), &MARKDOWN_EXTENSIONS), PathBuf::from("/a/b.markdown"));
     }
 
     #[test]
@@ -410,6 +424,39 @@ mod tests {
         symlink(&outside, saving_path(&image)).unwrap();
         write_file(&image, b"png", true).unwrap();
         assert_eq!(fs::read(&outside).unwrap(), b"keep");
+    }
+
+    #[test]
+    fn saves_a_file_with_the_longest_name_a_disk_takes() {
+        let dir = scratch("longname");
+        let file = dir.join(format!("{}.pdf", "a".repeat(251)));
+        write_atomically(&file, b"one", None).unwrap();
+        write_file(&file, b"two", true).unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"two");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn links_never_name_another_computer() {
+        let folder = std::env::temp_dir();
+        for href in ["//server/share/a.png", "\\\\server\\share\\a.png", "/\\server/share/a.png", "\\/server/a.png"] {
+            assert!(!stays_on_drive(&folder, href), "{href}");
+        }
+        for href in ["a.png", "img/a.png", "../a.png", "/a.png", "\\a.png"] {
+            assert!(stays_on_drive(&folder, href), "{href}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn links_stay_on_their_drive() {
+        for folder in ["C:\\notes", "\\\\?\\C:\\notes"].map(Path::new) {
+            assert!(stays_on_drive(folder, "c:\\notes\\a.png"));
+            assert!(!stays_on_drive(folder, "D:\\a.png"));
+            assert!(!stays_on_drive(folder, "D:a.png"));
+        }
+        assert!(stays_on_drive(Path::new("\\\\server\\share\\notes"), "a.png"));
+        assert!(!stays_on_drive(Path::new("\\\\server\\share\\notes"), "C:\\a.png"));
     }
 
     #[test]

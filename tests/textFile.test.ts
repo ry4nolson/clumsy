@@ -18,6 +18,10 @@ describe("decodeText and encodeText", () => {
     expect(new TextDecoder().decode(encodeText(`${text}three\n`, format))).toBe("one\r\ntwo\r\nthree\r\n");
   });
 
+  it("reads a lone carriage return as a line end", () => {
+    expect(decodeText(new TextEncoder().encode("a\rb\r\nc\nd")).text).toBe("a\nb\nc\nd");
+  });
+
   it("refuses text that isn't UTF-8", () => {
     expect(() => decodeText(new Uint8Array([0x63, 0x61, 0x66, 0xe9]))).toThrow(/UTF-8/);
   });

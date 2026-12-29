@@ -4,7 +4,7 @@ import { documentMenu, type MenuContext } from "../src/lib/documentMenu";
 import { layoutCommands, menuLayout } from "../src/lib/menu";
 import { hostMethods, type HostMethodName, linkRefusal, publicMethods, refusal } from "../src/lib/plugins/hostApi";
 import { permissionNames } from "../src/lib/plugins/manifest";
-import { commandsIn, isPluginCommandId, type ListedPlugin, menuGroups, menuItemsFor, paletteEntries, parsePluginCommand, pluginCommandId, pluginCommands, pluginEntry, whenMatches } from "../src/lib/plugins/registry";
+import { buildOf, commandsIn, isPluginCommandId, type ListedPlugin, menuGroups, menuItemsFor, paletteEntries, parsePluginCommand, pluginCommandId, pluginCommands, pluginEntry, whenMatches } from "../src/lib/plugins/registry";
 import { tabMenu } from "../src/lib/tabMenu";
 
 const manifest = {
@@ -37,6 +37,14 @@ describe("pluginEntry", () => {
     expect(pluginEntry(listed({ manifest: { ...manifest, api: 9 } }))).toMatchObject({ manifest: null, permissions: [], hosts: [], problem: expect.stringContaining("newer") });
     expect(pluginEntry(listed({ id: "com.example.other" }))).toMatchObject({ manifest: null, permissions: [], problem: expect.stringContaining("id") });
     expect(pluginEntry(listed({ manifest: null, problem: "Its files are missing." }))).toMatchObject({ manifest: null, name: manifest.id, problem: "Its files are missing." });
+  });
+});
+
+describe("buildOf", () => {
+  it("changes when a plugin is replaced without a new version", () => {
+    const build = (revision: number) => buildOf(pluginEntry(listed({ revision })));
+    expect(build(1)).not.toBe(build(2));
+    expect(build(1)).toBe(build(1));
   });
 });
 

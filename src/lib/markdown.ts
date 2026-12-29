@@ -46,7 +46,7 @@ function frontMatter(state: StateBlock, startLine: number, endLine: number, sile
 
 function plainText(inline: Token | undefined) {
   return (inline?.children ?? [])
-    .map((child) => (child.type === "text" || child.type === "code_inline" || child.type === "image" ? child.content : ""))
+    .map((child) => (child.type === "text" || child.type === "code_inline" || child.type === "image" ? child.content : child.type === "softbreak" || child.type === "hardbreak" ? " " : ""))
     .join("")
     .trim();
 }

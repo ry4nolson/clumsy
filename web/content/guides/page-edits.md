@@ -27,7 +27,7 @@ The sheet shows the page with a box over it. When it opens, the box already hugs
 **Page size** decides how big the result is:
 
 - **Same as the crop** makes each page exactly the size of the box.
-- **4 × 6 in label**, **4 × 4 in label**, **A6**, **Letter**, or **A4** puts the crop on a page of that size, turned to match the crop. A crop that fits is centered at actual size. One that's bigger is shrunk to fit, along with its comments and markup. Clumsy remembers the size you picked last.
+- **4 × 6 in label**, **4 × 4 in label**, **A6**, **Letter**, or **A4** puts the crop on a page of that size, turned to match the crop. A crop that fits is centered at actual size. One that's bigger is shrunk to fit, along with its comments, markup, and [scale](/guides/measure), so measurements still read true. Clumsy remembers the size you picked last.
 
 The crop applies to the selected pages, or choose **All pages** to crop every page the same way.
 

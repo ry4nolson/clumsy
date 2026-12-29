@@ -140,10 +140,11 @@ class DocumentsPlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   private fun named(name: String, mime: String?): String {
-    if (name.contains('.') || mime == null) {
+    val known = listOf(".pdf", ".md", ".markdown")
+    if (known.any { name.endsWith(it, ignoreCase = true) } || mime == null) {
       return name
     }
     val extension = if (mime == "text/markdown") "md" else MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
-    return if (extension == null) name else "$name.$extension"
+    return if (extension == null || name.endsWith(".$extension", ignoreCase = true)) name else "$name.$extension"
   }
 }

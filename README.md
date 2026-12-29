@@ -61,8 +61,8 @@ Clumsy is a small, fast PDF (and Markdown) viewer. It opens PDFs in tabs and let
 Download it from [getclumsy.app](https://getclumsy.app), or grab a build from the [latest release](https://github.com/ry4nolson/clumsy/releases/latest):
 
 - **Mac:** `Clumsy-MacOS-Universal.dmg`, for macOS 15.4 or later on Apple Silicon and Intel, signed and notarized. After that, Clumsy updates itself: it offers each new version and installs it in place.
-- **Windows:** `Clumsy-Windows-Installer.exe`, for Windows 10 and 11. It isn't code-signed yet, so Windows warns before running it (More info, then Run anyway), and it doesn't update itself yet. Printing and digital signatures are Mac-only for now.
-- **Linux:** `Clumsy-Linux-x64.AppImage`, `Clumsy-Linux-x64.deb` (Debian, Ubuntu 22.04 or later), or `Clumsy-Linux-x64.rpm` (Fedora, openSUSE), for x64. It doesn't update itself yet, and printing and digital signatures aren't there yet either.
+- **Windows:** `Clumsy-Windows-Installer.exe`, for Windows 10 and 11. It isn't code-signed yet, so Windows warns before running it (More info, then Run anyway), and it doesn't update itself yet. Digital signatures are Mac-only for now.
+- **Linux:** `Clumsy-Linux-x64.AppImage`, `Clumsy-Linux-x64.deb` (Debian, Ubuntu 22.04 or later), or `Clumsy-Linux-x64.rpm` (Fedora, openSUSE), for x64. It doesn't update itself yet, and digital signatures are Mac-only for now.
 
 ## Development
 

@@ -26,7 +26,7 @@ Signed PDFs often get more added later: a second signature, a timestamp, a fille
 
 ### Signers your Mac doesn't know
 
-A signature from a self-signed certificate, or from an organization your Mac has never heard of, reads as unverified. That isn't the same as invalid. If you know the signer is who they say, **Trust Signer** accepts them. That trust applies inside Clumsy only and changes nothing else on your Mac.
+A signature from a self-signed certificate, or from an organization your Mac has never heard of, reads as unverified. That isn't the same as invalid. If you know the signer is who they say, **Trust Signer** accepts them. That trust applies inside Clumsy only and changes nothing else on your Mac. Clumsy still tells you if their certificate had expired or the signature uses a weak algorithm.
 
 ## Signing
 

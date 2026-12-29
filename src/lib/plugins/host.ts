@@ -149,7 +149,11 @@ export function createPluginHost(hooks: PluginHostHooks) {
         started(data.sources ?? []);
       } else if (data.type === "failed") {
         hooks.log(pluginId, "error", data.message);
-        stop(pluginId, data.message);
+        if (data.message === STUCK_MESSAGE) {
+          giveUp(pluginId);
+        } else {
+          stop(pluginId, data.message);
+        }
       } else if (data.type === "log") {
         hooks.log(pluginId, data.level, data.text);
       } else if (data.type === "call") {

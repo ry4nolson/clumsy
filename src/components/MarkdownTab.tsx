@@ -8,8 +8,9 @@ import type { ViewerScroll } from "../lib/documentMap";
 import { measureBlocks, offsetWithin, printableArticle, printCopy, renderedLineAtTop, renderedOffsetOf } from "../lib/markdownDom";
 import type { MarkdownEditor } from "../lib/markdownEditor";
 import { isTypingTarget } from "../lib/commands";
-import { anchorIds, classifyHref } from "../lib/markdownLinks";
+import { anchorSelector, classifyHref } from "../lib/markdownLinks";
 import { sourceLineAt, sourceViewport } from "../lib/markdownMap";
+import { nextZoom } from "../lib/markdownZoom";
 import type { MarkdownSource } from "../lib/platform";
 import type { MarkdownMode, MarkdownViewState } from "../lib/tabs";
 import type { MarkdownCompareView } from "../hooks/useMarkdownComparison";
@@ -56,13 +57,6 @@ type MarkdownTabProps = {
   onOpenFile: (document: string, href: string) => void;
 };
 
-const ZOOM_STEPS = [0.75, 0.85, 1, 1.15, 1.3, 1.5, 1.75, 2];
-
-const anchorSelector = (id: string) =>
-  anchorIds(id)
-    .flatMap((value) => [`[id="${CSS.escape(value)}"]`, `[name="${CSS.escape(value)}"]`])
-    .join(", ");
-
 export const MarkdownTab = forwardRef<MarkdownHandle, MarkdownTabProps>(function MarkdownTab(
   { id, paneId, column, source, path, initialView, active, sidebarOpen, documentMap, compare, onSnapshot, onLoaded, onOpenUrl, onOpenFile },
   ref,
@@ -90,6 +84,7 @@ export const MarkdownTab = forwardRef<MarkdownHandle, MarkdownTabProps>(function
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const [zoom, setZoom] = useState(initialView?.zoom ?? 1);
+  const zoomRef = useRef(zoom);
   const [topLine, setTopLine] = useState(initialView?.line ?? 0);
 
   const find = useMarkdownFind({
@@ -105,7 +100,7 @@ export const MarkdownTab = forwardRef<MarkdownHandle, MarkdownTabProps>(function
   const refreshFind = useRef(find.refresh);
   refreshFind.current = find.refresh;
 
-  const { html, headings, outline } = useRenderedMarkdown(renderedText);
+  const { html, current, headings, outline } = useRenderedMarkdown(renderedText);
 
   const renderedLine = useCallback(() => {
     const box = containerRef.current;
@@ -190,6 +185,13 @@ export const MarkdownTab = forwardRef<MarkdownHandle, MarkdownTabProps>(function
     }
     refreshFind.current();
   }, [html, loadImages, scrollRendered]);
+
+  useLayoutEffect(() => {
+    if (current && pendingLine.current !== null) {
+      scrollRendered(pendingLine.current);
+      pendingLine.current = null;
+    }
+  }, [current, renderedText, scrollRendered]);
 
   useEffect(() => {
     const box = containerRef.current;
@@ -282,12 +284,12 @@ export const MarkdownTab = forwardRef<MarkdownHandle, MarkdownTabProps>(function
 
   const changeZoom = useCallback(
     (step: -1 | 0 | 1) => {
-      const line = currentLine();
-      setZoom((current) => {
-        const index = ZOOM_STEPS.indexOf(current);
-        return step === 0 ? 1 : ZOOM_STEPS[Math.min(Math.max((index < 0 ? 2 : index) + step, 0), ZOOM_STEPS.length - 1)];
-      });
-      pendingLine.current = line;
+      const next = nextZoom(zoomRef.current, step);
+      if (next !== zoomRef.current) {
+        pendingLine.current = currentLine();
+        zoomRef.current = next;
+        setZoom(next);
+      }
     },
     [currentLine],
   );

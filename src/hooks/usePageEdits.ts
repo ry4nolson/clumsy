@@ -7,11 +7,11 @@ import { openedFiles, pickImages, type OpenedFile } from "../lib/imageFiles";
 import { imagesIn, imagesToSource, markdownIn, pagesFrom, pdfsIn } from "../lib/imageImport";
 import { remapStops } from "../lib/navHistory";
 import { shareBudget, trimHistory, type Version } from "../lib/pageHistory";
-import { applyPageEditOffThread, combinePdfsOffThread, extractPagesOffThread, hasLeftoverImages, scanSignaturesOffThread, signaturesRemovedBy } from "../lib/pageEditWorker";
+import { applyPageEditOffThread, combinePdfsOffThread, extractPagesOffThread, hasLeftoverImages } from "../lib/pageEditWorker";
 import { pickPdfs, showError, showMessage, type DropPoint, type DroppedFile, type PdfSource } from "../lib/platform";
 import type { Protection } from "../lib/protection";
-import { intactSignatures, mayHaveSignatures, rewriteAction } from "../lib/signatureBytes";
-import { confirmSignatureRemoval } from "../lib/signatureWarning";
+import { rewriteAction } from "../lib/signatureBytes";
+import { confirmSignatureRemoval, signaturesAtRisk } from "../lib/signatureWarning";
 import * as ws from "../lib/workspace";
 import type { WorkspaceApi } from "./useWorkspace";
 
@@ -37,15 +37,6 @@ export type CapturedVersion = { version: Version; generation: number; source: Pd
 
 const protectionAfter = (edit: PageEdit, before: Protection | undefined) =>
   edit.kind === "protect" ? (edit.password ? { password: edit.password } : undefined) : before;
-
-async function signaturesAtRisk(version: Version) {
-  const tagged = signaturesRemovedBy(version.bytes);
-  if (tagged || !mayHaveSignatures(version.bytes)) {
-    return tagged;
-  }
-  const scan = await scanSignaturesOffThread(version.bytes.slice(), version.protection?.password).catch(() => null);
-  return intactSignatures(scan);
-}
 
 const baseName = (name: string) => name.replace(/\.pdf$/i, "");
 

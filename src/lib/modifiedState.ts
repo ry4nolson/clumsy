@@ -110,3 +110,28 @@ export function trackModified(storage: ModifiedStorage, setModified: (modified: 
 }
 
 export type ModifiedTracker = ReturnType<typeof trackModified>;
+
+export function createSaveMarks() {
+  const marks = new WeakMap<Uint8Array, { tracker: ModifiedTracker; mark: SaveMark }>();
+  return {
+    record(saved: Uint8Array, tracker: ModifiedTracker | null, mark: SaveMark | undefined) {
+      if (tracker && mark) {
+        marks.set(saved, { tracker, mark });
+      }
+    },
+    markSaved(saved: Uint8Array, tracker: ModifiedTracker | null) {
+      const at = marks.get(saved);
+      if (at && at.tracker === tracker) {
+        tracker.markSaved(at.mark);
+      }
+    },
+    changedSince(saved: Uint8Array, tracker: () => ModifiedTracker | null, commitEdits: () => void) {
+      const at = marks.get(saved);
+      if (!at) {
+        return false;
+      }
+      commitEdits();
+      return at.tracker !== tracker() || at.tracker.revision() !== at.mark.revision;
+    },
+  };
+}
