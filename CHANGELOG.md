@@ -7,6 +7,16 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Measure by touch.** On phones and tablets, a point lands where you lift your finger, so you can slide it into place first. While you're measuring, a bar at the bottom has Done, Undo Point, and Cancel, and tapping near the first corner closes an area. Measure a Known Length has a Cancel button too
+
+### Fixed
+
+- **Shapes resize by touch.** On phones and tablets, the corner handles were too small for a finger, so a near miss moved the shape or drew a new one on top of it. Handles are bigger now and grab from well outside the dot, and dragging inside a selected shape moves it instead of drawing another. Tap empty space, or inside the shape, to let go of it
+- **No more stray marks from scrolling and zooming by touch.** Scrolling with the Text tool on left an empty text box behind, and pinching to zoom left stray highlights, measurement points, or fill-in marks. With the Select tool, dragging across a shape you haven't selected now scrolls the page instead of moving the shape
+- **Tool bars fit on phones.** The Align bar ran off both sides of the screen and sat under the Delete button, and deleting a shape briefly put the Highlight and Underline buttons under your finger. Choosing a Measure tool on a phone no longer opens the sidebar over the drawing, and picking a tool from the Tool Chest closes it
+
 ## [0.34.2] - 2026-12-29
 
 ### Fixed

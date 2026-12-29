@@ -14,6 +14,7 @@ export type MarkViewer = { getPageView(index: number): unknown };
 export type MarkPlacement = { setMark: (kind: MarkKind | null) => void; dispose: () => void };
 
 const CLICK_SLOP = 4;
+const TAP_SLOP = 10;
 
 export function attachMarkPlacement(container: HTMLElement, viewer: MarkViewer): MarkPlacement {
   let mark: MarkKind | null = null;
@@ -45,7 +46,7 @@ export function attachMarkPlacement(container: HTMLElement, viewer: MarkViewer):
 
   const onPointerDown = (event: PointerEvent) => {
     down = null;
-    if (!mark || event.defaultPrevented || event.button !== 0 || !layerAt(event.target)) {
+    if (!mark || (event.pointerType === "touch" && !event.isPrimary) || event.defaultPrevented || event.button !== 0 || !layerAt(event.target)) {
       return;
     }
     event.stopPropagation();
@@ -56,7 +57,7 @@ export function attachMarkPlacement(container: HTMLElement, viewer: MarkViewer):
     if (!down || event.pointerId !== down.id) {
       return;
     }
-    const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y) > CLICK_SLOP;
+    const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y) > (event.pointerType === "touch" ? TAP_SLOP : CLICK_SLOP);
     down = null;
     if (!(event.target instanceof Node) || !container.contains(event.target)) {
       return;

@@ -4,6 +4,7 @@ import { BookmarkPlus, Ellipsis } from "lucide-react";
 import type { PdfViewerApi } from "../hooks/usePdfViewer";
 import type { ToolChestPanel } from "../hooks/useToolChest";
 import { readContextTools, savedEntry } from "../lib/contextTools";
+import { closeDrawer } from "../lib/drawer";
 import { isDesktop, isMobile, showContextMenu, type ContextMenuItem } from "../lib/platform";
 import { parseToolRef, toolLabel, type SavedTool } from "../lib/toolChest";
 import { toolSections } from "../lib/toolChestEdit";
@@ -151,6 +152,7 @@ export function ToolChestList({ chest, viewer }: { chest: ToolChestPanel; viewer
                         return;
                       }
                       chest.arm(viewer, tool);
+                      closeDrawer();
                     }}
                     onContextMenu={(event) => nativeMenu(event, toolItems(tool))}
                     onPointerDown={(event) => onPointerDown(event, tool)}

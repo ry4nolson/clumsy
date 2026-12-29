@@ -1,3 +1,4 @@
+import { isTouchDevice } from "./drawer";
 import { lengthOf, snapPoint } from "./measure";
 
 type Viewport = { width: number; height: number; convertToPdfPoint(x: number, y: number): number[] };
@@ -13,6 +14,10 @@ export type CalibrationPick = { result: Promise<PickedLine | null>; cancel: () =
 const SVG = "http://www.w3.org/2000/svg";
 const MIN_SCREEN_LENGTH = 4;
 export const PICK_HINT = "Click both ends of a dimension you know. Hold Shift to keep it straight. Esc cancels.";
+const TOUCH_HINT = "Tap both ends of a dimension you know, or drag from one to the other.";
+const TOUCH_SLOP = 10;
+// A tap's click comes after its pointerup and would land on the sheet that opens next.
+const CLICK_DELAY = 350;
 
 export function screenLine(start: number[], end: number[], shift: boolean) {
   return [...start, ...(shift ? snapPoint(start, end) : end)];
@@ -26,6 +31,7 @@ export function pickCalibration(container: HTMLElement, viewer: PickViewer): Cal
     finish = resolve;
   });
   let anchor: { page: number; point: number[]; pointerId: number; dragged: boolean } | null = null;
+  let press: { id: number; x: number; y: number; fresh: boolean } | null = null;
   let last: { clientX: number; clientY: number; shiftKey: boolean } | null = null;
   const overlay = document.createElementNS(SVG, "svg");
   overlay.classList.add("calibration-line");
@@ -33,7 +39,14 @@ export function pickCalibration(container: HTMLElement, viewer: PickViewer): Cal
   overlay.append(line);
   const hint = document.createElement("div");
   hint.className = "calibration-hint";
-  hint.textContent = PICK_HINT;
+  hint.textContent = isTouchDevice ? TOUCH_HINT : PICK_HINT;
+  if (isTouchDevice) {
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "Cancel";
+    cancel.addEventListener("click", () => close(null));
+    hint.append(cancel);
+  }
   container.parentElement?.append(hint);
   container.classList.add("calibrating");
 
@@ -77,12 +90,13 @@ export function pickCalibration(container: HTMLElement, viewer: PickViewer): Cal
     container.removeEventListener("click", onClick, true);
     window.removeEventListener("pointermove", onPointerMove, true);
     window.removeEventListener("pointerup", onPointerUp, true);
+    window.removeEventListener("pointercancel", dropPress, true);
     window.removeEventListener("keydown", onKey, true);
     window.removeEventListener("keyup", onKey, true);
     container.classList.remove("calibrating");
     overlay.remove();
     hint.remove();
-    finish(picked);
+    setTimeout(() => finish(picked), isTouchDevice ? CLICK_DELAY : 0);
   };
 
   const complete = (event: PointerEvent) => {
@@ -102,6 +116,15 @@ export function pickCalibration(container: HTMLElement, viewer: PickViewer): Cal
     event.stopPropagation();
   };
 
+  const dropPress = () => {
+    if (press?.fresh) {
+      anchor = null;
+    }
+    press = null;
+    last = null;
+    draw();
+  };
+
   const onPointerDown = (event: PointerEvent) => {
     const page = pageAt(event.target);
     const view = page >= 0 ? viewOf(page) : undefined;
@@ -109,7 +132,18 @@ export function pickCalibration(container: HTMLElement, viewer: PickViewer): Cal
       return;
     }
     swallow(event);
-    if (anchor && page === anchor.page) {
+    if (event.pointerType === "touch") {
+      if (!event.isPrimary) {
+        dropPress();
+        return;
+      }
+      press = { id: event.pointerId, x: event.clientX, y: event.clientY, fresh: !anchor || page !== anchor.page };
+      if (!press.fresh) {
+        last = event;
+        draw();
+        return;
+      }
+    } else if (anchor && page === anchor.page) {
       complete(event);
       return;
     }
@@ -129,14 +163,23 @@ export function pickCalibration(container: HTMLElement, viewer: PickViewer): Cal
       return;
     }
     last = event;
-    if (event.pointerId === anchor.pointerId && event.buttons & 1) {
+    if (event.pointerId === anchor.pointerId && event.buttons & 1 && (!press || Math.hypot(event.clientX - press.x, event.clientY - press.y) >= TOUCH_SLOP)) {
       anchor.dragged = true;
     }
     draw();
   };
 
   const onPointerUp = (event: PointerEvent) => {
-    if (!anchor || event.pointerId !== anchor.pointerId) {
+    if (press && anchor && event.pointerId === press.id) {
+      const { fresh } = press;
+      press = null;
+      swallow(event);
+      if (!fresh || anchor.dragged) {
+        complete(event);
+      }
+      return;
+    }
+    if (event.pointerType === "touch" || !anchor || event.pointerId !== anchor.pointerId) {
       return;
     }
     swallow(event);
@@ -161,6 +204,7 @@ export function pickCalibration(container: HTMLElement, viewer: PickViewer): Cal
   container.addEventListener("click", onClick, true);
   window.addEventListener("pointermove", onPointerMove, true);
   window.addEventListener("pointerup", onPointerUp, true);
+  window.addEventListener("pointercancel", dropPress, true);
   window.addEventListener("keydown", onKey, true);
   window.addEventListener("keyup", onKey, true);
 

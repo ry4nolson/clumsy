@@ -32,6 +32,12 @@ An unfilled shape only responds to clicks on its outline. That's on purpose: you
 
 Change a color or thickness while a shape is selected and that shape changes. With nothing selected, you're setting the default for the next one.
 
+## On a phone or tablet
+
+Tap a shape to select it, then drag it to move it or drag a corner to resize it. You don't have to hit the handle exactly: anywhere close to it works. A selected shape moves when you drag inside it too, even if it isn't filled. Tap empty space, or inside the shape, to deselect it. **Delete** is in the bar at the bottom.
+
+One finger draws while a shape tool is on. Use two fingers to scroll and zoom, or switch back to Select.
+
 ## Selecting several
 
 [[⇧]]-click a second shape or stamp to add it to the selection, and [[⇧]]-click a selected one to take it out. A selection lives on one page: [[⇧]]-clicking something on another page starts over there.

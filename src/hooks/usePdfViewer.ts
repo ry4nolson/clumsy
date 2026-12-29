@@ -8,7 +8,7 @@ import { createEditorManagers, type EditorManagers } from "../lib/editorManagers
 import type { ViewState } from "../lib/documentWindows";
 import { isTouchDevice } from "../lib/drawer";
 import { attachHandTool, type HandTool } from "../lib/handTool";
-import { attachTapToEdit } from "../lib/touchEdit";
+import { attachTapToEdit, attachTouchMarking } from "../lib/touchEdit";
 import { attachZoomGestures } from "../lib/zoomGestures";
 import { PAGE_RENDERED } from "../lib/scanHints";
 import { restoreImages, restoreRenderedImages, type RenderedPageView } from "../lib/imageRestore";
@@ -240,6 +240,7 @@ export function usePdfViewer() {
       editHistoryRef.current.canRedo = !!details.hasSomethingToRedo;
     });
     attachTapToEdit(container, teardown.signal);
+    attachTouchMarking(container, () => viewer.annotationEditorMode as unknown as number, teardown.signal);
     const stopZoomGestures = attachZoomGestures(container, (scaleFactor, origin) => viewer.updateScale({ drawingDelay: 400, scaleFactor, origin }));
     const onFormInput = (event: Event) => {
       if ((event.target as HTMLElement | null)?.closest?.(".annotationLayer")) {

@@ -1,8 +1,8 @@
 import { useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Highlighter, MessageSquare, Strikethrough, Trash2, Underline } from "lucide-react";
+import { Check, Highlighter, MessageSquare, Strikethrough, Trash2, Underline, Undo2, X } from "lucide-react";
 import type { PdfViewerApi } from "../hooks/usePdfViewer";
 import { isTouchDevice } from "../lib/drawer";
-import { TAP_EDIT, pressDelete } from "../lib/touchEdit";
+import { TAP_EDIT, pressKey } from "../lib/touchEdit";
 
 const RELEASE_DELAY = 400;
 
@@ -46,11 +46,12 @@ function BarButton({ label, onPress, children }: { label: string; onPress: () =>
 
 export function SelectionBar({ viewer, active }: { viewer: PdfViewerApi; active: boolean }) {
   const [shown, setShown] = useState(false);
-  const [held, setHeld] = useState(false);
+  const [held, setHeld] = useState<"text" | "object" | "building" | null>(null);
   const [objectSelected, setObjectSelected] = useState(false);
-  const holdUntilReleased = () => {
-    const release = () => setTimeout(() => setHeld(false), RELEASE_DELAY);
-    setHeld(true);
+  const [building, setBuilding] = useState(false);
+  const holdUntilReleased = (kind: "text" | "object" | "building") => () => {
+    const release = () => setTimeout(() => setHeld(null), RELEASE_DELAY);
+    setHeld(kind);
     window.addEventListener("pointerup", release, { once: true });
     window.addEventListener("pointercancel", release, { once: true });
   };
@@ -60,11 +61,15 @@ export function SelectionBar({ viewer, active }: { viewer: PdfViewerApi; active:
     if (!isTouchDevice || !active) {
       setShown(false);
       setObjectSelected(false);
+      setBuilding(false);
       return;
     }
     const container = containerRef.current;
     const update = () => setShown(selectedIn(container));
-    const check = () => setObjectSelected(!!container?.querySelector(SELECTED_OBJECT));
+    const check = () => {
+      setObjectSelected(!!container?.querySelector(SELECTED_OBJECT));
+      setBuilding(!!container?.classList.contains("markup-building"));
+    };
     let frame = 0;
     const soon = () => {
       cancelAnimationFrame(frame);
@@ -83,13 +88,29 @@ export function SelectionBar({ viewer, active }: { viewer: PdfViewerApi; active:
     };
   }, [active, containerRef]);
 
-  if (objectSelected && !shown) {
+  if (building || held === "building") {
+    const press = (key: "Enter" | "Backspace" | "Escape") => () => building && containerRef.current && pressKey(containerRef.current, key);
+    return (
+      <div className="selection-bar" role="toolbar" aria-label="Measurement" onPointerDownCapture={holdUntilReleased("building")}>
+        <BarButton label="Done" onPress={press("Enter")}>
+          <Check size={20} />
+        </BarButton>
+        <BarButton label="Undo point" onPress={press("Backspace")}>
+          <Undo2 size={20} />
+        </BarButton>
+        <BarButton label="Cancel" onPress={press("Escape")}>
+          <X size={20} />
+        </BarButton>
+      </div>
+    );
+  }
+  if ((objectSelected && !shown) || held === "object") {
     const remove = () => {
       const container = containerRef.current;
-      if (!container) {
+      if (!container || !objectSelected) {
         return;
       }
-      pressDelete(container);
+      pressKey(container, "Backspace");
       if (container.dataset[TAP_EDIT]) {
         delete container.dataset[TAP_EDIT];
         void viewer.setTool("select");
@@ -97,7 +118,7 @@ export function SelectionBar({ viewer, active }: { viewer: PdfViewerApi; active:
       setObjectSelected(false);
     };
     return (
-      <div className="selection-bar" role="toolbar" aria-label="Selected markup" onPointerDownCapture={holdUntilReleased}>
+      <div className="selection-bar" role="toolbar" aria-label="Selected markup" onPointerDownCapture={holdUntilReleased("object")}>
         <BarButton label="Delete" onPress={remove}>
           <Trash2 size={20} />
         </BarButton>
@@ -118,7 +139,7 @@ export function SelectionBar({ viewer, active }: { viewer: PdfViewerApi; active:
     }
   };
   return (
-    <div className="selection-bar" role="toolbar" aria-label="Selected text" onPointerDownCapture={holdUntilReleased}>
+    <div className="selection-bar" role="toolbar" aria-label="Selected text" onPointerDownCapture={holdUntilReleased("text")}>
       <BarButton label="Highlight" onPress={() => void keepingTool("highlightSelection")}>
         <Highlighter size={20} />
       </BarButton>
