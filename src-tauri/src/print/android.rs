@@ -16,7 +16,7 @@ fn call(app: &AppHandle, command: &str, payload: Value) -> Result<String, String
 }
 
 pub fn print(app: &AppHandle, bytes: &[u8], name: &str, page: Option<(f64, f64)>) -> Result<String, String> {
-    let _ = std::fs::remove_dir_all(app.path().app_cache_dir().map_err(|err| err.to_string())?.join("print"));
+    super::clear_spool(app);
     let path = super::spool_path(app, bytes)?;
     call(app, "document", json!({ "name": name, "path": path, "width": page.map(|page| page.0), "height": page.map(|page| page.1) }))
 }

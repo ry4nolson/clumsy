@@ -27,6 +27,7 @@ export type CommentTarget = {
 type PopupOptions = {
   makeColor: (color: CommentData["color"], opacity: CommentData["opacity"]) => string | null;
   onHide: () => void;
+  onEdited: () => void;
 };
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
@@ -129,6 +130,7 @@ export class CommentPopup {
         editor._uiManager?.deleteComment(editor, saved);
       } else {
         editor.comment = null;
+        this.#options.onEdited();
       }
       editor.focus?.();
     });

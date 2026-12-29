@@ -99,6 +99,17 @@ describe("compressImages", () => {
     expect(calls[0]).toMatchObject({ width: 200, height: 200 });
   });
 
+  it("keeps the size of an image a comment or pattern also draws", async () => {
+    const doc = await PDFDocument.create();
+    const [stamped, plain] = [addImage(doc), addImage(doc)];
+    const xobjects = { Im0: stamped, Im1: plain };
+    doc.context.register(PDFRawStream.of(doc.context.obj({ Subtype: "Form", Resources: { XObject: xobjects } }), new TextEncoder().encode("400 0 0 400 0 0 cm /Im0 Do")));
+    addPage(doc, "q 24 0 0 24 0 0 cm /Im0 Do Q q 24 0 0 24 0 0 cm /Im1 Do Q", xobjects);
+    const { calls, codec } = recorder();
+    await compressImages(doc, settings, codec);
+    expect(calls.map(({ width }) => width)).toEqual([200, 50]);
+  });
+
   it("strips metadata from JPEGs before decoding and turns gray images into RGB", async () => {
     const doc = await PDFDocument.create();
     const exif = segment(0xe1, [1, 2, 3, 4]);

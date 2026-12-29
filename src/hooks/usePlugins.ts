@@ -36,7 +36,7 @@ import { cleanFormSpec } from "../lib/plugins/form";
 import { createPluginHost, type WorkerLike } from "../lib/plugins/host";
 import { LINK_INTERRUPTED, linkRefusal, shownError, STUCK_MESSAGE } from "../lib/plugins/hostApi";
 import { type BytesHandle, prepareRequest, sha256Hex } from "../lib/plugins/httpRequest";
-import { isRunnable, parsePluginCommand, pluginCommands, pluginEntry, type PluginEntry } from "../lib/plugins/registry";
+import { buildOf, isRunnable, parsePluginCommand, pluginCommands, pluginEntry, type PluginEntry } from "../lib/plugins/registry";
 import { createRunScope, MAX_ACTION, MAX_MESSAGE, MAX_OPENED, MAX_SOURCE_OPENS, plainText } from "../lib/plugins/runScope";
 import { cleanBar, PLUGIN_COMMAND_EVENT, type PluginCommandDetail, pluginUi, setListedCommands } from "../lib/plugins/uiStore";
 import { appVersion } from "../lib/updates";
@@ -73,7 +73,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
   activeTabRef.current = activeTabId;
   const scope = useRef(createRunScope());
   const held = useRef<HeldBytes>(new Map());
-  const versions = useRef(new Map<string, string>());
+  const builds = useRef(new Map<string, string>());
 
   const entryOf = (pluginId: string) => entriesRef.current.find((entry) => entry.id === pluginId && isRunnable(entry)) ?? null;
 
@@ -197,9 +197,9 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
   );
 
   const began = useCallback((pluginId: string) => {
-    const version = entryOf(pluginId)?.manifest?.version;
-    if (version !== undefined) {
-      versions.current.set(pluginId, version);
+    const entry = entryOf(pluginId);
+    if (entry) {
+      builds.current.set(pluginId, buildOf(entry));
     }
   }, []);
   const sources = usePluginSources({ api, host, entries, safeMode: !!list.safeMode, scope, held, began, interruptLink });
@@ -249,13 +249,13 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
   }, [host, refresh]);
 
   useEffect(() => {
-    const running = new Map(entries.filter(isRunnable).map((entry) => [entry.id, entry.manifest?.version ?? ""]));
-    for (const [pluginId, version] of versions.current) {
-      if (list.safeMode || running.get(pluginId) !== version) {
+    const running = new Map(entries.filter(isRunnable).map((entry) => [entry.id, buildOf(entry)]));
+    for (const [pluginId, build] of builds.current) {
+      if (list.safeMode || running.get(pluginId) !== build) {
         host.stop(pluginId);
         pluginUi.forget(pluginId);
         scope.current.forget(pluginId);
-        versions.current.delete(pluginId);
+        builds.current.delete(pluginId);
       }
     }
   }, [entries, host, list.safeMode]);
@@ -284,7 +284,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
           entered();
           counted();
         };
-        versions.current.set(entry.id, entry.manifest.version);
+        builds.current.set(entry.id, buildOf(entry));
         await host.run(entry.id, parsed.command, { document: info });
       } catch (error) {
         if (messageOf(error) !== STUCK_MESSAGE) {
@@ -313,7 +313,7 @@ export function usePlugins(api: WorkspaceApi, settled: (tabId: string) => Promis
       try {
         await pluginRunStarted(entry.id, runId, "link");
         started = true;
-        versions.current.set(entry.id, entry.manifest.version);
+        builds.current.set(entry.id, buildOf(entry));
         await host.link(entry.id, { path: link.path, query: link.query });
       } catch (error) {
         if (messageOf(error) !== STUCK_MESSAGE && messageOf(error) !== LINK_INTERRUPTED) {

@@ -223,6 +223,16 @@ describe("plugin host", () => {
     expect(workers[0].terminated).toBe(true);
   });
 
+  it("turns off a plugin that never finishes starting", async () => {
+    const { host, hooks, workers } = setup();
+    const run = expect(host.run("p", "go", {})).rejects.toThrow();
+    await flush();
+    workers[0].emit({ type: "failed", message: STUCK_MESSAGE });
+    await run;
+    expect(workers[0].terminated).toBe(true);
+    expect(hooks.stuck).toHaveBeenCalledWith("p");
+  });
+
   it("terminates a worker that stops answering pings", async () => {
     const { host, hooks, workers } = setup();
     const run = host.run("p", "go", {});

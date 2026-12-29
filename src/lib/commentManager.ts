@@ -32,6 +32,7 @@ type CommentHost = {
   set(patch: Partial<CommentState>): void;
   selected(): string | null;
   undoBar: { show(undo: () => void, removed: string): void; hide(): void };
+  edited(): void;
 };
 
 function makeCommentColor(color: ArrayLike<number> | null | undefined, opacity: number | null | undefined) {
@@ -63,7 +64,7 @@ const savesComment = ({ elementBeforePopup }: CommentEditor) => {
   return !!section?.matches(":is(.highlightAnnotation, .freeTextAnnotation, .inkAnnotation, .stampAnnotation)");
 };
 
-export function createCommentManager(eventBus: EventBus, linkService: PDFLinkService, { set, selected, undoBar }: CommentHost) {
+export function createCommentManager(eventBus: EventBus, linkService: PDFLinkService, { set, selected, undoBar, edited }: CommentHost) {
   let uiManager: CommentUiManager | null = null;
   let commentEditor: { uiManager: CommentUiManager | null; editor: CommentEditor } | null = null;
   let commentDialog: HTMLElement | null = null;
@@ -71,7 +72,7 @@ export function createCommentManager(eventBus: EventBus, linkService: PDFLinkSer
   let pdfComments: CommentEntry[] | null = null;
   let noteComments: CommentEntry[] = [];
 
-  const popup = new CommentPopup({ makeColor: makeCommentColor, onHide: () => set({ selectedComment: null }) });
+  const popup = new CommentPopup({ makeColor: makeCommentColor, onHide: () => set({ selectedComment: null }), onEdited: edited });
 
   const publishComments = () => set({ comments: pdfComments && [...pdfComments, ...noteComments].sort(compareComments) });
 
@@ -163,6 +164,7 @@ export function createCommentManager(eventBus: EventBus, linkService: PDFLinkSer
     set({ comment: null });
     if (text !== null) {
       editor.comment = text;
+      edited();
     }
     editor.focusCommentButton();
     manager?.addEditListeners();

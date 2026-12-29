@@ -134,3 +134,21 @@ describe("writeStickyNotes", () => {
     expect(await annotations(twice, 1)).toHaveLength(2);
   });
 });
+
+describe("notes written straight into /Annots", () => {
+  const direct = async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([612, 792]);
+    const entry = (contents: string, left: number) => doc.context.obj({ Type: "Annot", Subtype: "Text", Rect: [left, 650, left + 20, 670], Contents: PDFString.of(contents) });
+    page.node.set(PDFName.of("Annots"), doc.context.obj([entry("One", 100), entry("Two", 200)]));
+    return doc.save({ useObjectStreams: false });
+  };
+  const two = { id: "annot_p0_2", fresh: false, original: { rect: [200, 650, 220, 670], text: "Two" } };
+
+  it("save their edits and their removal", async () => {
+    const edited = await annotations(await writeStickyNotes(await direct(), [note({ ...two, rect: [300, 650, 320, 670], text: "Changed" })]));
+    expect(edited.map(({ dict }) => text(dict, "Contents"))).toEqual(["One", "Changed"]);
+    const removed = await annotations(await writeStickyNotes(await direct(), [note({ ...two, deleted: true })]));
+    expect(removed.map(({ dict }) => text(dict, "Contents"))).toEqual(["One"]);
+  });
+});

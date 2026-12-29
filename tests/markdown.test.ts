@@ -44,6 +44,10 @@ describe("renderMarkdown", () => {
     expect(html).toContain('<h2 data-line="4" data-line-end="5" id="setup-1">');
   });
 
+  it("joins a heading's lines with a space", () => {
+    expect(renderMarkdown("Annual\nReport\n===\n").headings[0]).toMatchObject({ title: "Annual Report", id: "annual-report" });
+  });
+
   it("renders task lists, footnotes, and linked URLs", () => {
     const { html } = renderMarkdown("- [x] done\n- [ ] todo\n\nSee https://example.com[^1]\n\n[^1]: A note\n");
     expect(html).toContain('type="checkbox"');

@@ -80,7 +80,7 @@ export function usePageSheets(act: (action: PageAction) => void, viewer: SheetVi
           setScale(null);
           started.result.then((picked) => {
             pick.current = null;
-            setScale({ ...current, calibration: picked ? { ...draft, points: lengthOf(picked.line) } : current.calibration });
+            setScale({ ...current, calibration: picked ? { ...draft, points: lengthOf(picked.line) * (current.units[picked.page] ?? 1) } : current.calibration });
           });
         }}
         onClose={() => setScale(null)}

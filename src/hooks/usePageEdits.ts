@@ -7,17 +7,18 @@ import { openedFiles, pickImages, type OpenedFile } from "../lib/imageFiles";
 import { imagesIn, imagesToSource, markdownIn, pagesFrom, pdfsIn } from "../lib/imageImport";
 import { remapStops } from "../lib/navHistory";
 import { shareBudget, trimHistory, type Version } from "../lib/pageHistory";
-import { applyPageEditOffThread, combinePdfsOffThread, extractPagesOffThread, hasLeftoverImages, scanSignaturesOffThread, signaturesRemovedBy } from "../lib/pageEditWorker";
+import { applyPageEditOffThread, combinePdfsOffThread, extractPagesOffThread, hasLeftoverImages } from "../lib/pageEditWorker";
 import { pickPdfs, showError, showMessage, type DropPoint, type DroppedFile, type PdfSource } from "../lib/platform";
 import type { Protection } from "../lib/protection";
-import { intactSignatures, mayHaveSignatures, rewriteAction } from "../lib/signatureBytes";
-import { confirmSignatureRemoval } from "../lib/signatureWarning";
+import { rewriteAction } from "../lib/signatureBytes";
+import { confirmSignatureRemoval, signaturesAtRisk } from "../lib/signatureWarning";
 import * as ws from "../lib/workspace";
 import type { WorkspaceApi } from "./useWorkspace";
 
 type TabEdits = {
   source: PdfSource | null;
   generation: number;
+  numbering: number;
   undo: Version[];
   redo: Version[];
   pending: Version | null;
@@ -30,19 +31,12 @@ type Landing = { edited?: { pageAt: (page: number) => number; keepsOffset: (page
 
 class StaleEditError extends Error {}
 
+const EDIT_ATTEMPTS = 3;
+
 export type CapturedVersion = { version: Version; generation: number; source: PdfSource | null };
 
 const protectionAfter = (edit: PageEdit, before: Protection | undefined) =>
   edit.kind === "protect" ? (edit.password ? { password: edit.password } : undefined) : before;
-
-async function signaturesAtRisk(version: Version) {
-  const tagged = signaturesRemovedBy(version.bytes);
-  if (tagged || !mayHaveSignatures(version.bytes)) {
-    return tagged;
-  }
-  const scan = await scanSignaturesOffThread(version.bytes.slice(), version.protection?.password).catch(() => null);
-  return intactSignatures(scan);
-}
 
 const baseName = (name: string) => name.replace(/\.pdf$/i, "");
 
@@ -76,7 +70,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
     }
     let edits = tabs.current.get(tabId);
     if (!edits) {
-      edits = { source: null, generation: 0, undo: [], redo: [], pending: null, queue: null, waiters: [], restoring: false };
+      edits = { source: null, generation: 0, numbering: 0, undo: [], redo: [], pending: null, queue: null, waiters: [], restoring: false };
       tabs.current.set(tabId, edits);
     }
     const source = docTab(tabId)?.source ?? null;
@@ -159,6 +153,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
     edits.pending = { ...version, bytes: version.bytes.slice(), inPlace: undefined };
     edits.source = source;
     edits.generation += 1;
+    edits.numbering += keepPlace ? 0 : 1;
     update((current) => ws.replaceTab(current, { ...tab, source, protection: version.protection, carriedChanges: true, view, selection }));
   };
 
@@ -170,9 +165,11 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
     update((current) => ws.replaceTab(current, { ...tab, protection, carriedChanges: true }));
   };
 
-  const performEdit = async (tabId: string, edit: PageEdit, generation: number) => {
+  const changedSince = (tabId: string, bytes: Uint8Array) => !!handles.current.get(tabId)?.viewer.changedSince(bytes);
+
+  const performEdit = async (tabId: string, edit: PageEdit, numbering: number, attempt = 1): Promise<void> => {
     const edits = editsFor(tabId);
-    if (edits.generation !== generation) {
+    if (edits.numbering !== numbering) {
       throw new StaleEditError();
     }
     const baseline = edits.source;
@@ -185,6 +182,12 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
       return;
     }
     const { bytes, original, inserted, unchanged } = await applyPageEditOffThread(before.bytes, edit, before.protection?.password);
+    if (changedSince(tabId, before.bytes)) {
+      if (attempt === EDIT_ATTEMPTS) {
+        throw new Error("The document kept changing. Try again in a moment.");
+      }
+      return performEdit(tabId, edit, numbering, attempt + 1);
+    }
     const protection = protectionAfter(edit, before.protection);
     const page = pageAfterEdit(edit, before.page, before.count, inserted);
     const inPlace = (at: number) => staysInPlace(edit, at, before.count, inserted);
@@ -211,8 +214,8 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
 
   const editPages = useCallback(
     (tabId: string, edit: PageEdit) => {
-      const generation = editsFor(tabId).generation;
-      return enqueue(tabId, () => performEdit(tabId, edit, generation));
+      const { numbering } = editsFor(tabId);
+      return enqueue(tabId, () => performEdit(tabId, edit, numbering));
     },
     [enqueue],
   );
@@ -335,12 +338,16 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
           return;
         }
         const baseline = edits.source;
-        const target = edits[direction].pop();
-        const current = target && (await currentVersion(tab.id));
-        if (!target || !current) {
+        const target = edits[direction].at(-1);
+        let current = target && (await currentVersion(tab.id));
+        if (current && changedSince(tab.id, current.bytes)) {
+          current = await currentVersion(tab.id);
+        }
+        if (!target || !current || edits[direction].at(-1) !== target) {
           return;
         }
         show(tab.id, target, [], baseline, { inPlace: target.inPlace });
+        edits[direction].pop();
         edits[direction === "undo" ? "redo" : "undo"].push({ ...current, inPlace: target.inPlace });
         trimWindow();
       });
@@ -360,11 +367,11 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
 
   const insertFiles = useCallback(
     (tabId: string, files: OpenedFile[] | Promise<OpenedFile[]>, at: number) => {
-      const generation = editsFor(tabId).generation;
+      const { numbering } = editsFor(tabId);
       return enqueue(tabId, async () => {
         const data = await pagesFrom(await files);
         if (data) {
-          await performEdit(tabId, { kind: "insert", data, at }, generation);
+          await performEdit(tabId, { kind: "insert", data, at }, numbering);
         }
       });
     },
@@ -412,7 +419,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
         return false;
       }
       const pages = explicit?.length ? explicit : handle.selectedPages();
-      const generation = editsFor(tab.id).generation;
+      const { numbering } = editsFor(tab.id);
       const actions: Partial<Record<CommandId, () => unknown>> = {
         rotatePagesLeft: () => editPages(tab.id, { kind: "rotate", pages, by: -90 }),
         rotatePagesRight: () => editPages(tab.id, { kind: "rotate", pages, by: 90 }),
@@ -426,7 +433,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
         insertPages: () => insertFiles(tab.id, pickImages(true), Math.max(...pages) + 1),
         extractPages: () =>
           enqueue(tab.id, async () => {
-            if (editsFor(tab.id).generation !== generation) {
+            if (editsFor(tab.id).numbering !== numbering) {
               throw new StaleEditError();
             }
             const current = await currentVersion(tab.id);

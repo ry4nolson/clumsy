@@ -10,6 +10,7 @@ export type ListedPlugin = {
   hosts: string[];
   signedIn?: boolean;
   links?: boolean | null;
+  revision?: number;
   problem: string | null;
 };
 
@@ -24,6 +25,7 @@ export type PluginEntry = {
   hosts: string[];
   signedIn: boolean;
   links: boolean | null;
+  revision: number;
   problem: string | null;
 };
 
@@ -48,9 +50,12 @@ export function pluginEntry(listed: ListedPlugin, appVersion?: string): PluginEn
     hosts: manifest ? manifest.hosts.filter((host) => listed.hosts.includes(host)) : [],
     signedIn: !!manifest?.auth && listed.signedIn === true && listed.permissions.includes("auth"),
     links: manifest?.permissions.includes("links") && listed.permissions.includes("links") ? (listed.links ?? null) : null,
+    revision: listed.revision ?? 0,
     problem,
   };
 }
+
+export const buildOf = (entry: PluginEntry) => `${entry.manifest?.version ?? ""}#${entry.revision}`;
 
 export const isRunnable = (entry: PluginEntry) => entry.enabled && !!entry.manifest;
 

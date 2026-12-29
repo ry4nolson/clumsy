@@ -4,6 +4,7 @@ import { defaultFormat, fullSize, sameScale, scalePresets, type MeasureFormat } 
 import { VIEWPORT_NAME, pageScaleOf } from "../src/lib/measurePdf";
 import { applyPageEdit, runPageEditJob } from "../src/lib/pageEdits";
 import { pageAfterEdit, selectionAfterEdit, type PageEdit } from "../src/lib/pageEditPlan";
+import { physicalScales } from "../src/lib/scaleChoice";
 import { rewriteAction } from "../src/lib/signatureBytes";
 
 const quarter = scalePresets.find((scale) => scale.label === `1/4" = 1'-0"`)!;
@@ -80,5 +81,18 @@ describe("reading a page's scale", () => {
     const vp = page.node.lookup(name("VP"), PDFArray);
     vp.insert(0, viewport(doc, [0, 0, 10, 10], "ft", 2, "mine", VIEWPORT_NAME));
     expect(pageScaleOf(page.node)!.scale.label).toBe("mine");
+  });
+});
+
+describe("a page with a /UserUnit", () => {
+  const doubled = () => makePdf(2, (doc) => doc.getPage(0).node.set(name("UserUnit"), PDFNumber.of(2)));
+
+  it("gets a scale in its own units and reads back as the one that was picked", async () => {
+    const read = await runPageEditJob({ op: "readScales", bytes: await applyPageEdit(await doubled(), scaleEdit([0, 1])) });
+    expect(read.units).toEqual([2, 1]);
+    expect(read.scales![0]!.scale.inchesPerPoint).toBeCloseTo(quarter.inchesPerPoint * 2, 9);
+    expect(read.scales![1]!.scale.inchesPerPoint).toBeCloseTo(quarter.inchesPerPoint, 9);
+    const shown = physicalScales({ scales: read.scales!, units: read.units! });
+    expect(shown.scales.every((entry) => sameScale(entry!.scale, quarter))).toBe(true);
   });
 });

@@ -91,6 +91,8 @@ pub struct SignatureVerdict {
     pub signer: Option<CertificateSummary>,
     pub chain: Vec<CertificateSummary>,
     pub trusted: bool,
+    pub expired: bool,
+    pub weak: bool,
     pub signing_time: Option<SigningTime>,
     pub revocation: Revocation,
     pub revocation_source: Option<RevocationSource>,

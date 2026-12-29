@@ -30,5 +30,5 @@ export function useRenderedMarkdown(text: string) {
   const rendered = direct ?? late;
   const headings = rendered?.headings ?? NO_HEADINGS;
   const outline = useMemo(() => headingTree(headings), [headings]);
-  return { html: rendered ? rendered.html : null, headings, outline };
+  return { html: rendered ? rendered.html : null, current: rendered?.text === text, headings, outline };
 }

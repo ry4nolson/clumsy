@@ -1,6 +1,6 @@
 import { lengthOf, snapPoint } from "./measure";
 
-type Viewport = { width: number; height: number; convertToPdfPoint(x: number, y: number): number[] };
+type Viewport = { width: number; height: number; convertToPdfPoint(x: number, y: number): number[]; convertToViewportPoint(x: number, y: number): number[] };
 
 type PickPageView = { div?: HTMLDivElement; viewport: Viewport };
 
@@ -50,7 +50,7 @@ export function pickCalibration(container: HTMLElement, viewer: PickViewer): Cal
   };
 
   const currentLine = (view: PickPageView, event: { clientX: number; clientY: number; shiftKey: boolean }) =>
-    anchor ? screenLine(anchor.point, screenPoint(view, event.clientX, event.clientY), event.shiftKey) : null;
+    anchor ? screenLine(view.viewport.convertToViewportPoint(anchor.point[0], anchor.point[1]), screenPoint(view, event.clientX, event.clientY), event.shiftKey) : null;
 
   const draw = () => {
     const view = anchor && viewOf(anchor.page);
@@ -91,7 +91,7 @@ export function pickCalibration(container: HTMLElement, viewer: PickViewer): Cal
     if (!anchor || !view || !shown || !longEnough(shown)) {
       return false;
     }
-    const [x1, y1] = view.viewport.convertToPdfPoint(shown[0], shown[1]);
+    const [x1, y1] = anchor.point;
     const [x2, y2] = view.viewport.convertToPdfPoint(shown[2], shown[3]);
     close({ page: anchor.page, line: [x1, y1, x2, y2] });
     return true;
@@ -113,7 +113,8 @@ export function pickCalibration(container: HTMLElement, viewer: PickViewer): Cal
       complete(event);
       return;
     }
-    anchor = { page, point: screenPoint(view, event.clientX, event.clientY), pointerId: event.pointerId, dragged: false };
+    const [x, y] = screenPoint(view, event.clientX, event.clientY);
+    anchor = { page, point: view.viewport.convertToPdfPoint(x, y), pointerId: event.pointerId, dragged: false };
     last = event;
     draw();
   };

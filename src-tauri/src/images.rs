@@ -5,8 +5,8 @@ use tauri::ipc::{InvokeBody, Request};
 use tauri::{AppHandle, Manager, Window};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
-use crate::files::{self, AllowedFolders, AllowedPaths, has_extension, is_export_image};
-use crate::{allowed_path, file_dialog, header};
+use crate::files::{self, AllowedFolders, has_extension, is_export_image};
+use crate::{allowed_path, chosen_to_save, file_dialog, header};
 
 const CSV_EXTENSIONS: [&str; 1] = ["csv"];
 
@@ -16,9 +16,7 @@ fn is_csv(path: &Path) -> bool {
 
 pub(crate) fn save_dialog(app: &AppHandle, window: &Window, label: &str, extensions: &[&str], suggested_name: String) -> Option<String> {
     let picked = file_dialog(window).add_filter(label, extensions).set_file_name(suggested_name).blocking_save_file();
-    let path = files::with_extension_from(picked?.into_path().ok()?, extensions);
-    app.state::<AllowedPaths>().allow(&path);
-    Some(path.to_string_lossy().into_owned())
+    chosen_to_save(app, window, picked, extensions)
 }
 
 #[tauri::command]

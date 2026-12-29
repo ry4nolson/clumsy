@@ -15,7 +15,9 @@ import type { Markup } from "../lib/markup";
 import type { MeasureFormat, MeasureScale } from "../lib/measure";
 import { PasswordCancelledError, loadPdf, passwordOf } from "../lib/pdfjs";
 import { passwordAnswers } from "../lib/passwordAnswers";
+import type { PageScales } from "../lib/measurePdf";
 import { passwordRoleOffThread, readScalesOffThread } from "../lib/pageEditWorker";
+import { physicalScales } from "../lib/scaleChoice";
 import { emptySelection, followCurrentPage, selectPage, targetPages, type PageSelection } from "../lib/pageSelection";
 import { isExternalUrl } from "../lib/markdownLinks";
 import { readPdfFromPath, type DocumentSource, type PdfSource } from "../lib/platform";
@@ -107,7 +109,7 @@ export type DocumentTabProps = {
   caretBrowsing: boolean;
   editorDefaults: EditorParams;
   onDocumentSidebar: (sidebar: DocumentSidebar) => void;
-  requestPassword: (fileName: string, incorrect: boolean) => Promise<string | null>;
+  requestPassword: (fileName: string, incorrect: boolean, tabId: string) => Promise<string | null>;
   onSnapshot: (id: string, snapshot: TabSnapshot) => void;
   onLoaded: (id: string, source: PdfSource, protection?: Protection) => void;
   onOwnerPassword: (id: string, source: PdfSource) => void;
@@ -186,7 +188,7 @@ export const DocumentTab = forwardRef<DocumentHandle, DocumentTabProps>(function
     let loadedDocument: Awaited<ReturnType<typeof loadPdf>> | null = null;
     const reread = !source.data.byteLength && source.path;
     const bytes = reread ? readPdfFromPath(reread).then((fresh) => fresh.data) : Promise.resolve(source.data);
-    const answers = passwordAnswers([callbacks.current.protection, lastProtection.current], (incorrect) => callbacks.current.requestPassword(source.name, incorrect));
+    const answers = passwordAnswers([callbacks.current.protection, lastProtection.current], (incorrect) => callbacks.current.requestPassword(source.name, incorrect, id));
     bytes
       .then((data) => loadPdf(data, answers.ask))
       .then(async (doc) => {
@@ -372,10 +374,10 @@ export const DocumentTab = forwardRef<DocumentHandle, DocumentTabProps>(function
         doc
           .getData()
           .then((bytes) => readScalesOffThread(bytes, passwordOf(doc)))
-          .catch(() => [])
-          .then((scales) => {
+          .catch((): PageScales => ({ scales: [], units: [] }))
+          .then((read) => {
             if (viewer.pdfDocument === doc) {
-              pageSheets.editScale({ pages, pagesCount: viewer.pagesCount, pageName: `Page ${pageLabelOf(viewer.pageLabels, pages[0] + 1)}`, scales });
+              pageSheets.editScale({ pages, pagesCount: viewer.pagesCount, pageName: `Page ${pageLabelOf(viewer.pageLabels, pages[0] + 1)}`, ...physicalScales(read) });
             }
           });
       },
