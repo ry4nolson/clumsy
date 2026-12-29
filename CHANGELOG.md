@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The ⋮ button fits on phones again.** In portrait on Android and iPhone, the toolbar had one button too many and pushed ⋮ (All commands) off the edge of the screen. Now buttons that don't fit, such as Theme, Dark Pages, and Print, move to the end of the tools row under it, and ⋮ always stays in view
+
 ## [0.34.1] - 2026-12-28
 
 ### Fixed

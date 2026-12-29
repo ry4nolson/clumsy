@@ -32,7 +32,7 @@ src/
     DocumentTab.tsx          one open PDF: its own pdf.js viewer, sidebar, find bar
     TabStrip.tsx             tab bar (start tabs + document tabs)
     Welcome.tsx              start screen with recent files
-    Toolbar.tsx              title-bar toolbar (lives in the macOS overlay title bar); one row that never wraps: useToolbarOverflow measures it and moves the dark-pages image choice, then tools from the right, then the zoom group into the More menu (ToolbarOverflow.tsx); adjustHidden in src/lib/toolbarOverflow.ts only brings an item back with a margin to spare, so it can't flip back and forth
+    Toolbar.tsx              title-bar toolbar (lives in the macOS overlay title bar); one row that never wraps: useToolbarOverflow measures it and moves the dark-pages image choice, then tools from the right, then the zoom group into the More menu (ToolbarOverflow.tsx), and on phones and tablets then Theme, Dark Pages, Print, and Undo/Redo into the tools row below, so ⋮ always fits; adjustHidden in src/lib/toolbarOverflow.ts only brings an item back with a margin to spare, so it can't flip back and forth
     AboutDialog.tsx          About / What's New / Licenses sheet
     ShortcutsDialog.tsx      Keyboard Shortcuts sheet
     QuickPick.tsx            Command Palette and Go to File overlay (styles in QuickPick.css)

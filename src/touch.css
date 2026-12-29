@@ -382,12 +382,6 @@
   opacity: 1;
 }
 
-@media (max-width: 399px) {
-  :root.touch .toolbar .icon-button[aria-label$=" pages"] {
-    display: none;
-  }
-}
-
 :root.touch .selection-bar {
   position: absolute;
   bottom: 16px;
