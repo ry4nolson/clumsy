@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The ⋮ button fits on phones again.** In portrait on Android and iPhone, the toolbar had one button too many and pushed ⋮ (All commands) off the edge of the screen. Now buttons that don't fit, such as Theme, Dark Pages, and Print, move to the end of the tools row under it, and ⋮ always stays in view
+- **Deleting or rotating a page keeps you in the right place.** Deleting a page you had just rotated could skip past the page that took its place, and deleting one while scrolled partway down it left you partway down the next. You now land at the top of the page that took its place. Rotate Pages Left, and undoing a rotation, could also jump to the next page; both now stay on the page you turned
+- **Page edits work on PDFs that used to refuse them.** Some PDFs, including drawings marked up in other apps, leave out a small label that Clumsy relied on. They opened fine, but rotating, deleting, reordering, inserting, extracting, or combining pages failed, and so did Set Scale, Crop Pages, Page Labels, Overlay Drawings, Recognize Text, and Flatten Form. All of them now work on these files, password-protected ones included
+
 ## [0.34.1] - 2026-12-28
 
 ### Fixed

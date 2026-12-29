@@ -76,11 +76,13 @@ export function Toolbar(props: ToolbarProps) {
   const isPreset = zoomPresets.some((preset) => preset.value === scaleValue);
   const showImagesChoice = hasDocument && props.darkPages;
   const tools = hasDocument ? toolEntries(props.tools) : [];
-  const order = [...(showImagesChoice ? ["darkImages"] : []), ...tools.map((tool) => tool.key).reverse(), ...(hasDocument ? ["zoom"] : [])];
+  const touch = !!props.onTouchCommand;
+  const showDarkPages = hasDocument || !touch;
+  const touchOrder = touch ? ["theme", ...(showDarkPages ? ["darkPages"] : []), ...(props.onPrint ? ["print"] : []), ...(hasFile ? ["history"] : [])] : [];
+  const order = [...(showImagesChoice ? ["darkImages"] : []), ...tools.map((tool) => tool.key).reverse(), ...(hasDocument ? ["zoom"] : []), ...touchOrder];
   const { toolbar, hidden } = useToolbarOverflow(order);
   const shownTools = tools.filter((tool) => !hidden.has(tool.key));
   const hiddenTools = tools.filter((tool) => hidden.has(tool.key));
-  const touch = !!props.onTouchCommand;
   const [toolsRow, setToolsRow] = usePersistentState("clumsy.toolsRow", true);
 
   const zoomControls = (
@@ -117,6 +119,33 @@ export function Toolbar(props: ToolbarProps) {
     </select>
   );
 
+  const printButton = props.onPrint && (
+    <IconButton title={withShortcut("Print", "print")} disabled={!hasFile} onClick={props.onPrint}>
+      <Printer size={18} />
+    </IconButton>
+  );
+
+  const historyButtons = (
+    <>
+      <IconButton title="Undo" onClick={() => props.onTouchCommand?.("undo")}>
+        <Undo2 size={18} />
+      </IconButton>
+      <IconButton title="Redo" onClick={() => props.onTouchCommand?.("redo")}>
+        <Redo2 size={18} />
+      </IconButton>
+    </>
+  );
+
+  const themeMenu = <ThemeMenu theme={props.theme} onTheme={props.onTheme} onPreview={props.onPreviewTheme} />;
+
+  const darkPagesButton = (
+    <IconButton title={props.darkPages ? "Light pages" : "Dark pages"} active={props.darkPages} disabled={!hasDocument} onClick={props.onToggleDarkPages}>
+      {props.darkPages ? <Sun size={18} /> : <Moon size={18} />}
+    </IconButton>
+  );
+
+  const hidesTouchButtons = touchOrder.some((key) => hidden.has(key));
+
   const overflow = (
     <>
       {hidden.has("zoom") && <div className="overflow-row">{zoomControls}</div>}
@@ -130,6 +159,14 @@ export function Toolbar(props: ToolbarProps) {
         </div>
       )}
       {hidden.has("darkImages") && <div className="overflow-row">{imagesChoice}</div>}
+      {hidesTouchButtons && (
+        <div className="overflow-row">
+          {hidden.has("history") && historyButtons}
+          {hidden.has("print") && printButton}
+          {hidden.has("darkPages") && darkPagesButton}
+          {hidden.has("theme") && themeMenu}
+        </div>
+      )}
     </>
   );
 
@@ -146,10 +183,10 @@ export function Toolbar(props: ToolbarProps) {
           <IconButton title={withShortcut("Save", "save")} disabled={!hasFile} onClick={props.onSave}>
             <Save size={18} />
           </IconButton>
-          {props.onPrint && (
-            <IconButton title={withShortcut("Print", "print")} disabled={!hasFile} onClick={props.onPrint}>
-              <Printer size={18} />
-            </IconButton>
+          {props.onPrint && !hidden.has("print") && (
+            <div className="toolbar-item" data-tauri-drag-region data-overflow-key="print">
+              {printButton}
+            </div>
           )}
           {props.onSlideshow && (
             <IconButton title={withShortcut("Start slideshow", "startSlideshow")} disabled={!hasDocument} onClick={props.onSlideshow}>
@@ -204,15 +241,10 @@ export function Toolbar(props: ToolbarProps) {
         )}
 
         <div className="toolbar-group end" data-tauri-drag-region>
-          {props.onTouchCommand && hasFile && (
-            <>
-              <IconButton title="Undo" onClick={() => props.onTouchCommand?.("undo")}>
-                <Undo2 size={18} />
-              </IconButton>
-              <IconButton title="Redo" onClick={() => props.onTouchCommand?.("redo")}>
-                <Redo2 size={18} />
-              </IconButton>
-            </>
+          {touch && hasFile && !hidden.has("history") && (
+            <div className="toolbar-item" data-overflow-key="history">
+              {historyButtons}
+            </div>
           )}
           {markdownMode && (
             <IconButton title={withShortcut("Markdown source", "toggleMarkdownSource")} active={markdownMode === "source"} onClick={props.onToggleSource}>
@@ -230,10 +262,16 @@ export function Toolbar(props: ToolbarProps) {
               {imagesChoice}
             </div>
           )}
-          <ThemeMenu theme={props.theme} onTheme={props.onTheme} onPreview={props.onPreviewTheme} />
-          <IconButton title={props.darkPages ? "Light pages" : "Dark pages"} active={props.darkPages} disabled={!hasDocument} onClick={props.onToggleDarkPages}>
-            {props.darkPages ? <Sun size={18} /> : <Moon size={18} />}
-          </IconButton>
+          {!hidden.has("theme") && (
+            <div className="toolbar-item" data-overflow-key="theme">
+              {themeMenu}
+            </div>
+          )}
+          {showDarkPages && !hidden.has("darkPages") && (
+            <div className="toolbar-item" data-overflow-key="darkPages">
+              {darkPagesButton}
+            </div>
+          )}
           <IconButton title={withShortcut("Find", "find")} active={props.findOpen} disabled={!hasFile} onClick={props.onToggleFind}>
             <Search size={18} />
           </IconButton>
