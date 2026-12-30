@@ -1,10 +1,7 @@
-import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { EventBus, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
-import type { UndoableCommand } from "./commentManager";
-import { mayBeMarkup, movedMarkup, withPreset, type Markup, type MarkupPreset, type MarkupStyle, type ShapeKind, type TextMarkupKind } from "./markup";
-import { defaultFormat, fullSize, inPageUnits, type MeasureKind, type VolumeSettings } from "./measure";
+import { mayBeMarkup, movedMarkup, withPreset, type Markup, type MarkupPreset, type ShapeKind, type TextMarkupKind } from "./markup";
+import { defaultFormat, fullSize, inPageUnits, type MeasureKind } from "./measure";
 import { toolSettings } from "./measureMarkup";
-import type { PageScales } from "./measurePdf";
 import { createFillTool, forgetInk } from "./fillTool";
 import { createMeasureTool } from "./measureTool";
 import { draftFor, drawable, insidePage, resizedMarkup, withVertexToggled } from "./markupDraft";
@@ -12,26 +9,13 @@ import { createMarkupActions, shiftEntries } from "./markupActions";
 import { enclosed } from "./markupArrange";
 import { attachMarkupKeys } from "./markupKeys";
 import { clampShift, outerRect, type Handle, type Point } from "./markupShapes";
-import { createMarkupStore, type FileMarkup } from "./markupStore";
+import { localPoint, reachDrag, type ActiveDrag, type Drag, type MarkupPageView } from "./markupDrag";
+import type { MarkupHooks } from "./markupHooks";
+import { createMarkupStore } from "./markupStore";
 import { createScaleQuestion } from "./scaleQuestion";
+import { REACH, hitWidth, markupUnder, slopOf, touchReach } from "./markupTouch";
 import { isImageStamp, markupDrawing, markupHitTarget, markupSvgLayer, marquee, matrixAttribute, orderedRuns, selectionOverlay, svg } from "./markupSvg";
 import { pdfDate } from "./notes";
-
-type Viewport = {
-  width: number;
-  height: number;
-  scale: number;
-  transform: number[];
-  convertToViewportPoint(x: number, y: number): number[];
-  convertToPdfPoint(x: number, y: number): number[];
-};
-
-type MarkupPageView = {
-  div?: HTMLDivElement;
-  viewport: Viewport;
-  pdfPage: { getAnnotations(): Promise<unknown[]>; rotate: number; view: number[] } | null;
-  renderingState?: number;
-};
 
 export type MarkupTool =
   | { kind: "shape"; shape: ShapeKind; preset?: MarkupPreset }
@@ -41,28 +25,6 @@ export type MarkupTool =
   | { kind: "pick"; preset?: undefined }
   | null;
 
-export type MarkupHooks = {
-  addCommands(command: UndoableCommand): void;
-  style(): MarkupStyle;
-  volume(): VolumeSettings;
-  readFile(doc: PDFDocumentProxy): Promise<FileMarkup>;
-  readScales(doc: PDFDocumentProxy): Promise<PageScales>;
-  stampDate(): string;
-  askScale(): Promise<boolean>;
-  notify(text: string): void;
-  listed(): void;
-  selected(markup: Markup | null, count: number): void;
-  removed(): void;
-};
-
-type Drag =
-  | { mode: "draw"; pageIndex: number; pointerId: number; start: Point; end: Point; shift: boolean; moved: boolean }
-  | { mode: "move"; pageIndex: number; pointerId: number; id: string; start: Point; delta: Point; moved: boolean }
-  | { mode: "resize"; pageIndex: number; pointerId: number; id: string; handle: Handle; preview: Markup | null };
-type ActiveDrag = Drag & { layer: SVGSVGElement };
-
-const MIN_HIT = 6;
-const DRAG_THRESHOLD = 3;
 const RENDERED = 3;
 
 const now = () => pdfDate(new Date());
@@ -180,13 +142,6 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
     }
   };
 
-  const localPoint = (view: MarkupPageView, clientX: number, clientY: number): Point => {
-    const box = view.div!.getBoundingClientRect();
-    const { viewport } = view;
-    const [x, y] = viewport.convertToPdfPoint(((clientX - box.left) * viewport.width) / box.width, ((clientY - box.top) * viewport.height) / box.height);
-    return [x, y];
-  };
-
   const draftMarkup = (current: Extract<Drag, { mode: "draw" }>): Markup | null => {
     const view = pageView(current.pageIndex);
     const draft = view?.pdfPage ? draftFor(tool, { ...current, rotation: view.pdfPage.rotate }, style(), hooks.stampDate) : null;
@@ -205,12 +160,13 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
       const { delta } = drag;
       return drag.moved ? selectedMarkups().map((markup) => movedMarkup(markup, delta[0], delta[1], now())) : [];
     }
-    const preview = drag.mode === "resize" ? drag.preview : drag.moved || tool?.kind === "stamp" ? draftMarkup(drag) : null;
+    const preview = drag.mode === "resize" ? drag.preview : drag.moved || (tool?.kind === "stamp" && !drag.over) ? draftMarkup(drag) : null;
     return preview ? [preview] : [];
   };
 
   const paint = (pageIndex: number) => {
     const view = pageView(pageIndex);
+    container.classList.toggle("markup-building", measure.building());
     if (!view?.div) {
       return;
     }
@@ -235,13 +191,13 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
       if (draws) {
         group.append(markupDrawing(markup));
       }
-      group.append(markupHitTarget(markup, MIN_HIT / viewport.scale));
+      group.append(markupHitTarget(markup, hitWidth(markup) / viewport.scale));
       return { image: draws && isImageStamp(markup), group };
     });
     const band = drag?.mode === "draw" && drag.pageIndex === pageIndex && drag.moved && tool?.kind === "pick" ? drag : null;
     const outlined = new Set([...selection, ...(band ? enclosed(markups, band.start, band.end) : []).map((markup) => markup.id)]);
     const selected = markups.filter((markup) => outlined.has(markup.id));
-    layer.replaceChildren(svg("rect", { class: "markup-surface", width: viewport.width, height: viewport.height }), ...orderedRuns(entries, matrixAttribute(viewport.transform)), ...selected.map((markup) => selectionOverlay(markup, viewport, selected.length === 1 && !band)), ...(band ? [marquee(viewport, band.start, band.end)] : []));
+    layer.replaceChildren(svg("rect", { class: "markup-surface", width: viewport.width, height: viewport.height }), ...orderedRuns(entries, matrixAttribute(viewport.transform)), ...selected.map((markup) => selectionOverlay(markup, viewport, selected.length === 1 && !band)), ...selected.flatMap((markup) => (band ? null : touchReach(markup, viewport, selected.length === 1)) ?? []), ...(band ? [marquee(viewport, band.start, band.end)] : []));
   };
 
   const paintAll = () => {
@@ -261,6 +217,16 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
     drag = { ...next, layer };
   };
 
+  const placeMeasure = (pageIndex: number, event: PointerEvent, moved: boolean, layer: SVGSVGElement) => {
+    const view = pageView(pageIndex);
+    select(null);
+    if (tool?.kind === "measure" && !tool.fill) {
+      measure.pointerDown(event, pageIndex, true, layer);
+    } else if (view && !moved) {
+      void fillRoom(pageIndex, localPoint(view, event.clientX, event.clientY));
+    }
+  };
+
   function onPointerDown(this: SVGSVGElement, event: PointerEvent) {
     const pageIndex = Number(this.dataset.page);
     const view = pageView(pageIndex);
@@ -268,10 +234,12 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
     if (drag && !drag.layer.isConnected) {
       drag = null;
     }
-    if (drag && event.pointerType === "touch" && event.pointerId !== drag.pointerId) {
-      const { pageIndex: abandoned } = drag;
+    const touch = event.pointerType === "touch";
+    if (touch && (!event.isPrimary || (drag && event.pointerId !== drag.pointerId))) {
+      const pages = new Set([pageIndex, drag?.pageIndex ?? pageIndex]);
       drag = null;
-      return paint(abandoned);
+      measure.abandon();
+      return pages.forEach(paint);
     }
     if (drag || event.button !== 0 || !view || !writable()) {
       return;
@@ -281,22 +249,32 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
       event.stopPropagation();
       return;
     }
-    if (tool?.kind === "measure" && tool.fill && target.classList.contains("markup-surface")) {
+    if (!touch && tool?.kind === "measure" && tool.fill && target.classList.contains("markup-surface")) {
       event.preventDefault();
       event.stopPropagation();
       container.focus({ preventScroll: true });
       void fillRoom(pageIndex, localPoint(view, event.clientX, event.clientY));
       return;
     }
-    if (measure.pointerDown(event, pageIndex, target.classList.contains("markup-surface"), this)) {
+    if (!touch && measure.pointerDown(event, pageIndex, target.classList.contains("markup-surface"), this)) {
       event.preventDefault();
       event.stopPropagation();
       container.focus({ preventScroll: true });
       return;
     }
     const point = localPoint(view, event.clientX, event.clientY);
+    const reached = measure.building() ? null : findMarkup(target.closest<SVGElement>(`.${REACH}`)?.dataset.markup ?? null);
+    if (reached) {
+      startDrag(event, this, reachDrag(reached, view.viewport, { pageIndex, pointerId: event.pointerId, id: reached.id, start: point, moved: false }, selection.length === 1));
+      return paint(pageIndex);
+    }
     const handle = target.closest<SVGElement>(".markup-handle")?.dataset.handle as Handle | undefined;
     const id = target.closest<SVGElement>(".markup")?.dataset.markup;
+    if (touch && (id || surfaced())) {
+      startDrag(event, this, { mode: "draw", pageIndex, pointerId: event.pointerId, start: point, end: point, shift: false, moved: false, down: event, over: id ?? null });
+      measure.pointerMove(event);
+      return paint(pageIndex);
+    }
     const single = selection.length === 1 ? selection[0] : null;
     const selected = event.altKey && (handle || id === single) ? findMarkup(single) : null;
     const toggled = selected && withVertexToggled(selected, handle, point, selected.width / 2 + 6 / view.viewport.scale);
@@ -305,7 +283,7 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
       event.stopPropagation();
       change(selected, toggled);
     } else if (handle && single) {
-      startDrag(event, this, { mode: "resize", pageIndex, pointerId: event.pointerId, id: single, handle, preview: null });
+      startDrag(event, this, { mode: "resize", pageIndex, pointerId: event.pointerId, id: single, handle, preview: null, start: point, grip: null, moved: false });
     } else if (id && (event.shiftKey || event.metaKey)) {
       event.preventDefault();
       event.stopPropagation();
@@ -315,12 +293,12 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
       if (!selection.includes(id)) {
         select(id);
       }
-      startDrag(event, this, { mode: "move", pageIndex, pointerId: event.pointerId, id, start: point, delta: [0, 0], moved: false });
+      startDrag(event, this, { mode: "move", pageIndex, pointerId: event.pointerId, id, start: point, delta: [0, 0], moved: false, reached: false });
     } else if (surfaced() && target.classList.contains("markup-surface")) {
       if (tool?.kind !== "pick" || !event.shiftKey) {
         select(null);
       }
-      startDrag(event, this, { mode: "draw", pageIndex, pointerId: event.pointerId, start: point, end: point, shift: event.shiftKey, moved: false });
+      startDrag(event, this, { mode: "draw", pageIndex, pointerId: event.pointerId, start: point, end: point, shift: event.shiftKey, moved: false, down: event, over: null });
       paint(pageIndex);
     }
   }
@@ -337,23 +315,34 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
     const moved = (from: Point) => {
       const [ax, ay] = view.viewport.convertToViewportPoint(from[0], from[1]);
       const [bx, by] = view.viewport.convertToViewportPoint(point[0], point[1]);
-      return Math.hypot(bx - ax, by - ay) >= DRAG_THRESHOLD;
+      return Math.hypot(bx - ax, by - ay) >= slopOf(event, tool?.kind === "stamp" && drag?.mode === "draw");
     };
     if (drag.mode === "draw") {
       drag = { ...drag, end: insidePage(point, view.pdfPage.view), shift: event.shiftKey, moved: drag.moved || moved(drag.start) };
+      if (event.pointerType === "touch" && drag.moved && tool?.kind === "measure" && tool.measure === "measure-length") {
+        measure.pointerDown(drag.down, drag.pageIndex, true, this);
+        measure.pointerMove(event);
+        return;
+      }
     } else if (drag.mode === "move") {
       const bounds = view.pdfPage.view;
       const delta = selectedMarkups().reduce<Point>((shift, markup) => clampShift(outerRect(markup), shift[0], shift[1], bounds), [point[0] - drag.start[0], point[1] - drag.start[1]]);
       drag = { ...drag, delta, moved: drag.moved || moved(drag.start) };
     } else {
       const markup = findMarkup(drag.id);
-      drag = { ...drag, preview: markup && resizedMarkup(markup, drag.handle, insidePage(point, view.pdfPage.view), event.shiftKey) };
+      const [gx, gy] = drag.grip ?? [0, 0];
+      const resizing = !drag.grip || drag.moved || moved(drag.start);
+      drag = { ...drag, moved: resizing, preview: resizing ? markup && resizedMarkup(markup, drag.handle, insidePage([point[0] + gx, point[1] + gy], view.pdfPage.view), event.shiftKey) : null };
     }
     paint(drag.pageIndex);
   }
 
   function onPointerUp(this: SVGSVGElement, event: PointerEvent) {
+    if (event.type === "pointercancel") {
+      measure.abandon();
+    }
     if (measure.pointerUp(event)) {
+      drag = null;
       return;
     }
     const ended = drag;
@@ -362,21 +351,29 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
     }
     drag = null;
     const finished = event.type === "pointerup";
-    if (ended.mode === "draw") {
+    if (finished && event.pointerType === "touch" && tool?.kind === "measure" && (ended.mode === "draw" || !ended.moved)) {
+      placeMeasure(ended.pageIndex, event, ended.moved, this);
+    } else if (ended.mode === "draw") {
+      if (finished && ended.over && !ended.moved) {
+        select(ended.over);
+      }
       if (finished && ended.moved && tool?.kind === "pick") {
         const caught = enclosed(store.onPage(ended.pageIndex), ended.start, ended.end).map((markup) => markup.id);
         setSelection([...selection.filter((id) => !caught.includes(id) && findMarkup(id)?.pageIndex === ended.pageIndex), ...caught]);
       }
-      const created = finished ? draftMarkup(ended) : null;
+      const created = finished && !(ended.over && !ended.moved) ? draftMarkup(ended) : null;
       if (created && (ended.moved || created.kind === "stamp") && drawable(created)) {
         change(created, created);
         select(created.id);
+        if (event.pointerType === "touch") {
+          container.dispatchEvent(new Event("clumsy-markup-placed"));
+        }
       }
     } else if (ended.mode === "move") {
       if (finished && ended.moved) {
         store.commit(shiftEntries(selectedMarkups(), () => ended.delta));
       } else if (finished) {
-        select(ended.id);
+        select(ended.reached ? markupUnder(this, event.clientX, event.clientY) : ended.id);
       }
     } else if (finished && ended.preview) {
       const markup = findMarkup(ended.id);
@@ -389,7 +386,7 @@ export function attachMarkup(viewer: PDFViewer, eventBus: EventBus, hooks: Marku
 
   const onContainerPointerDown = (event: PointerEvent) => {
     const target = event.target as Element;
-    if (selection.length && !(tool?.kind === "pick" && event.shiftKey) && !target.closest?.(".markup-layer .markup, .markup-handle")) {
+    if (selection.length && !(tool?.kind === "pick" && event.shiftKey) && !target.closest?.(`.markup-layer .markup, .markup-handle, .${REACH}`)) {
       select(null);
     }
   };

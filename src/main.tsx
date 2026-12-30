@@ -7,6 +7,7 @@ import { blockWebviewMenu } from "./lib/shellMenu";
 import { isShowWindow, parseShowStart } from "./lib/slideshowSync";
 import "./styles.css";
 import "./touch.css";
+import "./touchMarkup.css";
 
 if (!isMobile) {
   blockWebviewMenu((copy, point) =>

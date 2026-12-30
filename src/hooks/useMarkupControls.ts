@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { TabSnapshot } from "../components/DocumentTab";
 import type { CommandId } from "../lib/commands";
 import { measureCommands, shapeCommands } from "../lib/contextTools";
+import { isTouchDevice, sidebarFits } from "../lib/drawer";
 import { colorFromHex, type MarkupStyle, type ShapeKind } from "../lib/markup";
 import { arrangeCommands, arrangeMinimum, type Arrangement } from "../lib/markupArrange";
 import { SET_SCALE_EVENT, parseDepth, type MeasureChoice, type VolumeSettings } from "../lib/measure";
@@ -85,7 +86,9 @@ export function useMarkupControls(activeViewer: () => PdfViewerApi | undefined, 
 
   const chooseMeasure = (measure: MeasureChoice) => {
     remember({ measure });
-    host.showMarkups();
+    if (!isTouchDevice || sidebarFits()) {
+      host.showMarkups();
+    }
     activeViewer()?.setMarkupTool(measure === "fill" ? { kind: "measure", measure: "measure-area", fill: true } : { kind: "measure", measure });
   };
 

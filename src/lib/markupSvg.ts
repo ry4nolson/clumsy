@@ -1,4 +1,5 @@
 import { customStamp, imageHref } from "./customStamps";
+import { isTouchDevice } from "./drawer";
 import { hexColor, isLineKind, isMeasureKind, isTextKind, isVertexKind, type Markup } from "./markup";
 import { CAPTION_SIZE, captionBaseline, captionPlacement, captionText, measureOutline } from "./measureMarkup";
 import { handlePoints, isCorner, lineEndings, outerRect, outlinePath, rectPath, segmentsPath, stampMatrix, textMarkupSegments } from "./markupShapes";
@@ -181,9 +182,9 @@ export function marquee(viewport: ScreenViewport, [ax, ay]: number[], [bx, by]: 
   return group;
 }
 
-const HANDLE_SIZE = 8;
+const HANDLE_SIZE = isTouchDevice ? 14 : 8;
 
-type ScreenViewport = { convertToViewportPoint(x: number, y: number): number[] };
+export type ScreenViewport = { convertToViewportPoint(x: number, y: number): number[] };
 
 export function selectionOverlay(markup: Markup, viewport: ScreenViewport, handles = true) {
   const group = svg("g", { class: "markup-selection" });

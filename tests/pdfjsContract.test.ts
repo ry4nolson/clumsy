@@ -500,3 +500,10 @@ describe("markup list", () => {
     expectIn(app.read("src/lib/markupList.ts"), 'const EDITOR_KEY = "pdfjs_internal_editor_";');
   });
 });
+
+describe("touch in the editor layers", () => {
+  it("still handles pointercancel the way attachTouchMarking expects", () => {
+    expectIn(methodSource(display, "AnnotationEditorLayer", "enableClick"), 'addEventListener("pointercancel", pointerup');
+    expectIn(classSource(display, "DrawingEditor"), /window\.addEventListener\("pointercancel", e => \{\s*if \(CurrentPointers\.isSamePointerIdOrRemove\(e\.pointerId\)\) \{\s*this\._endDrawingSession\(\);/);
+  });
+});

@@ -38,6 +38,8 @@ The Measure button in the toolbar has six tools. Click it for the one you used l
 
 While you draw, the reading follows the pointer. [[Delete]] takes back the last point, [[Esc]] cancels, and holding [[⇧]] keeps each segment straight or at 45°.
 
+On a phone or tablet, each point lands where you lift your finger, so touch down, slide to the exact spot, and let go. Two fingers still scroll and zoom between points. A bar at the bottom has **Done**, **Undo point**, and **Cancel**, and tapping near the first corner closes an area.
+
 If the page has no scale yet, Clumsy asks once whether to set it first or measure at full size. A wrong number on a drawing is worse than a question.
 
 The options menu has the measurement color, **Fill** for areas and volumes, **Thickness**, and **Opacity**, plus Set Scale….

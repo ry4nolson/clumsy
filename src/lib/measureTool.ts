@@ -19,6 +19,7 @@ export type MeasureToolDeps = {
 };
 
 const CLOSE_RADIUS = 6;
+const TOUCH_CLOSE_RADIUS = 16;
 const DRAG_THRESHOLD = 3;
 
 export function createMeasureTool(deps: MeasureToolDeps) {
@@ -94,13 +95,14 @@ export function createMeasureTool(deps: MeasureToolDeps) {
     }
     const vertices = screen(pageIndex, build.vertices);
     const at = screen(pageIndex, point);
-    const repeated = vertexNear(vertices.slice(-2), at, CLOSE_RADIUS) === 0;
+    const radius = event.pointerType === "touch" ? TOUCH_CLOSE_RADIUS : CLOSE_RADIUS;
+    const repeated = vertexNear(vertices.slice(-2), at, radius) === 0;
     if (repeated && !canFinish(build)) {
       return true;
     }
     if (repeated) {
       done();
-    } else if (isClosedKind(build.kind) && vertexCount(build) >= 3 && vertexNear(vertices.slice(0, 2), at, CLOSE_RADIUS) === 0) {
+    } else if (isClosedKind(build.kind) && vertexCount(build) >= 3 && vertexNear(vertices.slice(0, 2), at, radius) === 0) {
       done();
     } else {
       build.vertices.push(...point);
@@ -175,6 +177,7 @@ export function createMeasureTool(deps: MeasureToolDeps) {
     pointerMove,
     pointerUp,
     key,
+    abandon: () => press && clear(),
     cancel: clear,
   };
 }

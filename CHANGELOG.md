@@ -11,10 +11,18 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 - **Print a page as a poster.** File > Print Poster (also in the right-click menu on a page) splits a page across as many sheets as you want, ready to trim and tape together. Set the size by sheets across or down, finished width or height, or scale, on any paper up to A2 or a size you type in, with your own overlap and margins. The preview shows every sheet: click one to leave it out, or print just the one that jammed. Sheets get cut marks and numbers, blank ones can be skipped, and an assembly guide shows how it all goes together. Open as PDF gives you the sheets as a file instead
 
+### Changed
+
+- **One shape at a time by touch.** On phones and tablets, drawing a shape or placing a stamp with your finger switches back to Select, so the next one-finger drag scrolls the page instead of drawing another. Tap the tool again to add one more
+- **Measure by touch.** On phones and tablets, a point lands where you lift your finger, so you can slide it into place first. While you're measuring, a bar at the bottom has Done, Undo Point, and Cancel, and tapping near the first corner closes an area. Measure a Known Length has a Cancel button too
+
 ### Fixed
 
 - **Ctrl+A selects the document and nothing else.** On Windows and Linux it also highlighted the toolbar, the sidebar, and open dialogs
 - **Printing to a PDF no longer leaves a Downloads panel open.** On Windows it covered the top right corner of the window after every Save as PDF
+- **Shapes resize by touch.** On phones and tablets, the corner handles were too small for a finger, so a near miss moved the shape or drew a new one on top of it. Handles are bigger now and grab from well outside the dot, and dragging inside a selected shape moves it instead of drawing another. Tap empty space, or inside the shape, to let go of it
+- **No more stray marks from scrolling and zooming by touch.** Scrolling with the Text tool on left an empty text box behind, and pinching to zoom left stray highlights, measurement points, or fill-in marks. With the Select tool, dragging across a shape you haven't selected now scrolls the page instead of moving the shape
+- **Tool bars fit on phones.** The Align bar ran off both sides of the screen and sat under the Delete button, and deleting a shape briefly put the Highlight and Underline buttons under your finger. Choosing a Measure tool on a phone no longer opens the sidebar over the drawing, and picking a tool from the Tool Chest closes it
 
 ## [0.34.4] - 2026-12-29
 
