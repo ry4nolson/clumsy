@@ -10,6 +10,7 @@ import { knownStampIds, registerStamps } from "./customStamps";
 import { readMarkupParams, styleOf, volumeOf } from "./markupParams";
 import { dateLabel, isMarkDescription } from "./marks";
 import { readMarkupOffThread, readScalesOffThread } from "./pageEditWorker";
+import { attachTextBoxOverlay } from "./textBoxOverlay";
 import { createMarkupList, type MarkupList } from "./markupList";
 import { passwordOf } from "./pdfjs";
 import { askForScale } from "./measureFiles";
@@ -176,6 +177,7 @@ export function createEditorManagers(eventBus: EventBus, linkService: PDFLinkSer
   const comments = createCommentManager(eventBus, linkService, { set, selected: () => state.selectedComment, undoBar: editorUndoBar, edited });
   let markup: MarkupLayer | null = null;
   let markupList: MarkupList | null = null;
+  let textBoxes: (() => void) | null = null;
   const markupChanged = () => set({ markupVersion: state.markupVersion + 1 });
 
   const scripting = createFormScripting(eventBus, {
@@ -203,6 +205,8 @@ export function createEditorManagers(eventBus: EventBus, linkService: PDFLinkSer
       selected: (markupSelection, markupSelectionCount) => set({ markupSelection, markupSelectionCount }),
       removed: () => editorUndoBar.show(() => {}, "markup"),
     });
+    textBoxes?.();
+    textBoxes = attachTextBoxOverlay(eventBus, async () => (await markup?.listAll())?.drawnTextBoxes ?? []);
     markupList?.dispose();
     markupList = createMarkupList(viewer, {
       markup: () => markup,
@@ -391,6 +395,7 @@ export function createEditorManagers(eventBus: EventBus, linkService: PDFLinkSer
     addNoteAt: comments.addNoteAt,
     dispose() {
       window.removeEventListener("storage", onStorage);
+      textBoxes?.();
       markup?.dispose();
       markupList?.dispose();
       comments.dispose();

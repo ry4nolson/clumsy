@@ -9,7 +9,7 @@ Pages > Set Scale… tells Clumsy what one inch on the page means in real life. 
 - **Metric**, from 1:1 to 1:1000.
 - **Custom**, where you type both sides yourself, like `1/4"` = `1'` or `10 mm` = `1 m`.
 
-Choose the units and precision measurements should show: feet and inches to the nearest 1/16", 1/8", or 1/4", or decimal feet, inches, meters, or millimeters. The preview shows what one inch (or ten millimeters) on the page works out to.
+Choose the units and precision measurements should show: feet and inches to the nearest 1/16", 1/8", 1/4", 1/2", or 1", or decimal feet, inches, meters, or millimeters. The preview shows what one inch (or ten millimeters) on the page works out to.
 
 The scale applies to the current page, the selected pages, or every page. Each page keeps its own, so a set with details at different scales works. Remove Scale goes back to full size. Setting a scale can be undone like any other page change.
 
@@ -94,4 +94,6 @@ Picking a Measure tool opens the Markups tab in the sidebar, which lists every m
 
 ## Saving
 
-Measurements save as standard PDF measurements, so other PDF apps show them with the same readings, and measurements from other apps open in Clumsy ready to adjust.
+Measurements save as standard PDF measurements, so other PDF apps show them with the same readings, and measurements from other apps open in Clumsy ready to adjust. A comment on a measurement stays when you move or change it; only the reading updates.
+
+> Polylengths that show a value on every segment, which some estimating apps make, can't be changed in Clumsy. They're still listed and totaled.

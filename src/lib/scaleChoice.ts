@@ -71,7 +71,7 @@ export const calibratedScale = (points: number, real: string, format: MeasureFor
 
 export function precisionOptions(unit: LengthUnit): Array<[number, string]> {
   if (isFractional(unit)) {
-    return fractionPrecisions.map((denominator) => [denominator, `1/${denominator}"`]);
+    return fractionPrecisions.map((denominator) => [denominator, denominator === 1 ? `1"` : `1/${denominator}"`]);
   }
   return decimalPrecisions.map((places) => [places, places ? `0.${"0".repeat(places)}` : "0"]);
 }
@@ -80,6 +80,8 @@ export function fittedFormat(unit: LengthUnit, precision: number): MeasureFormat
   const options = precisionOptions(unit).map(([value]) => value);
   return { unit, precision: options.includes(precision) ? precision : isFractional(unit) ? fractionPrecisions[0] : 2 };
 }
+
+export const precisionAcross = (from: LengthUnit, to: LengthUnit, precision: number) => (isFractional(from) === isFractional(to) ? precision : fittedFormat(to, NaN).precision);
 
 export function startingScale(scales: Array<PageScale | null>, pages: number[]): PageScale {
   const own = pages.map((page) => scales[page]).find((scale) => scale);

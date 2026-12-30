@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultFormat, formatLength, fullSize, scalePresets, type MeasureFormat } from "../src/lib/measure";
-import { CUSTOM, FULL_SIZE, calibratedScale, changesScale, customScale, fittedFormat, precisionOptions, presetKey, scaleForKey, scaleKey, startingScale } from "../src/lib/scaleChoice";
+import { CUSTOM, FULL_SIZE, calibratedScale, changesScale, customScale, fittedFormat, precisionAcross, precisionOptions, presetKey, scaleForKey, scaleKey, startingScale } from "../src/lib/scaleChoice";
 
 const quarter = scalePresets.find((scale) => scale.label === `1/4" = 1'-0"`)!;
 const metric: MeasureFormat = { unit: "m", precision: 2 };
@@ -33,11 +33,14 @@ describe("scale choices", () => {
   });
 
   it("offers fractions for feet and inches and decimals otherwise", () => {
-    expect(precisionOptions("ft-in").map(([, name]) => name)).toEqual(['1/16"', '1/8"', '1/4"']);
+    expect(precisionOptions("ft-in").map(([, name]) => name)).toEqual(['1/16"', '1/8"', '1/4"', '1/2"', '1"']);
     expect(precisionOptions("m").map(([, name]) => name)).toEqual(["0", "0.0", "0.00"]);
     expect(fittedFormat("in", 8)).toEqual({ unit: "in", precision: 8 });
     expect(fittedFormat("m", 16)).toEqual({ unit: "m", precision: 2 });
-    expect(fittedFormat("ft-in", 2)).toEqual({ unit: "ft-in", precision: 16 });
+    expect(fittedFormat("ft-in", 0)).toEqual({ unit: "ft-in", precision: 16 });
+    expect(precisionAcross("m", "ft-in", 1)).toBe(16);
+    expect(precisionAcross("ft-in", "mm", 1)).toBe(2);
+    expect(precisionAcross("ft-in", "in", 1)).toBe(1);
   });
 
   it("starts from the target page's scale, then any page's, then full size", () => {

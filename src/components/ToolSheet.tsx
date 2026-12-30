@@ -5,7 +5,7 @@ import type { ToolSheetProps } from "../hooks/useToolChest";
 import { shapeKinds } from "../lib/markup";
 import { markupColors } from "../lib/markupParams";
 import { defaultFormat, depthText, lengthUnits, measureKinds, volumeUnits, type LengthUnit, type VolumeUnit } from "../lib/measure";
-import { precisionOptions, unitNames } from "../lib/scaleChoice";
+import { precisionAcross, precisionOptions, unitNames } from "../lib/scaleChoice";
 import { DASH, canDash, canFill, cleanFormat, cleanTool, cleanVolume, fixedColor, hasOpacity, parseToolRef, toolLabel, toolRef, widthRange, type SavedTool, type ToolTarget } from "../lib/toolChest";
 import { DepthField } from "./DepthField";
 import { Slider } from "./MarkupTools";
@@ -63,6 +63,10 @@ export function ToolSheet({ request, groups, onSave, onClose }: ToolSheetProps) 
   const fixed = target && fixedColor(target);
   const valid = !!draft && draft.name.trim() !== "";
   const unit = draft?.measure?.unit ?? "";
+  const changeUnit = (next: LengthUnit | "") => {
+    const current = draft?.measure ?? defaultFormat;
+    change({ measure: next ? cleanFormat({ unit: next, precision: precisionAcross(current.unit, next, current.precision) }) : undefined });
+  };
 
   return (
     <dialog
@@ -163,7 +167,7 @@ export function ToolSheet({ request, groups, onSave, onClose }: ToolSheetProps) 
                     id="tool-unit"
                     className="text-input"
                     value={unit}
-                    onChange={(event) => change({ measure: event.target.value ? cleanFormat({ unit: event.target.value, precision: draft.measure?.precision }) : undefined })}
+                    onChange={(event) => changeUnit(event.target.value as LengthUnit | "")}
                   >
                     <option value="">Page's scale</option>
                     {lengthUnits.map((option) => (

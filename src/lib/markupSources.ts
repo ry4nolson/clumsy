@@ -38,6 +38,7 @@ export type RowSources = {
   subjects: Record<string, string>;
   clumsy: Markup[];
   clumsyFileIds: Set<string>;
+  measured: Markup[];
   noteChanges: StickyNote[];
   editors: EditorRecord[];
   pageLabels: string[] | null;
@@ -55,7 +56,7 @@ const rgb = (color: ArrayLike<number> | null | undefined) => (color && color.len
 const textOf = (record: AnnotationRecord) => record.contentsObj?.str || record.richText?.str || "";
 
 export function assembleRows(sources: RowSources): MarkupRow[] {
-  const { annotations, subjects, clumsy, clumsyFileIds, noteChanges, editors, pageLabels, author, time } = sources;
+  const { annotations, subjects, clumsy, clumsyFileIds, measured, noteChanges, editors, pageLabels, author, time } = sources;
   const byId = new Map(annotations.map((record) => [record.id, record]));
   const statusParent = (record: AnnotationRecord) => {
     const seen = new Set<string>();
@@ -70,6 +71,7 @@ export function assembleRows(sources: RowSources): MarkupRow[] {
   const statuses = latestStatuses(replies, noteChanges);
   const statusOf = (id: string) => statuses.get(id) ?? null;
   const edited = new Map(editors.filter((editor) => editor.id).map((editor) => [editor.id!, editor]));
+  const measuredById = new Map(measured.map((markup) => [markup.id, markup]));
   const rows: MarkupRow[] = [];
 
   for (const markup of clumsy) {
@@ -77,7 +79,7 @@ export function assembleRows(sources: RowSources): MarkupRow[] {
     rows.push(
       rowFromMarkup(markup, pageLabels, {
         author: markup.fresh ? author : record?.titleObj?.str || "",
-        comment: record && !isMeasureKind(markup.kind) ? textOf(record) : "",
+        comment: isMeasureKind(markup.kind) ? (markup.comment ?? "") : record ? textOf(record) : "",
         date: time(markup.date) ?? time(record?.modificationDate),
         status: statusOf(markup.id),
         source: markup.fresh ? "clumsy" : clumsyFileIds.has(markup.id) && record ? "file" : "clumsy",
@@ -117,6 +119,7 @@ export function assembleRows(sources: RowSources): MarkupRow[] {
     ) {
       continue;
     }
+    const measurement = measuredById.get(record.id);
     const entry: AnnotationEntry = {
       id: record.id,
       pageIndex: record.pageIndex,
@@ -125,12 +128,12 @@ export function assembleRows(sources: RowSources): MarkupRow[] {
       color: rgb(editor?.color ?? record.color),
       author: record.titleObj?.str || "",
       subject: subjects[record.id] ?? "",
-      comment: editor?.popup ? (editor.popup.deleted ? "" : (editor.popup.contents ?? "")) : editor?.annotationType === FREETEXT ? (editor.value ?? "") : textOf(record),
+      comment: measurement ? (measurement.comment ?? "") : editor?.popup ? (editor.popup.deleted ? "" : (editor.popup.contents ?? "")) : editor?.annotationType === FREETEXT ? (editor.value ?? "") : textOf(record),
       date: time(record.modificationDate || record.creationDate),
       source: editor ? "editor" : "file",
       target: "annotation",
     };
-    rows.push(rowFromAnnotation(entry, pageLabels, statusOf(record.id)));
+    rows.push(rowFromAnnotation(entry, pageLabels, statusOf(record.id), measurement));
   }
 
   for (const editor of editors) {

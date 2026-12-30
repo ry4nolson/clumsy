@@ -2,7 +2,7 @@ import "./polyfills";
 import { AnnotationLayer, GlobalWorkerOptions, PasswordResponses, getDocument, type PDFDocumentProxy } from "pdfjs-dist";
 import { withoutTextBoxComment } from "./comments";
 import { scopedFields, scopedRadio, scopeFieldLookups, scopeOf } from "./fieldScope";
-import { isClaimableMeasure, isClaimedShape, isStamp } from "./markup";
+import { isCallout, isClaimableMeasure, isClaimedShape, isStamp, isTextBox } from "./markup";
 import { isStateReply, isStickyNote } from "./notes";
 import workerUrl from "./pdfWorker?worker&url";
 
@@ -25,10 +25,10 @@ const renderAnnotationLayer = AnnotationLayer.prototype.render;
 AnnotationLayer.prototype.render = async function (params) {
   const kept = params.annotations.filter((annotation) => !isStickyNote(annotation) && !isClaimedShape(annotation) && !isStateReply(annotation));
   const transport = transportOf((this as unknown as { page?: unknown }).page);
-  const asks = kept.some((annotation) => isStamp(annotation) || isClaimableMeasure(annotation));
+  const asks = kept.some((annotation) => isStamp(annotation) || isTextBox(annotation) || isClaimableMeasure(annotation));
   const claims = transport && asks ? await stampClaims.get(transport)?.().catch(() => null) : null;
   const shown = kept.filter((annotation) => !(isClaimableMeasure(annotation) && claims?.has(annotation.id)));
-  const annotations = shown.map((annotation) => (claims?.has(annotation.id) ? { ...annotation, isEditable: false } : annotation)).map(withoutTextBoxComment);
+  const annotations = shown.map((annotation) => (claims?.has(annotation.id) || isCallout(annotation) ? { ...annotation, isEditable: false } : annotation)).map(withoutTextBoxComment);
   const scope = transport ? scopeOf(transport) : "";
   return renderAnnotationLayer.call(this, { ...params, annotations: annotations.map((annotation) => scopedRadio(annotation, scope)), fieldObjects: scopedFields(params.fieldObjects) });
 };

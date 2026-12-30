@@ -39,6 +39,8 @@ export type PageEditResult = {
   unchanged?: boolean;
   role?: PasswordRole | null;
   markup?: Markup[];
+  measured?: Markup[];
+  drawnTextBoxes?: string[];
   subjects?: Record<string, string>;
   stamps?: FileStamp[];
   scales?: Array<PageScale | null>;

@@ -110,7 +110,9 @@ describe("measure dictionaries", () => {
     const chain = (...formats: PDFDict[]) => foreignMeasure(doc, { R: PDFString.of("x"), X: [fmt({ U: PDFString.of("ft") })], D: formats });
     expect(formatFromMeasure(chain(fmt({ U: PDFString.of("ft"), F: "T" }), fmt({ U: PDFString.of("in"), F: "F", D: 32 })))).toEqual({ unit: "ft-in", precision: 16 });
     expect(formatFromMeasure(chain(fmt({ U: PDFString.of("feet"), D: 1000 })))).toEqual({ unit: "ft", precision: 2 });
-    expect(formatFromMeasure(chain(fmt({ U: PDFString.of("in"), F: "F", D: 2 })))).toEqual({ unit: "in", precision: 4 });
+    expect(formatFromMeasure(chain(fmt({ U: PDFString.of("in"), F: "F", D: 2 })))).toEqual({ unit: "in", precision: 2 });
+    expect(formatFromMeasure(chain(fmt({ U: PDFString.of("in"), F: "R" })))).toEqual({ unit: "in", precision: 1 });
+    expect(formatFromMeasure(chain(fmt({ U: PDFString.of("in"), F: "F", D: 1 })))).toEqual({ unit: "in", precision: 1 });
     expect(formatFromMeasure(chain(fmt({ U: PDFString.of("m"), F: "R" })))).toEqual({ unit: "m", precision: 0 });
     expect(formatFromMeasure(chain(fmt({ U: PDFString.of("yd"), D: 10 })))).toEqual({ unit: "ft", precision: 1 });
     expect(formatFromMeasure(chain(fmt({ U: PDFString.of("cm"), D: 10 })))).toEqual({ unit: "mm", precision: 1 });
