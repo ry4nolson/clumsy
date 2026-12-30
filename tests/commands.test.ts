@@ -87,6 +87,14 @@ describe("commandAvailable", () => {
     expect(commandById.get("printSelectedPages")?.menu).toBe("Pages");
   });
 
+  it("offers Print Poster for PDFs, on computers that can print", () => {
+    expect(commandById.get("printPoster")).toMatchObject({ menu: "File", label: "Print Poster…", combos: [] });
+    expect(available("printPoster", { ...pdfTab, canPrint: true, desktopShell: true })).toBe(true);
+    expect(available("printPoster", { ...pdfTab, canPrint: true, desktopShell: false })).toBe(false);
+    expect(available("printPoster", { ...pdfTab, desktopShell: true })).toBe(false);
+    expect(available("printPoster", { ...markdownTab, canPrint: true, desktopShell: true })).toBe(false);
+  });
+
   it("offers Export as PDF for Markdown only, and not on phones", () => {
     const command = commandById.get("exportAsPdf")!;
     expect(command).toMatchObject({ menu: "File", label: "Export as PDF…", combos: [] });

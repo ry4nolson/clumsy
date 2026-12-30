@@ -7,6 +7,7 @@ import type { StickyNote } from "./notes";
 import type { OcrPage } from "./ocrPdf";
 import type { OverlayOptions } from "./overlayPlan";
 import type { PageEdit } from "./pageEditPlan";
+import type { PosterOptions } from "./posterPlan";
 import type { PrepareSignatureOptions, PreparedSignature, SignatureScan, ValidationMaterial } from "./signatureTypes";
 
 const STOPPED = "The page edit stopped unexpectedly.";
@@ -70,6 +71,9 @@ export const decryptPdfOffThread = async (bytes: Uint8Array, password?: string) 
 
 export const flattenedPdfOffThread = async (bytes: Uint8Array, pages: number[] | null, password?: string) =>
   (await runInWorker(spawn, { op: "flatten", bytes, pages, password })).bytes;
+
+export const posterPdfOffThread = async (bytes: Uint8Array, pages: number[] | null, options: PosterOptions, password?: string) =>
+  (await runInWorker(spawn, { op: "poster", bytes, pages, options, password })).bytes;
 
 export const titledPdfOffThread = async (bytes: Uint8Array, title: string) => (await runInWorker(spawn, { op: "title", bytes, title })).bytes;
 

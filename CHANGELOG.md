@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Print a page as a poster.** File > Print Poster (also in the right-click menu on a page) splits a page across as many sheets as you want, ready to trim and tape together. Set the size by sheets across or down, finished width or height, or scale, on any paper up to A2 or a size you type in, with your own overlap and margins. The preview shows every sheet: click one to leave it out, or print just the one that jammed. Sheets get cut marks and numbers, blank ones can be skipped, and an assembly guide shows how it all goes together. Open as PDF gives you the sheets as a file instead
+
 ### Fixed
 
 - **Ctrl+A selects the document and nothing else.** On Windows and Linux it also highlighted the toolbar, the sidebar, and open dialogs

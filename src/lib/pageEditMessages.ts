@@ -8,6 +8,7 @@ import type { OcrPage } from "./ocrPdf";
 import type { OverlayOptions } from "./overlayPlan";
 import { PageEditError, type PageEdit } from "./pageEditPlan";
 import type { PasswordRole } from "./pdfDecrypt";
+import type { PosterOptions } from "./posterPlan";
 import type { PrepareSignatureOptions, SignaturePlaceholder, SignatureScan, ValidationMaterial } from "./signatureTypes";
 
 export type PageEditJob =
@@ -15,6 +16,7 @@ export type PageEditJob =
   | { op: "extract"; bytes: Uint8Array; pages: number[]; password?: string }
   | { op: "decrypt"; bytes: Uint8Array; password?: string }
   | { op: "flatten"; bytes: Uint8Array; pages: number[] | null; password?: string }
+  | { op: "poster"; bytes: Uint8Array; pages: number[] | null; options: PosterOptions; password?: string }
   | { op: "encrypt"; bytes: Uint8Array; password: string }
   | { op: "title"; bytes: Uint8Array; title: string }
   | { op: "annotations"; bytes: Uint8Array; notes: StickyNote[]; markup: Markup[]; password?: string; stamps?: CustomStamp[] }
@@ -65,6 +67,7 @@ export function jobBuffers(job: PageEditJob) {
     case "textLayer":
     case "decrypt":
     case "flatten":
+    case "poster":
     case "encrypt":
     case "title":
     case "annotations":

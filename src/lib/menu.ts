@@ -70,6 +70,7 @@ export const menuLayout: Array<[MenuName, Slot[]]> = [
       "removePassword",
       "-",
       "print",
+      "printPoster",
     ],
   ],
   [

@@ -70,6 +70,7 @@ export function pageSection(pages: number[], pagesCount: number, pageLabels: str
       item("exportSelectedPagesAsImages", count > 1 ? `Export ${plural} as Images…` : "Export Page as Image…"),
       item("recognizeText", "Recognize Text (OCR)…"),
       ...(canPrint ? [item("printSelectedPages", `Print ${plural}…`)] : []),
+      ...(canPrint && canPresent ? [item("printPoster", `Print ${plural} as Poster…`)] : []),
       item("insertPages", "Insert Pages from File…"),
       item("pageLabels", "Page Labels…"),
       item("setScale", "Set Scale…"),
