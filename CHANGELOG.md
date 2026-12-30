@@ -7,6 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Ctrl+A selects the document and nothing else.** On Windows and Linux it also highlighted the toolbar, the sidebar, and open dialogs
+- **Printing to a PDF no longer leaves a Downloads panel open.** On Windows it covered the top right corner of the window after every Save as PDF
+
 ## [0.34.4] - 2026-12-29
 
 ### Fixed

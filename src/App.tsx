@@ -55,7 +55,7 @@ import { useMarkupControls } from "./hooks/useMarkupControls";
 import { useToolbarTools } from "./hooks/useToolbarTools";
 import { useViewControls } from "./hooks/useViewControls";
 import { useWorkspace } from "./hooks/useWorkspace";
-import { hasCaret, moveCaretToEdge } from "./lib/caret";
+import { hasCaret, moveCaretToEdge, selectContents } from "./lib/caret";
 import { commandById, documentAvailable, isTypingTarget, shortcutFor, themeOfCommand, type CommandId } from "./lib/commands";
 import { openDocumentWindow, requestRestart } from "./lib/documentWindows";
 import { sidebarFits } from "./lib/drawer";
@@ -454,6 +454,12 @@ export default function App() {
       activeHandle()?.closeFind();
     } else if (!typing && hasDocument && activeSnapshot?.tool !== "select") {
       activeHandle()?.viewer.setTool("select");
+    }
+  }, () => {
+    if (hasMarkdown) {
+      activeMarkdown()?.selectAll();
+    } else {
+      selectContents(activeHandle()?.viewer.containerRef.current);
     }
   });
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { hasCaret } from "../lib/caret";
-import { isTypingTarget, resolveCommand, type CommandId } from "../lib/commands";
+import { hasCaret, holdsText } from "../lib/caret";
+import { comboFromEvent, isTypingTarget, resolveCommand, type CommandId } from "../lib/commands";
 
 function cancelOpenDialog(target: EventTarget | null) {
   const open = document.querySelectorAll<HTMLDialogElement>("dialog[open]");
@@ -14,9 +14,9 @@ function cancelOpenDialog(target: EventTarget | null) {
   return true;
 }
 
-export function useKeyboardShortcuts(isMac: boolean, onCommand: (id: CommandId) => void, onEscape: (typing: boolean) => void) {
-  const handlers = useRef({ onCommand, onEscape });
-  handlers.current = { onCommand, onEscape };
+export function useKeyboardShortcuts(isMac: boolean, onCommand: (id: CommandId) => void, onEscape: (typing: boolean) => void, onSelectAll: () => void) {
+  const handlers = useRef({ onCommand, onEscape, onSelectAll });
+  handlers.current = { onCommand, onEscape, onSelectAll };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -41,7 +41,18 @@ export function useKeyboardShortcuts(isMac: boolean, onCommand: (id: CommandId) 
       handlers.current.onCommand(id);
     };
     const onEditingKey = (event: KeyboardEvent) => {
-      if (event.isComposing || event.keyCode === 229 || isTypingTarget(event.target) || document.querySelector("dialog[open]")) {
+      if (event.isComposing || event.keyCode === 229) {
+        return;
+      }
+      const sheetOpen = !!document.querySelector("dialog[open]");
+      if (comboFromEvent(event, isMac) === "mod+a" && !holdsText(event.target)) {
+        event.preventDefault();
+        if (!sheetOpen) {
+          handlers.current.onSelectAll();
+        }
+        return;
+      }
+      if (sheetOpen || isTypingTarget(event.target)) {
         return;
       }
       const id = resolveCommand(event, isMac, false);

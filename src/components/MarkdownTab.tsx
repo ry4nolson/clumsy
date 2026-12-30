@@ -8,6 +8,7 @@ import type { ViewerScroll } from "../lib/documentMap";
 import { measureBlocks, offsetWithin, printableArticle, printCopy, renderedLineAtTop, renderedOffsetOf } from "../lib/markdownDom";
 import type { MarkdownEditor } from "../lib/markdownEditor";
 import { isTypingTarget } from "../lib/commands";
+import { selectContents } from "../lib/caret";
 import { anchorSelector, classifyHref } from "../lib/markdownLinks";
 import { sourceLineAt, sourceViewport } from "../lib/markdownMap";
 import { nextZoom } from "../lib/markdownZoom";
@@ -36,6 +37,7 @@ export type MarkdownHandle = {
   showSource: (focus: boolean) => Promise<MarkdownEditor>;
   zoom: (step: -1 | 0 | 1) => void;
   toEdge: (top: boolean) => boolean;
+  selectAll: () => void;
   editingCommand: (name: "undo" | "redo") => boolean;
   printable: () => Promise<HTMLElement>;
 };
@@ -408,6 +410,13 @@ export const MarkdownTab = forwardRef<MarkdownHandle, MarkdownTabProps>(function
           box.scrollTop = top ? 0 : box.scrollHeight;
         }
         return true;
+      },
+      selectAll: () => {
+        if (modeRef.current === "source") {
+          editorRef.current?.selectAll();
+        } else {
+          selectContents(contentRef.current);
+        }
       },
       editingCommand: (name) => {
         const editor = editorRef.current;
