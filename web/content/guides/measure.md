@@ -9,7 +9,7 @@ Pages > Set Scale… tells Clumsy what one inch on the page means in real life. 
 - **Metric**, from 1:1 to 1:1000.
 - **Custom**, where you type both sides yourself, like `1/4"` = `1'` or `10 mm` = `1 m`.
 
-Choose the units and precision measurements should show: feet and inches to the nearest 1/16", 1/8", or 1/4", or decimal feet, inches, meters, or millimeters. The preview shows what one inch (or ten millimeters) on the page works out to.
+Choose the units and precision measurements should show: feet and inches to the nearest 1/16", 1/8", 1/4", 1/2", or 1", or decimal feet, inches, meters, or millimeters. The preview shows what one inch (or ten millimeters) on the page works out to.
 
 The scale applies to the current page, the selected pages, or every page. Each page keeps its own, so a set with details at different scales works. Remove Scale goes back to full size. Setting a scale can be undone like any other page change.
 
@@ -37,6 +37,8 @@ The Measure button in the toolbar has six tools. Click it for the one you used l
 | **Dynamic Fill** | Click once inside a room and Clumsy finds its edge for you |
 
 While you draw, the reading follows the pointer. [[Delete]] takes back the last point, [[Esc]] cancels, and holding [[⇧]] keeps each segment straight or at 45°.
+
+On a phone or tablet, each point lands where you lift your finger, so touch down, slide to the exact spot, and let go. Two fingers still scroll and zoom between points. A bar at the bottom has **Done**, **Undo point**, and **Cancel**, and tapping near the first corner closes an area.
 
 If the page has no scale yet, Clumsy asks once whether to set it first or measure at full size. A wrong number on a drawing is worse than a question.
 
@@ -92,4 +94,6 @@ Picking a Measure tool opens the Markups tab in the sidebar, which lists every m
 
 ## Saving
 
-Measurements save as standard PDF measurements, so other PDF apps show them with the same readings, and measurements from other apps open in Clumsy ready to adjust.
+Measurements save as standard PDF measurements, so other PDF apps show them with the same readings, and measurements from other apps open in Clumsy ready to adjust. A comment on a measurement stays when you move or change it; only the reading updates.
+
+> Polylengths that show a value on every segment, which some estimating apps make, can't be changed in Clumsy. They're still listed and totaled.

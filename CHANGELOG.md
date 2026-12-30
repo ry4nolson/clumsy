@@ -7,6 +7,30 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Print a page as a poster.** File > Print Poster (also in the right-click menu on a page) splits a page across as many sheets as you want, ready to trim and tape together. Set the size by sheets across or down, finished width or height, or scale, on any paper up to A2 or a size you type in, with your own overlap and margins. The preview shows every sheet: click one to leave it out, or print just the one that jammed. Sheets get cut marks and numbers, blank ones can be skipped, and an assembly guide shows how it all goes together. Open as PDF gives you the sheets as a file instead
+
+### Changed
+
+- **One shape at a time by touch.** On phones and tablets, drawing a shape or placing a stamp with your finger switches back to Select, so the next one-finger drag scrolls the page instead of drawing another. Tap the tool again to add one more
+- **Measure by touch.** On phones and tablets, a point lands where you lift your finger, so you can slide it into place first. While you're measuring, a bar at the bottom has Done, Undo Point, and Cancel, and tapping near the first corner closes an area. Measure a Known Length has a Cancel button too
+
+### Fixed
+
+- **Ctrl+A selects the document and nothing else.** On Windows and Linux it also highlighted the toolbar, the sidebar, and open dialogs
+- **Printing to a PDF no longer leaves a Downloads panel open.** On Windows it covered the top right corner of the window after every Save as PDF
+- **Shapes resize by touch.** On phones and tablets, the corner handles were too small for a finger, so a near miss moved the shape or drew a new one on top of it. Handles are bigger now and grab from well outside the dot, and dragging inside a selected shape moves it instead of drawing another. Tap empty space, or inside the shape, to let go of it
+- **No more stray marks from scrolling and zooming by touch.** Scrolling with the Text tool on left an empty text box behind, and pinching to zoom left stray highlights, measurement points, or fill-in marks. With the Select tool, dragging across a shape you haven't selected now scrolls the page instead of moving the shape
+- **Tool bars fit on phones.** The Align bar ran off both sides of the screen and sat under the Delete button, and deleting a shape briefly put the Highlight and Underline buttons under your finger. Choosing a Measure tool on a phone no longer opens the sidebar over the drawing, and picking a tool from the Tool Chest closes it
+- **Deleting one markup no longer deletes its whole group.** In a drawing marked up in another app, deleting one item of a group, such as one dot of a count, removed the rest of the group when you saved. Now only the one you deleted goes. If it was the group's first item, the next one takes its place and keeps the group's author, comment, and color
+- **Comments on measurements stay put.** Moving or changing a measurement replaced any comment on it with the new reading. Now the comment stays and only the reading changes. The Markups list and its exports show those comments too
+- **Moving a polylength doesn't fill it in.** Moving a polylength from another app could turn it into a solid shape that hid the drawing under it. Polylengths that show a value on every segment can't be changed in Clumsy for now, because moving one would lose those values, but they're still listed and totaled
+- **Text boxes keep their box, fill, and arrow.** Editing a file with the Text tool on could strip the border, fill, or arrow from callouts and boxed text made in other apps. Those are now left exactly as they were. Plain text boxes can still be edited
+- **Whole-inch measurements stay whole inches.** A 40'-0" length from another app could turn into 39' 11 3/4" after you moved it. Clumsy now keeps its precision, and Set Scale offers the nearest 1/2" and 1" too
+- **One damaged markup doesn't hide the rest.** A single malformed markup in a file kept Clumsy from reading any of its shapes and measurements. Now it skips that one and reads the others
+- **A text box's comment can't block saving.** Changing the comment that some text boxes showed made the next save fail. Those comments are the box's own text, so they no longer offer Edit or Remove
+
 ## [0.34.4] - 2026-12-29
 
 ### Fixed

@@ -16,6 +16,8 @@ Start a highlight drag away from any text and you get a freehand highlighter str
 
 [[T]] is the Text Note tool. Click where you want it and type. Color and size are in the button's menu. Text notes are for filling in blanks and labeling things: the words sit right on the page.
 
+> Text boxes from other apps can be edited too, unless they have a border, a fill, or an arrow. Clumsy can't redraw those yet, so it leaves them as they are.
+
 ## Drawing
 
 [[D]] is Draw. Color, thickness, and opacity are in its menu. Changing a setting applies to your next stroke, not the ones already on the page.

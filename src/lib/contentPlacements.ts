@@ -155,3 +155,16 @@ export function namesIn(content: Uint8Array): Set<string> {
   });
   return names;
 }
+
+const PAINTS = new Set(["f", "F", "f*", "S", "s", "B", "B*", "b", "b*", "sh", "Do", "ID"]);
+
+export function paintsBeyondText(content: Uint8Array) {
+  let paints = false;
+  scanContent(content, (operator) => {
+    if (PAINTS.has(operator)) {
+      paints = true;
+      return content.length;
+    }
+  });
+  return paints;
+}

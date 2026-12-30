@@ -1,10 +1,10 @@
 use std::path::Path;
 use std::sync::mpsc::Sender;
 
-use webview2_com::Microsoft::Web::WebView2::Win32::{COREWEBVIEW2_PRINT_ORIENTATION_PORTRAIT, ICoreWebView2_7, ICoreWebView2Controller, ICoreWebView2Environment, ICoreWebView2Environment6, ICoreWebView2PrintSettings};
-use webview2_com::PrintToPdfCompletedHandler;
+use webview2_com::Microsoft::Web::WebView2::Win32::{COREWEBVIEW2_PRINT_ORIENTATION_PORTRAIT, ICoreWebView2_7, ICoreWebView2_9, ICoreWebView2Controller, ICoreWebView2Environment, ICoreWebView2Environment6, ICoreWebView2PrintSettings};
+use webview2_com::{IsDefaultDownloadDialogOpenChangedEventHandler, PrintToPdfCompletedHandler};
 use windows::Win32::Globalization::GetUserDefaultGeoName;
-use windows::core::{HSTRING, Interface, Result as WindowsResult};
+use windows::core::{BOOL, HSTRING, Interface, Result as WindowsResult};
 
 use crate::print_layout::paper_for;
 
@@ -22,6 +22,20 @@ pub fn export_webview(controller: &ICoreWebView2Controller, environment: &ICoreW
     }));
     unsafe { webview.PrintToPdf(&HSTRING::from(target.as_os_str()), &settings, &done) }.map_err(|err| err.message())?;
     Ok("shown".into())
+}
+
+pub fn hide_downloads(controller: &ICoreWebView2Controller) -> WindowsResult<()> {
+    let webview: ICoreWebView2_9 = unsafe { controller.CoreWebView2() }?.cast()?;
+    let handler = IsDefaultDownloadDialogOpenChangedEventHandler::create(Box::new(|sender, _| {
+        let Some(webview) = sender else {
+            return Ok(());
+        };
+        let webview: ICoreWebView2_9 = webview.cast()?;
+        let mut open = BOOL::default();
+        unsafe { webview.IsDefaultDownloadDialogOpen(&mut open) }?;
+        if open.as_bool() { unsafe { webview.CloseDefaultDownloadDialog() } } else { Ok(()) }
+    }));
+    unsafe { webview.add_IsDefaultDownloadDialogOpenChanged(&handler, &mut 0) }
 }
 
 fn print_settings(environment: &ICoreWebView2Environment6) -> WindowsResult<ICoreWebView2PrintSettings> {

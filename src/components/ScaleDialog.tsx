@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { MM_PER_INCH, POINTS_PER_INCH, formatInches, formatLength, fullSize, lengthUnits, scalePresets, unitIsMetric, type LengthUnit, type MeasureFormat, type MeasureScale, type ScaleGroup } from "../lib/measure";
+import { MM_PER_INCH, POINTS_PER_INCH, finestFormat, formatInches, formatLength, fullSize, lengthUnits, scalePresets, unitIsMetric, type LengthUnit, type MeasureFormat, type MeasureScale, type ScaleGroup } from "../lib/measure";
 import type { PageScale } from "../lib/measurePdf";
 import {
   CALIBRATED,
@@ -9,6 +9,7 @@ import {
   changesScale,
   customScale,
   fittedFormat,
+  precisionAcross,
   precisionOptions,
   presetKey,
   scaleForKey,
@@ -32,7 +33,7 @@ const groups: ScaleGroup[] = ["Architectural", "Engineering", "Metric"];
 
 function customParts(start: PageScale) {
   const [paper, real] = start.scale.label.split(" = ");
-  return real ? [paper, real] : ['1"', formatInches(start.scale.inchesPerPoint * POINTS_PER_INCH, start.format)];
+  return real ? [paper, real] : ['1"', formatInches(start.scale.inchesPerPoint * POINTS_PER_INCH, finestFormat(start.format))];
 }
 
 const realPlaceholder = (unit: LengthUnit) => (unitIsMetric(unit) ? "7.62 m" : `25' 6"`);
@@ -77,6 +78,10 @@ export function ScaleDialog({ request, onApply, onCalibrate, onClose }: ScaleDia
   }, [request]);
 
   const format = fittedFormat(unit, precision);
+  const changeUnit = (next: LengthUnit) => {
+    setPrecision(precisionAcross(unit, next, precision));
+    setUnit(next);
+  };
   const calibration = request?.calibration;
   const scale = key === CALIBRATED ? calibration && calibratedScale(calibration.points, measured, format) : key === CUSTOM ? (started && paper === started.paper && real === started.real ? started.scale : customScale(paper, real, unit)) : scaleForKey(key);
   const targets = request ? (allPages ? Array.from({ length: request.pagesCount }, (_, page) => page) : request.pages) : [];
@@ -160,7 +165,7 @@ export function ScaleDialog({ request, onApply, onCalibrate, onClose }: ScaleDia
           <label className="label-form-name" htmlFor="scale-unit">
             Units
           </label>
-          <select id="scale-unit" className="text-input" value={unit} onChange={(event) => setUnit(event.target.value as LengthUnit)}>
+          <select id="scale-unit" className="text-input" value={unit} onChange={(event) => changeUnit(event.target.value as LengthUnit)}>
             {lengthUnits.map((value) => (
               <option key={value} value={value}>
                 {unitNames[value]}

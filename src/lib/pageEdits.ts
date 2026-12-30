@@ -6,7 +6,7 @@ import { PageEditError, reorderedPages, uniqueSorted, type PageEdit } from "./pa
 import { relabelRange } from "./pageLabels";
 import { pageRefsOf, readPageLabels, relabelPages, writePageLabels, type LabelSource } from "./pdfPageLabels";
 import { readCustomStamps } from "./customStampPdf";
-import { readMarkup, readSubjects } from "./markupPdf";
+import { readAnnotations, readSubjects } from "./markupPdf";
 import { inPageUnits } from "./measure";
 import { pageScaleOf, setPageScale } from "./measurePdf";
 import { writeAnnotationsReporting } from "./notesPdf";
@@ -21,6 +21,8 @@ import { flattenForm } from "./pdfForm";
 import { trimResources } from "./pdfResources";
 import { scanSignatures } from "./pdfSignatures";
 import { titledPdf } from "./pdfTitle";
+import { buildPoster } from "./posterPdf";
+import type { PosterOptions } from "./posterPlan";
 import { appendDss, prepareDocTimestamp, prepareSignature } from "./pdfSignWrite";
 import { collectGarbage, flattenPageTree, importPageRefs, pageLeafRefs, removePageRefs, setPageRefs, userUnitOf } from "./pdfStructure";
 
@@ -180,6 +182,13 @@ export async function flattenedPdf(bytes: Uint8Array, pages: number[] | null, pa
   return save(doc);
 }
 
+export async function posterPdf(bytes: Uint8Array, pages: number[] | null, options: PosterOptions, password?: string) {
+  const doc = await load(bytes, password);
+  flattenPageTree(doc);
+  await flattenForPrint(doc);
+  return save(await buildPoster(doc, pages, options));
+}
+
 export async function combinePdfs(files: Uint8Array[]) {
   const [first, ...rest] = files;
   const doc = await load(first, "", INSERTED_LOCKED);
@@ -228,6 +237,8 @@ export async function runPageEditJob(job: PageEditJob, onProgress?: (progress: C
       return { bytes: await decryptPdf(job.bytes, job.password) };
     case "flatten":
       return { bytes: await flattenedPdf(job.bytes, job.pages, job.password) };
+    case "poster":
+      return { bytes: await posterPdf(job.bytes, job.pages, job.options, job.password) };
     case "encrypt":
       return { bytes: await encryptPdf(job.bytes, job.password) };
     case "title":
@@ -236,7 +247,7 @@ export async function runPageEditJob(job: PageEditJob, onProgress?: (progress: C
       return writeAnnotationsReporting(job.bytes, job.notes, job.markup, job.password, job.stamps);
     case "readMarkup": {
       const doc = await load(job.bytes, job.password);
-      return { bytes: new Uint8Array(), markup: readMarkup(doc), subjects: readSubjects(doc), stamps: readCustomStamps(doc, job.known) };
+      return { bytes: new Uint8Array(), ...readAnnotations(doc), subjects: readSubjects(doc), stamps: readCustomStamps(doc, job.known) };
     }
     case "readScales": {
       const doc = await load(job.bytes, job.password);

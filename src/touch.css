@@ -426,7 +426,6 @@
   user-select: text;
 }
 
-:root.touch .pdfViewer .page .markup-layer,
 :root.touch .annotationEditorLayer.inkEditing,
 :root.touch .annotationEditorLayer :is(.freeTextEditor, .inkEditor, .stampEditor, .signatureEditor, .highlightEditor.free),
 :root.touch .sticky-note {

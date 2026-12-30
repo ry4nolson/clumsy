@@ -14,7 +14,7 @@ const KEEP_LAYERS = { keepAnnotationLayer: true, keepAnnotationEditorLayer: true
 
 type StorePageView = { reset(options: Record<string, boolean>): void; imageCoordinates: unknown; pdfPage?: { imageCoordinates: unknown } | null };
 
-export type FileMarkup = { markup: Markup[]; subjects: Record<string, string> };
+export type FileMarkup = { markup: Markup[]; measured: Markup[]; drawnTextBoxes: string[]; subjects: Record<string, string> };
 
 export type MarkupEntry = { id: string; pageIndex: number; after: Markup | null };
 
@@ -50,6 +50,8 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
   let doc: PDFDocumentProxy | null = null;
   let file: Promise<Markup[]> | null = null;
   let subjects: Record<string, string> = {};
+  let measured: Markup[] = [];
+  let drawnTextBoxes: string[] = [];
   let fileByPage = new Map<number, Markup[]>();
   let hiddenIds = new Set<string>();
   let scales: Promise<Array<PageScale | null>> | null = null;
@@ -74,10 +76,10 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     }
     file ??= hooks
       .readFile(owner)
-      .catch(() => ({ markup: [], subjects: {} }))
-      .then(({ markup: list, subjects: found }) => {
+      .catch(() => ({ markup: [], measured: [], drawnTextBoxes: [], subjects: {} }))
+      .then(({ markup: list, ...found }) => {
         if (doc === owner) {
-          subjects = found;
+          ({ subjects, measured, drawnTextBoxes } = found);
           fileByPage = groupByPage(list);
           known = null;
           syncHidden();
@@ -111,6 +113,8 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     doc = viewer.pdfDocument ?? null;
     file = null;
     subjects = {};
+    measured = [];
+    drawnTextBoxes = [];
     scales = null;
     scaleList = [];
     unitList = [];
@@ -119,7 +123,7 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     known = null;
     hiddenIds = new Set();
     if (doc) {
-      claimStamps(doc, () => loadFile().then((list) => new Set(list.filter((markup) => markup.kind === "stamp" || markup.kind === "measure-angle" || markup.kind === "measure-volume").map((markup) => markup.id))));
+      claimStamps(doc, () => loadFile().then((list) => new Set([...list.filter((markup) => markup.kind === "stamp" || markup.kind === "measure-angle" || markup.kind === "measure-volume").map((markup) => markup.id), ...drawnTextBoxes])));
     }
   };
 
@@ -206,7 +210,7 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     loadFile,
     async listAll() {
       const list = await loadFile();
-      return { markup: all(), fileIds: new Set(list.map((markup) => markup.id)), subjects };
+      return { markup: all(), fileIds: new Set(list.map((markup) => markup.id)), measured, drawnTextBoxes, subjects };
     },
     loaded: () => !!file,
     loadScales,

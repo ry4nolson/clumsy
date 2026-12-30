@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { SET_SCALE_EVENT, defaultFormat, fullSize } from "../src/lib/measure";
+import { defaultFormat, fullSize } from "../src/lib/measure";
 import type { MarkupStore } from "../src/lib/markupStore";
-import { createScaleQuestion } from "../src/lib/scaleQuestion";
+import { SET_SCALE_EVENT, createScaleQuestion } from "../src/lib/scaleQuestion";
 
 function setup(scales: Array<object | null>, answer: boolean) {
   let ready = false;

@@ -1,0 +1,110 @@
+.markup-reach {
+  fill: transparent;
+  stroke: transparent;
+  pointer-events: none;
+}
+
+.markup-reach .open {
+  fill: none;
+}
+
+.markup-select .markup-reach {
+  pointer-events: all;
+}
+
+.markup-select .markup-reach .open {
+  pointer-events: stroke;
+}
+
+:root.touch .swatches {
+  gap: 12px;
+}
+
+:root.touch .swatch {
+  width: 28px;
+  height: 28px;
+}
+
+:root.touch .tool-menu-check {
+  min-height: 40px;
+}
+
+:root.touch .tool-menu-check input {
+  width: 20px;
+  height: 20px;
+}
+
+:root.touch .segmented button {
+  height: 40px;
+  font-size: 14px;
+}
+
+:root.touch .arrange-bar {
+  bottom: 96px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 20px;
+}
+
+:root.touch .arrange-bar .icon-button {
+  flex-shrink: 0;
+}
+
+:root.touch .editor-undo-bar {
+  width: max-content;
+  max-width: calc(100% - 16px);
+}
+
+:root.touch .editor-undo-bar:has(~ .selection-bar) {
+  bottom: 96px;
+}
+
+:root.touch .pdfViewer .page .markup-layer {
+  touch-action: pan-x pan-y;
+}
+
+:root.touch .calibrating .pdfViewer .page {
+  touch-action: none;
+}
+
+:root.touch .calibration-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 8px 8px 16px;
+  border-radius: 20px;
+  white-space: normal;
+  pointer-events: auto;
+}
+
+:root.touch .calibration-hint button {
+  height: 40px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 20px;
+  background: var(--active);
+  color: var(--bone);
+  font-size: 14px;
+}
+
+:root.touch .markup-drawing .pdfViewer .page .markup-layer,
+:root.touch .markup-reach {
+  touch-action: none;
+}
+
+:root.touch .annotationEditorLayer :is(.freeTextEditor, .stampEditor, .signatureEditor).selectedEditor::after {
+  position: absolute;
+  inset: -12px;
+  z-index: -1;
+  content: "";
+}
+
+:root.touch .annotationEditorLayer .resizers > .resizer::after {
+  position: absolute;
+  inset: -14px;
+  content: "";
+}

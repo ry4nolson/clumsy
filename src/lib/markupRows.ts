@@ -92,8 +92,8 @@ export function rowFromMarkup(markup: Markup, pageLabels: string[] | null, extra
   };
 }
 
-export function rowFromAnnotation(entry: AnnotationEntry, pageLabels: string[] | null, status: ReviewStatus | null): MarkupRow {
-  const type = annotationTypeNames[entry.annotationType] ?? "Markup";
+export function rowFromAnnotation(entry: AnnotationEntry, pageLabels: string[] | null, status: ReviewStatus | null, measurement?: Markup): MarkupRow {
+  const type = measurement ? typeOfMarkup(measurement) : (annotationTypeNames[entry.annotationType] ?? "Markup");
   return {
     id: entry.id,
     pageIndex: entry.pageIndex,
@@ -105,7 +105,7 @@ export function rowFromAnnotation(entry: AnnotationEntry, pageLabels: string[] |
     color: entry.color ? hexColor(entry.color) : null,
     comment: entry.comment,
     status,
-    measure: null,
+    measure: measurement ? measurementRow(measurement, pageLabels) : null,
     rect: entry.rect,
     source: entry.source,
     target: entry.target,

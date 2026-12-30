@@ -4,6 +4,7 @@ import { CompressDialog } from "./components/CompressDialog";
 import { OverlayDialog } from "./components/OverlayDialog";
 import { OcrDialog } from "./components/OcrDialog";
 import { ExportImagesDialog } from "./components/ExportImagesDialog";
+import { PosterDialog } from "./components/PosterDialog";
 import { PrintProgressDialog } from "./components/PrintProgressDialog";
 import { PresenterView } from "./components/PresenterView";
 import { SlideshowStart } from "./components/SlideshowStart";
@@ -55,7 +56,7 @@ import { useMarkupControls } from "./hooks/useMarkupControls";
 import { useToolbarTools } from "./hooks/useToolbarTools";
 import { useViewControls } from "./hooks/useViewControls";
 import { useWorkspace } from "./hooks/useWorkspace";
-import { hasCaret, moveCaretToEdge } from "./lib/caret";
+import { hasCaret, moveCaretToEdge, selectContents } from "./lib/caret";
 import { commandById, documentAvailable, isTypingTarget, shortcutFor, themeOfCommand, type CommandId } from "./lib/commands";
 import { openDocumentWindow, requestRestart } from "./lib/documentWindows";
 import { sidebarFits } from "./lib/drawer";
@@ -455,6 +456,12 @@ export default function App() {
     } else if (!typing && hasDocument && activeSnapshot?.tool !== "select") {
       activeHandle()?.viewer.setTool("select");
     }
+  }, () => {
+    if (hasMarkdown) {
+      activeMarkdown()?.selectAll();
+    } else {
+      selectContents(activeHandle()?.viewer.containerRef.current);
+    }
   });
 
   const openTabMenu = useTabMenu(workspaceApi, { onCommand: (id) => runCommandRef.current(id), onCompare: comparison.compareTabs, onPluginCommand: (id, tabId) => void plugins.run(id, tabId) });
@@ -573,6 +580,7 @@ export default function App() {
       <CompressDialog {...compress.dialog} />
       <OverlayDialog {...overlay.dialog} />
       <OcrDialog {...ocr.dialog} />
+      <PosterDialog {...printing.posterDialog} />
       <PrintProgressDialog {...printing.progressDialog} />
       <SlideshowStart {...slideshow.start} />
       {slideshow.presenter && <PresenterView {...slideshow.presenter} />}

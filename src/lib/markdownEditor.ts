@@ -29,6 +29,7 @@ export type MarkdownEditor = {
   redo: () => boolean;
   toEdge: (top: boolean) => void;
   focus: () => void;
+  selectAll: () => void;
   hasFocus: () => boolean;
   measure: () => void;
   destroy: () => void;
@@ -217,6 +218,10 @@ export function createMarkdownEditor(parent: HTMLElement, text: string, onChange
       view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: top ? "start" : "end" }) });
     },
     focus: () => view.contentDOM.focus({ preventScroll: true }),
+    selectAll() {
+      view.contentDOM.focus({ preventScroll: true });
+      view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
+    },
     hasFocus: () => view.contentDOM.contains(document.activeElement),
     measure: () => view.requestMeasure(),
     destroy() {

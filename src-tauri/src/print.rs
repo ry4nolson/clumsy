@@ -203,7 +203,16 @@ pub fn init() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 
 #[cfg(not(target_os = "android"))]
 pub fn init() -> tauri::plugin::TauriPlugin<tauri::Wry> {
-    tauri::plugin::Builder::new("print").build()
+    tauri::plugin::Builder::new("print")
+        .on_webview_ready(|webview| {
+            #[cfg(windows)]
+            let _ = webview.with_webview(|platform| {
+                let _ = windows::hide_downloads(&platform.controller());
+            });
+            #[cfg(not(windows))]
+            let _ = webview;
+        })
+        .build()
 }
 
 pub mod export;

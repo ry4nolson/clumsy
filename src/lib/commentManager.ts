@@ -61,7 +61,7 @@ const savesComment = ({ elementBeforePopup }: CommentEditor) => {
     return true;
   }
   const section = elementBeforePopup.localName === "section" ? elementBeforePopup : elementBeforePopup.previousElementSibling;
-  return !!section?.matches(":is(.highlightAnnotation, .freeTextAnnotation, .inkAnnotation, .stampAnnotation)");
+  return !!section?.matches(":is(.highlightAnnotation, .inkAnnotation, .stampAnnotation)");
 };
 
 export function createCommentManager(eventBus: EventBus, linkService: PDFLinkService, { set, selected, undoBar, edited }: CommentHost) {
