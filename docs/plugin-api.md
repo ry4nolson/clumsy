@@ -2,7 +2,7 @@
 
 A plugin adds commands to Clumsy. It is a small JavaScript file that runs in a sandbox and can reach only what this page lists. The plan behind it is `docs/plugin-plan.md`; this page is the reference for plugin API version 1 as it ships today.
 
-Plugins work on macOS, Windows, and Linux. They are off on Android and iOS.
+Plugins work on macOS, Windows, and Linux. They are off on Android.
 
 ## Start with the sample
 
@@ -315,4 +315,4 @@ If a plugin keeps Clumsy from starting, start it with plugins off: hold Shift wh
 
 ## What isn't here yet
 
-Other ways to sign in (a single-use token handed over by a page on the service's site, a pasted API key), sidebar panels, keyboard shortcuts from a manifest, and plugins on Android and iOS.
+Other ways to sign in (a single-use token handed over by a page on the service's site, a pasted API key), sidebar panels, keyboard shortcuts from a manifest, and plugins on Android.

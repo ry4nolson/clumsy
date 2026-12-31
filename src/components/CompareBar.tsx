@@ -3,10 +3,10 @@ import type { CompareView } from "../hooks/useComparison";
 import { describeWords, summarizeChanges } from "../lib/changeSummary";
 import { shortcutFor, type CommandId } from "../lib/commands";
 import type { Side } from "../lib/comparison";
-import { usesMacKeys } from "../lib/platform";
+import { isMac } from "../lib/platform";
 
 const withShortcut = (label: string, id: CommandId) => {
-  const shortcut = shortcutFor(id, usesMacKeys);
+  const shortcut = shortcutFor(id, isMac);
   return shortcut ? `${label} (${shortcut})` : label;
 };
 

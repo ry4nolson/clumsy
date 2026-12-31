@@ -1,6 +1,6 @@
 A plugin adds commands to Clumsy that talk to something outside it: a company's document system, a signing service, a tracker. Clumsy itself still does nothing on the network on your behalf. A plugin can, but only to the addresses it names up front, and only after you've said yes.
 
-Plugins work on Mac, Windows, and Linux. They aren't available on Android, iPhone, or iPad.
+Plugins work on Mac, Windows, and Linux. They aren't available on Android.
 
 ## Install one
 
