@@ -24,6 +24,7 @@ import { assetsUrl, passwordOf } from "../lib/pdfjs";
 import { oneAtATime, saveKeepingModified } from "../lib/print";
 import { PatternFindController } from "../lib/patternFindController";
 import { defaultViewModes, type ScrollModeName, type SpreadModeName, type ViewModes } from "../lib/viewModes";
+import { useViewerBusy } from "./useViewerBusy";
 import { useViewerControls } from "./useViewerControls";
 import { useViewerFind } from "./useViewerFind";
 import { useViewerForm } from "./useViewerForm";
@@ -64,6 +65,8 @@ export type EditingAction = "undo" | "redo" | "highlightSelection" | "commentSel
 export type ViewStart = { view?: ViewState; modes?: Partial<ViewModes>; destination?: unknown[] | null };
 
 let warnedAboutEditorHost = false;
+
+const isEditingMode = (viewer: PDFViewer) => (viewer.annotationEditorMode as unknown as number) > AnnotationEditorType.NONE;
 
 export type AttachmentOpener = (data: Uint8Array, filename: string) => void;
 
@@ -204,7 +207,7 @@ export function usePdfViewer() {
         paintDiff(source.id - 1);
         source.div.dispatchEvent(new CustomEvent(PAGE_RENDERED, { bubbles: true }));
         if (source.canvas && viewer.pdfDocument) {
-          publishPageCanvas(viewer.pdfDocument, source.id - 1, source.canvas, viewer.pagesRotation);
+          publishPageCanvas(viewer.pdfDocument, source.id - 1, source.canvas, viewer.pagesRotation, isEditingMode(viewer) ? "editing" : "page");
         }
       }
     });
@@ -270,6 +273,7 @@ export function usePdfViewer() {
     };
   }, [stops]);
 
+  const busy = useViewerBusy(partsRef, containerRef);
   const { findStatus, find, findMatches, closeFind, resetFind } = useViewerFind(partsRef);
   const tools = useViewerTools(partsRef);
   const { resetTools, setTool } = tools;
@@ -449,6 +453,7 @@ export function usePdfViewer() {
 
   return {
     containerRef,
+    busy,
     pdfDocument,
     pageNumber,
     pagesCount,

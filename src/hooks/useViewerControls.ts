@@ -1,6 +1,7 @@
 import { useCallback, type RefObject } from "react";
 import { AnnotationEditorType } from "pdfjs-dist";
 import { RenderingStates, type PDFLinkService, type PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
+import { forgetPreviews } from "../lib/pageCanvases";
 import { restoreImages, type RenderedPageView } from "../lib/imageRestore";
 
 type ControlParts = { viewer: PDFViewer; linkService: PDFLinkService };
@@ -58,6 +59,7 @@ export function useViewerControls(partsRef: RefObject<ControlParts | null>, rest
         view.destroy();
       }
     }
+    forgetPreviews(viewer.pdfDocument);
   }, [partsRef]);
 
   const renderPages = useCallback(() => {

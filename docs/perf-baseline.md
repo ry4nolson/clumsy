@@ -20,6 +20,8 @@ NODE_ENV=production pnpm build   # see "Local builds ship development React" bel
 | `scanned-300.pdf` | 300 pages, one 2550×3300 grayscale JPEG each, 164 MB |
 | `form-550.pdf` | 25 pages, 575 fields (text, required, checkboxes, radios, dropdowns) |
 | `annotations-5000.pdf` | 20 pages × 250 highlights with contents |
+| `drawings-55.pdf` | 55 sheets at 36×24 in, 60,000 lines each |
+| `takeoff-335.pdf` | One such sheet with 335 square annotations |
 | `tagged-20.pdf` | Structure tree with `P` and `Figure` + `/Alt` per page, ParentTree |
 | `encrypted-*.pdf` | User password `clumsy`; owner-only with restricted permissions |
 | `markdown-2mb.md` | 2 MB with headings, code, tables, task lists, local images |
@@ -234,3 +236,22 @@ Measured in Chromium (headless, isolated context, 1× display) on a 4-core Linux
 
 - **Bulk edits.** Each changed markup was put into storage on its own, and each of those re-read every markup in the file once per selected markup, then repainted the page. `MarkupStore` now writes a command's entries together, repaints each page once, and looks markup up by id and page. Sticky notes deleted together do the same.
 - **Page turns.** `Thumbnail` was memoized but got new click handlers on every render, so every thumbnail in every open tab re-rendered on each page turn, and again when scrolling started and stopped. Handlers now keep their identity, and one `IntersectionObserver` replaces one per thumbnail.
+
+## Dense drawing sets (2026-12-31)
+
+Measured in Chromium (headless, 1440×900 at 2×) on a 4-core Linux container with production builds, one run each. "Prepared" counts `GetOperatorList` messages to the pdf.js worker. Memory is the renderer process's resident size.
+
+| | v0.36.0 | After | v0.36.0, no thumbnails or map |
+|---|---|---|---|
+| drawings-55: first sheet finished | 5.7–5.9 s | 0.8–0.9 s | 1.1 s |
+| drawings-55: peak memory, first 20–25 s | 5.6 GB | 1.8 GB | 0.8 GB |
+| drawings-55: scroll past 18 sheets in 2 s, then until the sheets in view finish | 13.4 s | 3.9 s | not run |
+| drawings-55: sheets prepared during that | 85 times for 28 sheets, one 5 times | 21 times for 21 sheets | not run |
+| takeoff-335: first sheet finished | 1.5 s | 0.8 s | 1.0 s |
+| takeoff-335: times prepared | 2 | 1 | 1 |
+
+- **Competing work.** Every thumbnail near view started rendering at once, and the map alongside them, before the first sheet was done. They now share one queue that waits until the viewer has nothing left to draw.
+- **Memory.** Each thumbnail's and map page's effect kept its finished `RenderTask`, which holds the page's operator list and paths. Letting go of it took the queue version from 2.8 GB with 21 sheets drawn to 1.3 GB with 34.
+- **Pages with markup** are copied from the viewer now. Before, any annotation at all meant drawing the page again.
+- **Still slow:** a sheet has to be drawn before it shows, so a fast scroll still passes blank pages, and the map fills in one sheet at a time.
+- **Not measured:** WebKit, where the lag was reported.

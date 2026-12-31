@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Big drawing sets open faster and use far less memory.** The page thumbnails and Document Map were being drawn at the same time as the sheet you were waiting for. Now the sheet on screen goes first, and the thumbnails and map fill in once it's done, reusing it instead of drawing it again
+
 ## [0.36.0] - 2026-12-31
 
 ### Added

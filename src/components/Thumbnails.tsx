@@ -2,11 +2,10 @@ import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent, typ
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { usePreviewImages } from "../hooks/usePreviewImages";
 import { slotAt } from "../lib/dropTarget";
-import { previewRender, type PreviewLayers } from "../lib/imageRestore";
-import { copyRenderedPage, publishPageCanvas, trackPageRender } from "../lib/pageCanvases";
+import type { PreviewLayers } from "../lib/imageRestore";
+import { focusPreviews, PREVIEW_WIDTH, requestPreview } from "../lib/pagePreviews";
 import type { SelectModifiers } from "../lib/pageSelection";
 
-const THUMB_WIDTH = 120;
 const DRAG_THRESHOLD = 5;
 const AUTOSCROLL_EDGE = 40;
 
@@ -60,40 +59,22 @@ const Thumbnail = memo(function Thumbnail({
     if (!visible || paused || !canvas || drawn.current) {
       return;
     }
-    let cancelled = false;
-    let renderTask: ReturnType<Awaited<ReturnType<PDFDocumentProxy["getPage"]>>["render"]> | null = null;
-    pdfDocument.getPage(pageNumber).then(async (page) => {
-      if (cancelled) {
-        return;
-      }
-      show(null);
-      const base = page.getViewport({ scale: 1 });
-      const width = THUMB_WIDTH * window.devicePixelRatio;
-      let annotated = false;
-      if (!(await copyRenderedPage(pdfDocument, page, 0, canvas, width, () => cancelled))) {
-        if (cancelled) {
-          return;
-        }
-        renderTask = previewRender(page, canvas, page.getViewport({ scale: width / base.width }), layers);
-        trackPageRender(pdfDocument, pageNumber - 1, renderTask.promise);
-        try {
-          await renderTask.promise;
-        } finally {
-          page.cleanup();
-        }
-        annotated = true;
-      }
-      canvas.parentElement!.style.aspectRatio = `${base.width} / ${base.height}`;
-      drawn.current = !cancelled;
-      if (!cancelled) {
-        publishPageCanvas(pdfDocument, pageNumber - 1, canvas, 0, annotated);
+    return requestPreview({
+      pdfDocument,
+      layers,
+      index: pageNumber - 1,
+      rotation: 0,
+      canvas,
+      width: PREVIEW_WIDTH,
+      priority: 0,
+      onStart: () => show(null),
+      onDrawn: (page) => {
+        const base = page.getViewport({ scale: 1 });
+        canvas.parentElement!.style.aspectRatio = `${base.width} / ${base.height}`;
+        drawn.current = true;
         show({ page, canvas, rotation: base.rotation });
-      }
-    }).catch(() => {});
-    return () => {
-      cancelled = true;
-      renderTask?.cancel();
-    };
+      },
+    });
   }, [visible, paused, pdfDocument, pageNumber, show, layers]);
 
   useEffect(() => {
@@ -201,6 +182,7 @@ export function Thumbnails({ pdfDocument, layers, paused, restoreImages, current
   const suppressClick = useRef(false);
   const visible = useVisiblePages(containerRef, pdfDocument.numPages);
   const selected = new Set(selection);
+  focusPreviews(pdfDocument, currentPage - 1);
 
   useEffect(() => {
     let cancelled = false;
