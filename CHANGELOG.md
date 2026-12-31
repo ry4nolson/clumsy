@@ -11,6 +11,10 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 - **iPhone and iPad, again.** So, about last night. We said some things. We said we were seeing other platforms, and we meant it for almost a whole day. The iPhone and iPad version is back in TestFlight with everything it had before, and this time it answers Apple's encryption questions up front instead of getting stopped at the door. Is this healthy? No. Android, Mac, Windows, and Linux have been told and would rather not discuss it
 
+### Fixed
+
+- **Printing a Markdown file no longer shows blank previews when large documents are open in other tabs.** On a Mac, the print panel could stay blank for a small file while a long Markdown file full of links and a long PDF were open in the same window. The preview now appears about as fast as it does with nothing else open
+
 ## [0.35.1] - 2026-12-31
 
 ### Removed

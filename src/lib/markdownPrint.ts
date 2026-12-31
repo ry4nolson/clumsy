@@ -5,6 +5,21 @@ function settleImages(root: HTMLElement, waitMs: number) {
   return Promise.race([Promise.all(images), new Promise((resolve) => setTimeout(resolve, waitMs))]);
 }
 
+type Link = Pick<Element, "getAttribute" | "setAttribute">;
+
+export function parkAnchors(links: Iterable<Link>) {
+  const parked = [...links].map((link) => ({ link, href: link.getAttribute("href") ?? "" }));
+  parked.forEach(({ link }) => link.setAttribute("href", "#"));
+  return () =>
+    parked.forEach(({ link, href }) => {
+      if (link.getAttribute("href") === "#") {
+        link.setAttribute("href", href);
+      }
+    });
+}
+
+const anchorsOutside = (root: HTMLElement) => [...document.querySelectorAll('a[href^="#"]')].filter((link) => !root.contains(link));
+
 export const PAGE_MARGINS = "@page { margin: 0.5in; }";
 
 export async function printArticle<T>(article: HTMLElement, print: () => Promise<T>, waitMs = IMAGE_WAIT_MS, pageRule = "") {
@@ -20,10 +35,13 @@ export async function printArticle<T>(article: HTMLElement, print: () => Promise
   const page = document.documentElement.style;
   page.setProperty("--app-width", `${window.innerWidth}px`);
   page.setProperty("--app-height", `${window.innerHeight}px`);
+  let restoreAnchors = () => {};
   try {
     await settleImages(root, waitMs);
+    restoreAnchors = parkAnchors(anchorsOutside(root));
     return await print();
   } finally {
+    restoreAnchors();
     root.remove();
     page.removeProperty("--app-width");
     page.removeProperty("--app-height");
