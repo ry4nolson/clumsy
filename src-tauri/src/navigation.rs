@@ -23,7 +23,7 @@ fn allows(url: &Url, loaded: bool, dev: bool) -> bool {
 #[derive(Clone, Default)]
 pub struct Loaded(Arc<Mutex<HashSet<String>>>);
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub fn reload_after_crash(webview: &tauri::Webview<Wry>) {
     use tauri::Manager;
     webview.state::<Loaded>().0.lock().unwrap().remove(webview.label());
