@@ -6,7 +6,7 @@ import { idOfRef, readAnnotations, readMarkup, readSubjects } from "../src/lib/m
 import { assembleRows, type AnnotationRecord } from "../src/lib/markupSources";
 import { commentIn, contentsWith, readsAsValue } from "../src/lib/measureComment";
 import { pageScaleOf, viewportsOf } from "../src/lib/measurePdf";
-import { rowTotals } from "../src/lib/markupRows";
+import { groupRows, rowTotals, summaryCsv } from "../src/lib/markupRows";
 import { writeAnnotations } from "../src/lib/notesPdf";
 import type { StickyNote } from "../src/lib/notes";
 import { onlyAnnotations } from "../src/lib/textBoxOverlay";
@@ -209,7 +209,7 @@ describe("comments on measurements", () => {
 
 async function rowsOf(bytes: Uint8Array) {
   const file = await PDFDocument.load(bytes);
-  const { markup, measured } = readAnnotations(file);
+  const { markup, measured, own } = readAnnotations(file);
   const annotations = (await (await openPdf(bytes)).getPage(1).then((page) => page.getAnnotations())).map((record) => ({ ...record, pageIndex: 0 })) as AnnotationRecord[];
   return assembleRows({
     annotations,
@@ -217,6 +217,7 @@ async function rowsOf(bytes: Uint8Array) {
     clumsy: markup,
     clumsyFileIds: new Set(markup.map(({ id }) => id)),
     measured,
+    own,
     noteChanges: [],
     editors: [],
     pageLabels: null,
@@ -267,6 +268,67 @@ describe("polylengths from other apps", () => {
       ["Path", "Conduit", "Homerun", `20' 0"`, "annotation"],
     ]);
     expect(rowTotals(rows)).toEqual([{ label: "Total length", count: 2, value: `25' 0"` }]);
+  });
+});
+
+describe("measurements Clumsy can't edit", () => {
+  const total = (value: string, count: number) => [{ label: "Total length", count, value }];
+
+  it("are totaled whether they're locked, read-only, or leadered", async () => {
+    const { bytes } = await pdfWith(() => [length(100), length(200, { F: 4 | 128 }), length(300, { F: 4 | 64 }), length(400, { LL: -10, LLE: 2 }), length(500, { F: 2 }), length(600, { F: 32 })]);
+    expect(await read(bytes)).toHaveLength(1);
+    const rows = await rowsOf(bytes);
+    expect(rows.map((row) => [row.type, row.measure?.value, row.target])).toEqual([
+      ["Length", `5' 0"`, "markup"],
+      ["Length", `5' 0"`, "annotation"],
+      ["Length", `5' 0"`, "annotation"],
+      ["Length", `5' 0"`, "annotation"],
+    ]);
+    expect(rowTotals(rows)).toEqual(total(`20' 0"`, 4));
+  });
+
+  it("are totaled in a group, with their own comment, author, and color", async () => {
+    const { bytes, refs } = await pdfWith((_, [lead]) => [
+      rectangle({ T: text("Ann"), Contents: text("Room 101"), Subj: text("Box") }),
+      length(300, { IRT: lead, RT: "Group", T: text("Bobby"), Contents: text(`Verify\r5'-0"`), C: [0, 1, 0], LL: 10 }),
+      length(400, { IRT: lead, RT: "Group" }),
+      rectangle({ IRT: lead, RT: "Group", C: undefined }),
+      length(500, { IRT: lead }),
+      { Subtype: "Text", Rect: [0, 0, 20, 20], IRT: lead, Contents: text("A reply") },
+    ]);
+    expect((await read(bytes)).map(({ id }) => id)).toEqual([idOfRef(refs[0])]);
+    const rows = await rowsOf(bytes);
+    expect(rows.map((row) => [row.type, row.subject, row.author, row.comment, row.color])).toEqual([
+      ["Rectangle", "Box", "Ann", "Room 101", "#0000ff"],
+      ["Length", "Length", "Bobby", "Verify", "#00ff00"],
+      ["Length", "Length", "Ann", "", "#ff0000"],
+      ["Rectangle", "Rectangle", "Ann", "", null],
+    ]);
+    expect(rowTotals(rows)).toEqual(total(`10' 0"`, 2));
+  });
+});
+
+describe("counts from other apps", () => {
+  const dot = (x: number, fields: Fields = {}) => ({ Subtype: "Polygon", IT: "PolygonCount", Rect: [x, 0, x + 10, 10], Vertices: [x, 0, x + 10, 0, x, 10], C: [1, 0, 0], Subj: text("Type A"), Contents: text("Type A\r22"), RC: text("<body><p>Type A 22</p></body>"), ...fields });
+
+  it("list every dot under its subject and never add up the written totals", async () => {
+    const { bytes } = await pdfWith((_, [lead, , , other]) => [
+      dot(0, { NumCounts: 22 }),
+      dot(20, { IRT: lead, RT: "Group", C: [0, 0, 1] }),
+      dot(40, { IRT: lead, RT: "Group", Subj: undefined }),
+      rectangle({ Subj: text("Box") }),
+      dot(60, { IRT: other, RT: "Group", Subj: undefined, Contents: text("Check height\r3") }),
+    ]);
+    const rows = await rowsOf(bytes);
+    const dots = rows.filter((row) => row.type === "Count");
+    expect(dots.map((row) => [row.subject, row.comment, row.color, row.measure])).toEqual([
+      ["Type A", "", "#ff0000", null],
+      ["Type A", "", "#0000ff", null],
+      ["Type A", "", "#ff0000", null],
+      ["Count", "Check height", "#ff0000", null],
+    ]);
+    expect(groupRows(rows, "subject").map((group) => [group.label, group.rows.length])).toEqual([["Box", 1], ["Count", 1], ["Type A", 3]]);
+    expect(summaryCsv(rows)).toContain("Type A,Count,3,");
   });
 });
 

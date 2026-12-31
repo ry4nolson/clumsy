@@ -1,5 +1,6 @@
 import { PDFDateString, type PDFDocumentProxy } from "pdfjs-dist";
 import type { PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
+import type { OwnDetails } from "./annotationDetails";
 import { readAuthorName } from "./authorName";
 import type { UndoableCommand } from "./commentManager";
 import type { Markup } from "./markup";
@@ -8,7 +9,7 @@ import { assembleRows, type AnnotationRecord, type EditorRecord } from "./markup
 import { NOTE_KEY_PREFIX, notesIn, pdfDate, type StickyNote } from "./notes";
 import { stateReplyNote } from "./reviewState";
 
-type ListLayer = { listAll(): Promise<{ markup: Markup[]; fileIds: Set<string>; measured: Markup[]; subjects: Record<string, string> }>; removal(ids: string[]): UndoableCommand | null; show(id: string): void };
+type ListLayer = { listAll(): Promise<{ markup: Markup[]; fileIds: Set<string>; measured: Markup[]; own: Record<string, OwnDetails>; subjects: Record<string, string> }>; removal(ids: string[]): UndoableCommand | null; show(id: string): void };
 
 type ListDeps = {
   markup: () => ListLayer | null;
@@ -132,6 +133,7 @@ export function createMarkupList(viewer: PDFViewer, deps: ListDeps) {
       clumsy: clumsy.markup,
       clumsyFileIds: clumsy.fileIds,
       measured: clumsy.measured,
+      own: clumsy.own,
       noteChanges: notesIn(storage),
       editors: editorsIn(storage),
       pageLabels,

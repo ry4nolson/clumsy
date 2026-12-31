@@ -1,6 +1,6 @@
 import { PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFString, type PDFContext, type PDFObject } from "@cantoo/pdf-lib";
 import { contentsWith } from "./measureComment";
-import { POINTS_PER_INCH, areaPlaces, decimalPrecisions, defaultFormat, finestFormat, formatInches, fractionPrecisions, isFractional, volumeUnits, type LengthUnit, type MeasureFormat, type MeasureKind, type MeasureScale, type VolumeSettings, type VolumeUnit } from "./measure";
+import { POINTS_PER_INCH, areaPlaces, decimalPrecisions, defaultFormat, finestFormat, formatInches, fractionPrecisions, fullSize, isFractional, scalePresets, volumeUnits, type LengthUnit, type MeasureFormat, type MeasureKind, type MeasureScale, type VolumeSettings, type VolumeUnit } from "./measure";
 
 export type FormatDisplay = "D" | "F" | "R" | "T";
 export type NumberFormat = { unit: string; factor: number; display: FormatDisplay; denominator: number };
@@ -101,7 +101,7 @@ export function measureDict(context: PDFContext, scale: MeasureScale, format: Me
 
 const textOf = (value: PDFObject | undefined) => (value instanceof PDFString || value instanceof PDFHexString ? value.decodeText() : null);
 
-function numbersOf(array: PDFArray | undefined) {
+export function numbersOf(array: PDFArray | undefined) {
   const values = array?.asArray().map((_, index) => array.lookupMaybe(index, PDFNumber)?.asNumber());
   return values && !values.some((value) => value === undefined) ? (values as number[]) : null;
 }
@@ -136,11 +136,23 @@ export function scaleFromMeasure(measure: PDFDict | undefined): MeasureScale | n
   const label = textOf(measure.lookup(name("R")))?.trim();
   const first = formatsOf(measure, "X")?.[0];
   const perUnit = first && inchesPer[first.unit.trim().toLowerCase()];
-  if (!label || !first || !perUnit || !(first.factor > 0) || !Number.isFinite(first.factor)) {
+  if (!first || !perUnit || !(first.factor > 0) || !Number.isFinite(first.factor)) {
     return null;
   }
-  return { label, inchesPerPoint: first.factor * perUnit };
+  const inchesPerPoint = first.factor * perUnit;
+  return { label: label || builtLabel(inchesPerPoint, formatFromMeasure(measure) ?? defaultFormat), inchesPerPoint };
 }
+
+const LABEL_TOLERANCE = 5e-4;
+
+const isAbout = (inchesPerPoint: number, scale: MeasureScale) => Math.abs(inchesPerPoint / scale.inchesPerPoint - 1) < LABEL_TOLERANCE;
+
+const perPaperInch = (inchesPerPoint: number, format: MeasureFormat) => `1" = ${formatInches(inchesPerPoint * POINTS_PER_INCH, finestFormat(format))}`;
+
+const builtLabel = (inchesPerPoint: number, format: MeasureFormat) =>
+  [fullSize, ...scalePresets].find((scale) => isAbout(inchesPerPoint, scale))?.label ?? perPaperInch(inchesPerPoint, format);
+
+const isUnlabeledFullSize = (measure: PDFDict | undefined, scale: MeasureScale | null) => !!scale && isAbout(scale.inchesPerPoint, fullSize) && !textOf(measure?.lookup(name("R")))?.trim();
 
 export function rescaleMeasure(context: PDFContext, holder: PDFDict, factor: number) {
   const measure = holder.lookupMaybe(name("Measure"), PDFDict);
@@ -161,7 +173,7 @@ export function rescaleMeasure(context: PDFContext, holder: PDFDict, factor: num
   const scale = scaleFromMeasure(copy);
   const format = formatFromMeasure(copy);
   if (scale && format) {
-    copy.set(name("R"), textString(`1" = ${formatInches(scale.inchesPerPoint * POINTS_PER_INCH, finestFormat(format))}`));
+    copy.set(name("R"), textString(perPaperInch(scale.inchesPerPoint, format)));
   }
   holder.set(name("Measure"), copy);
 }
@@ -200,7 +212,8 @@ function viewportOf(dict: PDFObject | undefined): Viewport | null {
     return null;
   }
   const measure = dict.lookupMaybe(name("Measure"), PDFDict);
-  const scale = scaleFromMeasure(measure);
+  const read = scaleFromMeasure(measure);
+  const scale = isUnlabeledFullSize(measure, read) ? null : read;
   return { box: normalized(box), name: textOf(dict.lookup(name("Name"))), scale, format: scale && formatFromMeasure(measure) };
 }
 

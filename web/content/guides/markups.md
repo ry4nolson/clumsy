@@ -18,7 +18,11 @@ That's a takeoff. Pick a symbol from Stamps, click once on every fixture, and th
 
 A stamp's subject is its name, like "Duplex Receptacle". Other markup uses its kind ("Rectangle", "Highlight") unless it has a subject of its own. Markup made with a saved tool from the [tool chest](/guides/tool-chest) takes the tool's name, so "Type A fixture" and "Type B fixture" count separately even when they're the same stamp. Subjects that differ only in capitals or spaces count as one.
 
-Markups made in other apps keep their subjects, so counts from another estimating tool's count markups show here too. Deleting one item of a group made in another app leaves the rest of the group alone.
+Markups made in other apps keep their subjects, so counts from another estimating tool's count markups show here too: every mark is counted, under its own subject. The number written on a count markup is ignored, since it can be out of date.
+
+Grouped and locked measurements, and lengths with leader lines, are in the totals. Clumsy can't change those, so their rows show a small lock.
+
+Deleting one item of a group made in another app leaves the rest of the group alone.
 
 ## Filter and sort
 

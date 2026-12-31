@@ -12,6 +12,7 @@ const sources = (overrides: Partial<RowSources>): RowSources => ({
   clumsy: [],
   clumsyFileIds: new Set(),
   measured: [],
+  own: {},
   noteChanges: [],
   editors: [],
   pageLabels: null,

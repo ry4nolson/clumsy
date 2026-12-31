@@ -1,3 +1,4 @@
+import type { OwnDetails } from "./annotationDetails";
 import type { CompressProgress, CompressSettings } from "./compressPlan";
 import type { CustomStamp } from "./customStamps";
 import type { FileStamp } from "./customStampPdf";
@@ -40,6 +41,7 @@ export type PageEditResult = {
   role?: PasswordRole | null;
   markup?: Markup[];
   measured?: Markup[];
+  own?: Record<string, OwnDetails>;
   drawnTextBoxes?: string[];
   subjects?: Record<string, string>;
   stamps?: FileStamp[];

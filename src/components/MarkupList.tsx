@@ -1,3 +1,4 @@
+import { Lock } from "lucide-react";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { useMarkupRows } from "../hooks/useMarkupRows";
 import { AUTHOR_NAME_KEY } from "../lib/authorName";
@@ -152,6 +153,11 @@ export function MarkupList({ list, version, visible, pageLabels, currentPage, pa
                 {(item.row.measure || item.row.status || item.row.subject !== item.row.type) && (
                   <span className="markup-facts">
                     {item.row.measure && <span className="measurement-value">{item.row.measure.value}</span>}
+                    {item.row.measure && item.row.target === "annotation" && (
+                      <span className="markup-lock" role="img" aria-label="Counted, but can't be changed in Clumsy" title="Counted, but can't be changed in Clumsy">
+                        <Lock size={11} aria-hidden />
+                      </span>
+                    )}
                     {item.row.subject !== item.row.type && <span className="markup-type">{item.row.type}</span>}
                     {item.row.status && item.row.status !== "None" && <span className={`markup-status ${item.row.status.toLowerCase()}`}>{item.row.status}</span>}
                   </span>
