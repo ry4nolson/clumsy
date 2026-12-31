@@ -27,6 +27,23 @@ describe("tokenizePages", () => {
     expect(world.rects[0].x).toBeCloseTo(30 / 100);
   });
 
+  it("places words by the widths of their characters", () => {
+    const charWidth = (char: string) => (char === "i" ? 1 : 3);
+    const [narrow, wide] = tokenizePages([{ ...page(item("iii mm", 0, 190)), charWidth }]);
+    expect(narrow.rects[0].width).toBeCloseTo((30 * 3) / 12 / 100);
+    expect(wide.rects[0].x).toBeCloseTo((30 * 6) / 12 / 100);
+    expect(wide.rects[0].x + wide.rects[0].width).toBeCloseTo(30 / 100);
+  });
+
+  it("measures characters outside the basic plane once and copes with zero widths", () => {
+    const seen: string[] = [];
+    const [, word] = tokenizePages([{ ...page(item("😀 a", 0, 190)), charWidth: (char) => (seen.push(char), 1) }]);
+    expect(seen).toEqual(["😀", " ", "a"]);
+    expect(word.rects[0].x).toBeCloseTo((20 * 2) / 3 / 100);
+    const [flat] = tokenizePages([{ ...page(item("ab", 0, 190)), charWidth: () => 0 }]);
+    expect(flat.rects[0].width).toBeCloseTo(10 / 100);
+  });
+
   it("joins items that continue a word and separates items with a gap", () => {
     expect(texts([page(item("Hel", 0, 190), item("lo", 15, 190), item("there", 30, 190))])).toEqual(["Hello", "there"]);
   });

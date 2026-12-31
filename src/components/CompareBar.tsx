@@ -1,14 +1,8 @@
 import { ArrowLeftRight, ChevronDown, ChevronUp, FileDown, Link, Unlink, X } from "lucide-react";
 import type { CompareView } from "../hooks/useComparison";
 import { describeWords, summarizeChanges } from "../lib/changeSummary";
-import { shortcutFor, type CommandId } from "../lib/commands";
 import type { Side } from "../lib/comparison";
-import { usesMacKeys } from "../lib/platform";
-
-const withShortcut = (label: string, id: CommandId) => {
-  const shortcut = shortcutFor(id, usesMacKeys);
-  return shortcut ? `${label} (${shortcut})` : label;
-};
+import { withShortcut } from "../lib/shortcutTitle";
 
 export type CompareBarView = {
   side: Side;

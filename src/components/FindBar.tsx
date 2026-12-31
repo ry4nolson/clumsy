@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CaseSensitive, ChevronDown, ChevronUp, Regex, WholeWord, X } from "lucide-react";
 import type { FindQuery, FindStatus, FindType } from "../hooks/usePdfViewer";
 import { escapeFindPattern, isInvalidFindPattern } from "../lib/findPattern";
+import { withShortcut } from "../lib/shortcutTitle";
 
 type FindBarProps = {
   status: FindStatus;
@@ -69,10 +70,10 @@ export function FindBar({ status, focusToken, seed, onFind, onClose }: FindBarPr
       <span className="findbar-count" aria-live="polite">
         {summary}
       </span>
-      <button type="button" className="icon-button" onClick={() => step(true)} title="Previous match (⇧⌘G)">
+      <button type="button" className="icon-button" onClick={() => step(true)} title={withShortcut("Previous match", "findPrevious")}>
         <ChevronUp size={16} />
       </button>
-      <button type="button" className="icon-button" onClick={() => step(false)} title="Next match (⌘G)">
+      <button type="button" className="icon-button" onClick={() => step(false)} title={withShortcut("Next match", "findNext")}>
         <ChevronDown size={16} />
       </button>
       <button

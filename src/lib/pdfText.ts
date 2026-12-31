@@ -1,4 +1,5 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { charWidthIn } from "./charWidths";
 import { tokenizePages, type PageText, type Token } from "./diffTokens";
 
 export type DocumentText = { tokens: Token[]; pages: number };
@@ -11,7 +12,7 @@ async function readText(pdfDocument: PDFDocumentProxy, onPage: (page: number) =>
     const page = await pdfDocument.getPage(number);
     const content = await page.getTextContent();
     const { transform, width, height } = page.getViewport({ scale: 1 });
-    pages.push({ items: content.items.flatMap((item) => ("str" in item ? [item] : [])), viewport: { transform, width, height } });
+    pages.push({ items: content.items.flatMap((item) => ("str" in item ? [item] : [])), viewport: { transform, width, height }, charWidth: charWidthIn(content.styles) });
     onPage(number);
   }
   return { tokens: tokenizePages(pages), pages: pdfDocument.numPages };
@@ -30,7 +31,7 @@ export function findPageText(pdfDocument: PDFDocumentProxy, index: number) {
     text = pdfDocument.getPage(index + 1).then(async (page) => {
       const content = await page.getTextContent({ disableNormalization: true });
       const { transform, width, height } = page.getViewport({ scale: 1 });
-      return { items: content.items.flatMap((item) => ("str" in item ? [item] : [])), viewport: { transform, width, height } };
+      return { items: content.items.flatMap((item) => ("str" in item ? [item] : [])), viewport: { transform, width, height }, charWidth: charWidthIn(content.styles) };
     });
     pages.set(index, text);
     text.catch(() => pages.delete(index));
