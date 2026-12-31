@@ -72,7 +72,7 @@ function hasPredictor(dict: PDFDict) {
 }
 
 // pdf-lib ignores predictors and the short /F and /DP keys, and would hand back scrambled bytes without an error.
-function decoded(stream: PDFStream) {
+export function readStream(stream: PDFStream) {
   const { dict } = stream;
   if (!(stream instanceof PDFRawStream) || dict.has(key("F")) || dict.has(key("DP")) || hasPredictor(dict)) {
     throw new Error("This stream can't be read.");
@@ -92,7 +92,7 @@ function join(parts: Uint8Array[], gap: number) {
 
 function namesUsed({ streams, joined }: Content) {
   try {
-    const parts = streams.map(decoded);
+    const parts = streams.map(readStream);
     // Readers disagree on whether a name can run from one content stream into the next.
     const texts = joined && parts.length > 1 ? [join(parts, 1), join(parts, 0)] : parts;
     return new Set(texts.flatMap((text) => [...namesIn(text)]).map(key));
