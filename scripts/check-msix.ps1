@@ -26,14 +26,15 @@ Start-Process "shell:AppsFolder\$($installed.PackageFamilyName)!Clumsy" -Argumen
 
 $recent = Join-Path $env:LOCALAPPDATA "Packages\$($installed.PackageFamilyName)\LocalCache\Roaming\com.ry4nolson.clumsy\recent-files.json"
 $deadline = (Get-Date).AddSeconds(60)
+$opened = $false
 while ((Get-Date) -lt $deadline) {
-  if ((Test-Path $recent) -and (Get-Content $recent -Raw).Contains('clumsy-msix-check.md')) { break }
+  if ((Test-Path $recent) -and "$(Get-Content $recent -Raw)".Contains('clumsy-msix-check.md')) { $opened = $true; break }
   Start-Sleep -Seconds 2
 }
 $process = Get-Process clumsy -ErrorAction SilentlyContinue
 if (-not $process) { throw 'Clumsy is not running' }
 if ($process[0].Path -notlike '*\WindowsApps\*') { throw "Clumsy ran from $($process[0].Path)" }
-if (-not (Test-Path $recent)) { throw 'Clumsy did not open the file' }
+if (-not $opened) { throw 'Clumsy did not open the file' }
 Write-Host "Opened a file from $($process[0].Path)"
 $process | Stop-Process
 Remove-AppxPackage $installed.PackageFullName

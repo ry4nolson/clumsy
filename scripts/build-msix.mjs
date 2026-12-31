@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 
 const SDK_BIN = "C:\\Program Files (x86)\\Windows Kits\\10\\bin";
 
-const LOGOS = ["StoreLogo.png", "Square44x44Logo.png", "Square71x71Logo.png", "Square150x150Logo.png", "Square310x310Logo.png"];
+const LOGOS = ["StoreLogo.png", "Square44x44Logo.png", "Square71x71Logo.png", "Square150x150Logo.png"];
 
 // The Store refuses a major version of 0 and keeps the fourth number for itself.
 export function msixVersion(version) {
