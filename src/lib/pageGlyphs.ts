@@ -25,6 +25,8 @@ async function fontsOf(page: PDFPageProxy, fnArray: number[], argsArray: unknown
   fnArray.forEach((fn, index) => {
     if (fn === OPS.setFont) {
       names.add(argsArray[index][0] as string);
+    } else if (fn === OPS.setGState) {
+      (argsArray[index][0] as Array<[string, [string]]>).filter(([name]) => name === "Font").forEach(([, [name]]) => names.add(name));
     }
   });
   return new Map(await Promise.all([...names].map(async (name) => [name, await objectNamed(page, name)] as const)));

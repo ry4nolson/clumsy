@@ -7,6 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Redact, with a black box or a blur.** Tools > Redact takes out what's under the box, then draws the box: text, the invisible text on a recognized scan, the pixels in a picture, lines, comments, links, and form fields. The blur is random noise, not a smudge of the real words, so there's nothing in it to recover. Clumsy checks the result before you get it and tells you where else the same words still show up
+- **Find what to redact.** Box every copy of a name in one go, or every email address, phone number, Social Security number, or card number. Look the boxes over, then redact them together. Right-click selected text for Redact Selected Text
+
 ## [0.36.0] - 2026-12-31
 
 ### Added
