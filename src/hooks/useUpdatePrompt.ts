@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isMainWindow } from "../lib/documentWindows";
-import { isDesktop, isMobile, openExternal } from "../lib/platform";
+import { isDesktop, isMobile, openExternal, updatesFromStore } from "../lib/platform";
 import { usePersistentState } from "../lib/preferences";
 import {
   UPDATE_CHECK_INTERVAL_MS,
@@ -64,6 +64,9 @@ export function useUpdatePrompt() {
       busy = true;
       writeLastCheckAt(now);
       try {
+        if (await updatesFromStore()) {
+          return;
+        }
         const status = await checkForUpdates();
         if (status.state === "error") {
           writeLastCheckAt(now - UPDATE_CHECK_INTERVAL_MS + UPDATE_RETRY_MS);

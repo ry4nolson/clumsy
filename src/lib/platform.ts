@@ -332,6 +332,10 @@ export const canSetDefaultApp = isDesktop && (isMac || isLinux);
 
 export const canInstallUpdates = isDesktop && isMac;
 
+export async function updatesFromStore(): Promise<boolean> {
+  return isDesktop && device === "windows" ? invoke<boolean>("updates_from_store") : false;
+}
+
 export { isTimestampFailure } from "./signatureEnvelope";
 
 export async function verifySignatures(bytes: Uint8Array, items: VerifyItem[], dss: DssData | null): Promise<SignatureVerdict[]> {

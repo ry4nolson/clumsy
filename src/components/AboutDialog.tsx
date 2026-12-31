@@ -18,7 +18,7 @@ import { parseChangelog } from "../lib/changelog";
 import type { DefaultAppStatus } from "../lib/defaultApp";
 import { promptForDefaultApp } from "../lib/defaultAppPrompt";
 import { deviceLabels } from "../lib/device";
-import { canInstallUpdates, device, getDefaultAppStatus, isMobile, openExternal } from "../lib/platform";
+import { canInstallUpdates, device, getDefaultAppStatus, isMobile, openExternal, updatesFromStore } from "../lib/platform";
 import type { UpdateInstall } from "../hooks/useUpdateInstall";
 import { appVersion, isInstalling, repoUrl, useUpdateCheck } from "../lib/updates";
 import { ChangelogList } from "./ChangelogList";
@@ -69,7 +69,12 @@ export function AboutDialog({ request, updateInstall, onRestart, onClose }: Abou
   const { status, check } = useUpdateCheck();
   const { install, start: installUpdate, dismissFailure } = updateInstall;
   const [defaultApp, setDefaultApp] = useState<DefaultAppStatus | null>(null);
+  const [fromStore, setFromStore] = useState(false);
   const onOpenUrl = openExternal;
+
+  useEffect(() => {
+    updatesFromStore().then(setFromStore);
+  }, []);
 
   const refreshDefaultApp = useCallback(() => {
     getDefaultAppStatus().then(setDefaultApp);
@@ -238,7 +243,8 @@ export function AboutDialog({ request, updateInstall, onRestart, onClose }: Abou
                   <span>{status.message}</span>
                 </>
               )}
-              {!isMobile && status.state !== "checking" && !isInstalling(install) && install.state !== "installed" && (
+              {fromStore && <span>Updates come from the Microsoft Store</span>}
+              {!isMobile && !fromStore && status.state !== "checking" && !isInstalling(install) && install.state !== "installed" && (
                 <button
                   type="button"
                   className="link-button"

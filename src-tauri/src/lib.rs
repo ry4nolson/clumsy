@@ -550,6 +550,7 @@ pub fn run() {
             session::restored_windows,
             session::take_restored_window,
             updates::install_update,
+            updates::updates_from_store,
             signatures::verify_signatures,
             signatures::list_signing_identities,
             signatures::sign_pdf,

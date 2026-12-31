@@ -116,6 +116,20 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Build the Microsoft Store package
+        run: node scripts/build-msix.mjs dist-msix/Clumsy.msix
+
+      - name: Install the Store package and open a file with it
+        run: ./scripts/check-msix.ps1 dist-msix/Clumsy.msix
+
+      - name: Upload the Store package and its test certificate
+        uses: actions/upload-artifact@v4
+        with:
+          name: Clumsy-windows-msix
+          path: dist-msix
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --lib
 
