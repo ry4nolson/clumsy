@@ -1,6 +1,6 @@
 import type { Protection } from "./protection";
 
-export type Version = { bytes: Uint8Array; page: number; count: number; protection?: Protection; inPlace?: (page: number) => boolean };
+export type Version = { bytes: Uint8Array; page: number; count: number; protection?: Protection; inPlace?: (page: number) => boolean; redacted?: boolean };
 
 export const HISTORY_LIMIT = 20;
 export const HISTORY_BYTES = 256 * 1024 * 1024;
@@ -17,6 +17,8 @@ export function trimHistory(versions: Version[], limit = HISTORY_LIMIT, budget =
   }
   return kept;
 }
+
+export const beforeRedaction = (undo: Version[]) => undo.slice(0, undo.findLastIndex(({ redacted }) => redacted) + 1);
 
 export type History = { undo: Version[]; redo: Version[] };
 

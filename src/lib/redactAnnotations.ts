@@ -6,7 +6,7 @@ import { pruneIdTree, pruneStructTree } from "./pdfStructTree";
 import { redactContent, startingAt } from "./redactContent";
 import { overlaps, type Box } from "./redactGeometry";
 import type { ImageTools } from "./redactImages";
-import { OwnResources, boxOf, matrixOf } from "./redactResources";
+import { NewStreams, OwnResources, boxOf, matrixOf } from "./redactResources";
 
 const key = PDFName.of;
 const MAX_FIELD_DEPTH = 32;
@@ -30,7 +30,7 @@ async function showsUnder(doc: PDFDocument, annotation: PDFDict, boxes: Box[], t
   const resources = new OwnResources(doc, null);
   const name = resources.add("XObject", ref);
   try {
-    const removal = { boxes, tools, tally: { glyphs: 0, pictures: 0, shapes: 0 }, marked: new Set<number>(), replaced: new Set<PDFRef>() };
+    const removal = { boxes, tools, tally: { glyphs: 0, pictures: 0, shapes: 0 }, marked: new Set<number>(), replaced: new Set<PDFRef>(), streams: new NewStreams(doc), wiped: new Map<string, PDFRef>() };
     return (await redactContent(doc, new TextEncoder().encode(`${name} Do`), resources, startingAt(matrix), removal)).touched;
   } catch {
     return true;

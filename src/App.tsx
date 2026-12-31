@@ -122,7 +122,7 @@ export default function App() {
   const { moveTabToWindow, tearOffTab } = useTabTransfer(workspaceApi, pageEdits.settled);
   useRestartSession(workspaceApi, pageEdits.settled);
   useExternalChanges(workspaceApi);
-  const save = useSaveDocument(workspaceApi, pageEdits.settled);
+  const save = useSaveDocument(workspaceApi, pageEdits.settled, pageEdits.unredactedVersions);
   const imageExport = useImageExport(workspaceApi, pageEdits.settled);
   const compress = useCompress(workspaceApi, pageEdits);
   const overlay = useOverlay(workspaceApi, pageEdits);

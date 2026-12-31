@@ -523,6 +523,9 @@ describe("redaction", () => {
   it("builds the operator list pageGlyphs walks", () => {
     expectIn(display, /^  showText\(opIdx, glyphs\) \{/m);
     expectIn(display, /^  setTextMatrix\(opIdx, matrix\) \{/m);
+    expectIn(display, /^  setTextRenderingMode\(opIdx, mode\) \{/m);
+    expectIn(display, /^  paintImageXObject\(opIdx, objId\) \{/m);
+    expectIn(display, /^  paintInlineImageXObject\(opIdx, imgData\) \{/m);
     expectIn(display, /setFont\(opIdx, fontRefName, size\) \{[^}]*const fontObj = this\.commonObjs\.get\(fontRefName\)/);
     for (const field of ["fontMatrix", "vertical"]) {
       expectIn(display, new RegExp(`font\\.${field}\\b`));

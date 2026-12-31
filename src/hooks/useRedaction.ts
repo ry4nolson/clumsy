@@ -7,6 +7,7 @@ import { pageLabelOf } from "../lib/pageLabels";
 import { showError } from "../lib/platform";
 import { findToRedact } from "../lib/redactFind";
 import { contains } from "../lib/redactGeometry";
+import { fittedToScan, type FoundBox } from "../lib/redactInk";
 import { attachRedactLayer, type PendingMark } from "../lib/redactLayer";
 import type { RedactLook, RedactMark } from "../lib/redactPlan";
 import { askForPicture } from "../lib/redactPrompts";
@@ -111,13 +112,16 @@ export function useRedaction(viewer: PdfViewerApi, tabId: string, edits: Redacti
     start();
     const found: RedactMark[] = [];
     for (const [page, quads] of selected) {
-      const glyphs = await pageGlyphs(await doc.getPage(page + 1));
+      const proxy = await doc.getPage(page + 1);
+      const glyphs = await pageGlyphs(proxy);
+      const chosen: FoundBox[] = [];
       for (let at = 0; at < quads.length; at += 8) {
         const [left, bottom, right, top] = quadsBox(quads.slice(at, at + 8));
         const box = { left, bottom, right, top };
         const exact = glyphBoxesIn(glyphs, box);
-        found.push(...(exact.length ? exact : [box]).map((own) => ({ page, box: own })));
+        chosen.push(...(exact.length ? exact : [{ box, scan: 0 }]));
       }
+      found.push(...(await fittedToScan(proxy, chosen)).map((own) => ({ page, box: own })));
     }
     if (latest.current.pdfDocument === doc) {
       add(found);
@@ -175,7 +179,7 @@ export function useRedaction(viewer: PdfViewerApi, tabId: string, edits: Redacti
       if (latest.current.pdfDocument !== doc) {
         throw new Error(CHANGED);
       }
-      if (await edits.replaceCaptured(tabId, captured, outcome.bytes, SIGNATURE_ACTION)) {
+      if (await edits.replaceCaptured(tabId, captured, outcome.bytes, SIGNATURE_ACTION, true)) {
         setMarks([]);
         setOpen(false);
         setSummary(redactSummary(outcome, nameOf));

@@ -1,6 +1,7 @@
 import { escapeFindPattern } from "./findPattern";
 import type { PageGlyph } from "./pageGlyphs";
 import { grown, polygonTouches, type Box } from "./redactGeometry";
+import type { FoundBox } from "./redactInk";
 import { findInText, type TextMatch } from "./textFind";
 
 export type RedactPattern = "email" | "phone" | "ssn" | "card";
@@ -51,29 +52,44 @@ export function glyphText(glyphs: PageGlyph[]) {
   return { text, owners };
 }
 
-function lineBoxes(glyphs: PageGlyph[]): Box[] {
-  const boxes: Box[] = [];
-  for (const { box, text } of glyphs) {
+function lineBoxes(glyphs: PageGlyph[]): FoundBox[] {
+  const found: FoundBox[] = [];
+  for (const { box, text, scan } of glyphs) {
     if (!text.trim()) {
       continue;
     }
-    const last = boxes.at(-1);
+    const last = found.at(-1)?.box;
     const [width, height] = [box.right - box.left, box.top - box.bottom];
     const joined = last && { left: Math.min(last.left, box.left), bottom: Math.min(last.bottom, box.bottom), right: Math.max(last.right, box.right), top: Math.max(last.top, box.top) };
     const straight = joined && last && (joined.top - joined.bottom < Math.max(height, last.top - last.bottom) * 1.3 || joined.right - joined.left < Math.max(width, last.right - last.left) * 1.3);
     const near = joined && last && joined.right - joined.left < last.right - last.left + width + height * 3 && joined.top - joined.bottom < last.top - last.bottom + height + Math.max(width, height) * 3;
     if (joined && straight && near) {
-      boxes[boxes.length - 1] = joined;
+      found[found.length - 1] = { box: joined, scan: Math.max(found[found.length - 1].scan, scan) };
     } else {
-      boxes.push(box);
+      found.push({ box, scan });
     }
   }
-  return boxes;
+  return found;
 }
 
-export function glyphMatches(glyphs: PageGlyph[], query: RedactQuery): Box[] {
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
+const inWord = (char: string | undefined) => !!char && /[\p{L}\p{M}\p{N}]/u.test(char) && !UNSPACED.test(char);
+
+function wholeScannedWords(text: string, isScan: (index: number) => boolean, { start, end }: TextMatch) {
+  let [from, to] = [start, end];
+  while (from > 0 && isScan(from) && inWord(text[from]) && inWord(text[from - 1])) {
+    from -= 1;
+  }
+  while (to < text.length && isScan(to - 1) && inWord(text[to - 1]) && inWord(text[to])) {
+    to += 1;
+  }
+  return { start: from, end: to };
+}
+
+export function glyphMatches(glyphs: PageGlyph[], query: RedactQuery): FoundBox[] {
   const { text, owners } = glyphText(glyphs);
-  return matchesIn(text, query).flatMap(({ start, end }) => {
+  return matchesIn(text, query).flatMap((match) => {
+    const { start, end } = wholeScannedWords(text, (index) => glyphs[owners[index]].scan > 0, match);
     const shown = [...new Set(owners.slice(start, end))].map((index) => glyphs[index]);
     return lineBoxes(shown);
   });

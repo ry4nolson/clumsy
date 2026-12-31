@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { shareBudget, trimHistory } from "../src/lib/pageHistory";
+import { beforeRedaction, shareBudget, trimHistory } from "../src/lib/pageHistory";
 
 const version = (size: number, page = 0) => ({ bytes: new Uint8Array(size), page, count: 1 });
+
+describe("beforeRedaction", () => {
+  it("finds every version that still holds what was redacted", () => {
+    const redacted = { ...version(1, 1), redacted: true };
+    expect(beforeRedaction([version(1, 0), redacted, version(1, 2)]).map(({ page }) => page)).toEqual([0, 1]);
+    expect(beforeRedaction([version(1, 0), version(1, 2)])).toEqual([]);
+  });
+});
 
 describe("trimHistory", () => {
   it("keeps the newest versions up to the count limit", () => {

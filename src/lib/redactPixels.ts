@@ -4,11 +4,11 @@ export type Frame = { left: number; top: number; right: number; bottom: number }
 
 const CONTRAST = 24;
 const ALLOWED = 3;
-const RING = 4;
+export const RING = 4;
 const RING_SAMPLES = 24;
 const TINT_SPREAD = 60;
 
-const shadeOf = ([red, green, blue]: [number, number, number]) => red * 0.3 + green * 0.59 + blue * 0.11;
+export const shadeOf = ([red, green, blue]: [number, number, number]) => red * 0.3 + green * 0.59 + blue * 0.11;
 
 export function hasSharpEdges({ data, width, height }: Pixels, frame: Frame, inset: number) {
   const left = Math.max(0, Math.ceil(frame.left + inset));

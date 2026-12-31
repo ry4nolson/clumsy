@@ -49,7 +49,8 @@ The report lists places that still have the same words: other pages, bookmarks, 
 
 ## Good to know
 
-- A redaction can be undone with [[⌘Z]] until you close the tab. The file on disk still has the original until you save.
+- A redaction can be undone with [[⌘Z]] until you save. After that it's final, so an undo can't put the words back into a file you've already redacted. Use **Save As** if you want to keep the original.
 - The size of a box gives away roughly how long the words were. Draw it wider if that matters.
-- On a scan, cover a little past the edge of the ink.
+- On a scan, cover a little past the edge of the ink when you draw a box. Boxes from a search do that themselves, and they always take the whole word.
+- Text recognition misreads words now and then, and a search misses those. Look scans over and draw the boxes it skipped.
 - Redacting a digitally signed PDF removes the signatures. Clumsy asks first.

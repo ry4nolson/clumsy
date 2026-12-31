@@ -10,7 +10,7 @@ import { grown, type Box } from "./redactGeometry";
 import type { ImageTools } from "./redactImages";
 import { leftoverMatches } from "./redactLeftovers";
 import type { PagePicture, RedactCover, RedactMark, RedactReport } from "./redactPlan";
-import { OwnResources, amount } from "./redactResources";
+import { NewStreams, OwnResources, amount } from "./redactResources";
 
 const key = PDFName.of;
 const BLUR_CELL = 5;
@@ -80,6 +80,8 @@ export async function redactDocument(doc: PDFDocument, marks: RedactMark[], pict
   marks.forEach(({ page, box }) => boxesByPage.set(page, [...(boxesByPage.get(page) ?? []), box]));
   const tally = { glyphs: 0, pictures: 0, shapes: 0 };
   const replaced = new Set<PDFRef>();
+  const streams = new NewStreams(doc);
+  const wiped = new Map<string, PDFRef>();
   const spoken = new Map<PDFRef, Set<number> | "all">();
   const report: RedactReport = { ...tally, annotations: 0, fields: 0, unreadable: [], leftovers: [], attachments: 0, shared: false };
   for (const [index, boxes] of boxesByPage) {
@@ -92,7 +94,7 @@ export async function redactDocument(doc: PDFDocument, marks: RedactMark[], pict
     }
     const found = page.lookup(key("Resources"));
     const resources = new OwnResources(doc, found instanceof PDFDict ? found : null);
-    const removal: Removal = { boxes, tools, tally, marked: new Set(), replaced };
+    const removal: Removal = { boxes, tools, tally, marked: new Set(), replaced, streams, wiped };
     try {
       const { content, touched } = await redactContent(doc, pageContent(page), resources, startingAt(IDENTITY), removal);
       if (touched) {

@@ -3,6 +3,7 @@ import type { PageText } from "./diffTokens";
 import { pageGlyphs } from "./pageGlyphs";
 import { findPageText } from "./pdfText";
 import type { Box } from "./redactGeometry";
+import { fittedToScan } from "./redactInk";
 import type { RedactMark } from "./redactPlan";
 import { glyphMatches, matchesIn, mayMatch, type RedactQuery } from "./redactSearch";
 
@@ -38,9 +39,12 @@ export async function findToRedact(doc: PDFDocumentProxy, query: RedactQuery, si
       continue;
     }
     const proxy = await doc.getPage(page + 1);
-    const exact = glyphMatches(await pageGlyphs(proxy), query);
+    const glyphs = await pageGlyphs(proxy);
+    const exact = glyphMatches(glyphs, query);
+    const scan = glyphs.reduce((tallest, glyph) => Math.max(tallest, glyph.scan), 0);
+    const found = exact.length ? exact : itemBoxes(text, query).map((box) => ({ box, scan: Math.min(scan, box.top - box.bottom, box.right - box.left) }));
+    marks.push(...(await fittedToScan(proxy, found)).map((box) => ({ page, box })));
     proxy.cleanup();
-    marks.push(...(exact.length ? exact : itemBoxes(text, query)).map((box) => ({ page, box })));
   }
   return marks;
 }

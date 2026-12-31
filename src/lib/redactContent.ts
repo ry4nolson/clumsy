@@ -23,12 +23,12 @@ import {
 } from "./redactGeometry";
 import { unitArea, wipeImage, type ImageTools } from "./redactImages";
 import { checkPattern, checkShading, pathText } from "./redactPaint";
-import { OwnResources, amount, boxOf, inlineImageStream, matrixOf, withEdits, withoutSpokenText, type Edit } from "./redactResources";
+import { NewStreams, OwnResources, amount, boxOf, inlineImageStream, matrixOf, withEdits, withoutSpokenText, type Edit } from "./redactResources";
 import { cutText } from "./redactText";
 
 export type RemovalTally = { glyphs: number; pictures: number; shapes: number };
 
-export type Removal = { boxes: Box[]; tools: ImageTools; tally: RemovalTally; marked: Set<number>; replaced: Set<PDFRef> };
+export type Removal = { boxes: Box[]; tools: ImageTools; tally: RemovalTally; marked: Set<number>; replaced: Set<PDFRef>; streams: NewStreams; wiped: Map<string, PDFRef> };
 
 type Paint = { pattern: string | null };
 
@@ -206,13 +206,19 @@ export async function redactContent(doc: PDFDocument, content: Uint8Array, resou
       return;
     }
     const areas = boxes.map((box) => unitArea(boxPoints(box), toUnit)).filter((area) => area.length > 2);
-    let image: PDFRawStream;
-    try {
-      image = await wipeImage(doc, stream, areas, tools);
-    } catch (error) {
-      throw error instanceof UnreadableError ? error : new UnreadableError("a picture Clumsy can't read");
+    const name = ref instanceof PDFRef ? `${ref.tag} ${JSON.stringify(areas)}` : null;
+    let image = name === null ? undefined : removal.wiped.get(name);
+    if (!image) {
+      try {
+        image = removal.streams.register(await wipeImage(doc, stream, areas, tools));
+      } catch (error) {
+        throw error instanceof UnreadableError ? error : new UnreadableError("a picture Clumsy can't read");
+      }
+      if (name !== null) {
+        removal.wiped.set(name, image);
+      }
     }
-    replace(operation, `${resources.add("XObject", doc.context.register(image))} Do`);
+    replace(operation, `${resources.add("XObject", image)} Do`);
   };
 
   const redactForm = async (form: PDFStream, ref: PDFObject | undefined, ctm: Matrix) => {
@@ -240,7 +246,7 @@ export async function redactContent(doc: PDFDocument, content: Uint8Array, resou
     }
     dict.set(key("Filter"), key("FlateDecode"));
     dict.set(key("Resources"), inside.dict);
-    return doc.context.register(PDFRawStream.of(dict, packed.getContents()));
+    return removal.streams.register(PDFRawStream.of(dict, packed.getContents()));
   };
 
   const useGraphicsState = async (operation: Operation, name: string) => {

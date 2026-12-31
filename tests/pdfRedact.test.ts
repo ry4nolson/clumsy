@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { PDFArray, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, decodePDFRawStream } from "@cantoo/pdf-lib";
 import { addTextLayers } from "../src/lib/ocrPdf";
 import { coverDocument } from "../src/lib/pdfRedact";
-import { CCITT, JPEG, JPX, box, bytesOf, everythingIn, latin, pageWith, redacted, textOn } from "./redactFixtures";
+import { redactDocument } from "../src/lib/pdfRedact";
+import type { ImageTools } from "../src/lib/redactImages";
+import { CCITT, GRAY_JPEG, JPEG, JPX, box, bytesOf, everythingIn, latin, pageWith, redacted, textOn, tools } from "./redactFixtures";
 
 const key = PDFName.of;
 
@@ -143,6 +145,34 @@ describe("pictures", () => {
     }
     expect(pixel(samples, 4, 16)[0]).toBeGreaterThan(180);
     expect(pixel(samples, 4, 16)[1]).toBeLessThan(40);
+  });
+
+  it("keeps a gray JPEG compressed", async () => {
+    const seen: number[][] = [];
+    const encode: ImageTools["encode"] = async (source) => {
+      const { rgba, width } = source as Extract<typeof source, { kind: "pixels" }>;
+      seen.push([...rgba.subarray((16 * width + 48) * 4, (16 * width + 48) * 4 + 4)], [...rgba.subarray((16 * width + 4) * 4, (16 * width + 4) * 4 + 3)]);
+      return bytesOf(JPEG);
+    };
+    const source = await pageWith(draw, image({ ColorSpace: "DeviceGray", Filter: "DCTDecode" }, bytesOf(GRAY_JPEG)));
+    await redactDocument(source, [{ page: 0, box: darkSquare }], [], [], { ...tools, encode });
+    const [picture] = imagesIn(source);
+    expect(seen[0]).toEqual([255, 255, 255, 255]);
+    expect(Math.abs(seen[1][0] - 230)).toBeLessThan(6);
+    expect(new Set(seen[1]).size).toBe(1);
+    expect(picture.dict.get(key("Filter"))).toBe(key("DCTDecode"));
+    expect(picture.dict.get(key("ColorSpace"))).toBe(key("DeviceRGB"));
+  });
+
+  it("makes one copy of a picture that every page draws under the same box", async () => {
+    const source = await pageWith(draw, image({ ColorSpace: "DeviceRGB", Filter: "DCTDecode" }, bytesOf(JPEG)));
+    const second = source.addPage([400, 400]);
+    second.node.set(key("Resources"), source.getPage(0).node.get(key("Resources"))!);
+    second.node.set(key("Contents"), source.getPage(0).node.get(key("Contents"))!);
+    const marks = [0, 1].map((page) => ({ page, box: darkSquare }));
+    expect((await redactDocument(source, marks, [], [], tools)).pictures).toBe(2);
+    expect(imagesIn(source)).toHaveLength(1);
+    expect([...samplesOf(imagesIn(source)[0]).subarray((16 * 64 + 48) * 3, (16 * 64 + 48) * 3 + 3)]).toEqual([255, 255, 255]);
   });
 
   it("wipes a one-bit fax scan", async () => {

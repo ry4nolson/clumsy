@@ -11,7 +11,7 @@ Written 2026-12-31. Built in one go: drawing boxes, search with presets, black b
 
 ## How it runs
 
-1. The user collects boxes: dragging, Redact Selected Text, a text search, or a preset (email, phone, Social Security, card numbers with a checksum). Boxes are kept in page space and aren't annotations, so nothing about them reaches a save. Saving with boxes waiting asks first.
+1. The user collects boxes: dragging, Redact Selected Text, a text search, or a preset (email, phone, Social Security, card numbers with a checksum). On a recognized scan the text layer only roughly matches the ink, so boxes from a search, a preset, or a selection grow until they reach a clear gap around the ink, and a search takes the whole word. Boxes are kept in page space and aren't annotations, so nothing about them reaches a save. Saving with boxes waiting asks first.
 2. `runRedaction` (`src/lib/redactRun.ts`) notes the words under the boxes, then sends the document to the page-edit worker's `redact` job.
 3. The job rewrites the content under each box: glyphs are dropped from text operators with the gap kept, so nothing after them moves (OCR text layers included); paths are cut; pictures are decoded, wiped, and encoded again; form XObjects and patterns get their own copy per use; comments, links, and form fields that touch a box go. `/Alt` and `/ActualText` on affected content go too. Then `/Info`, XMP, page thumbnails, and other apps' private data are stripped from the whole file, and unreachable objects are dropped by the full rewrite.
 4. Content the job can't take apart (a font it can't measure, a color mesh, an unknown picture format) stops that page. The app asks, renders the page without annotations at 200 dpi, paints the boxes white in the pixels, and the job replaces the page's content with that picture.
@@ -24,11 +24,13 @@ Written 2026-12-31. Built in one go: drawing boxes, search with presets, black b
 - The width of a box says something about how long the text was.
 - An embedded font keeps the shapes of letters used only under a box, though not where or in what order.
 - A JPEG scan keeps faint compression noise right outside a box. Cover a little past the ink.
-- Undo has to work, so the original stays in memory until the tab closes. The file on disk changes on Save.
-- Search only sees page text. Comments and form values are covered by the leftover report. Scans need Recognize Text first.
+- Undo works until the redacted document is saved, so the original stays in memory until then. Saving drops it, along with every older version, so Undo and another Save can't put the content back into the redacted file.
+- Search only sees page text. Comments and form values are covered by the leftover report. Scans need Recognize Text first, and a word it misread isn't found.
 - A page turned into a picture loses its text, links, and fields.
 - A picture used in several places is only wiped where a box covers it; the report says so.
 
 ## Not checked yet
 
-Only made-up files, in Chromium. Still to try in a built app: WebKit's rendering in the check, native prompts, a real scan with an OCR layer, and a large drawing set.
+A real scan, and in a built app the presets, Redact Selected Text, undo, and search boxes that follow the ink on a scan. A built Mac app has run drawn boxes and text search on made-up files, both looks, and a 55-sheet set.
+
+A made-up set of 55 large sheets (36 MB, the same title block picture on each, one box per sheet) went from a 5.9 GB peak to 1.5 GB in Chromium, and its redacted copy from 47 MB to 36 MB. WebKit counts memory its own way, so the Mac app needs its own measurement.

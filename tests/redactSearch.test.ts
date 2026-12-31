@@ -46,7 +46,7 @@ describe("glyphs on a page", () => {
 
   it("boxes a match across two lines and takes exactly that text out", async () => {
     const source = await pageWith("BT /F1 12 Tf 13 TL 20 300 Td (Will i am iil Jane) Tj (Doe WWW ill i) ' (Other line) ' ET");
-    const boxes = glyphMatches(await glyphsOf(source), { kind: "text", text: "jane  doe" });
+    const boxes = glyphMatches(await glyphsOf(source), { kind: "text", text: "jane  doe" }).map((found) => found.box);
     expect(boxes).toHaveLength(2);
     const { bytes, report } = await redacted(source, boxes);
     expect(report.glyphs).toBe(7);
@@ -58,7 +58,7 @@ describe("glyphs on a page", () => {
     const source = await pageWith("0.5 0 0 0.5 10 10 cm /Fm Do", (doc) => ({
       XObject: { Fm: doc.context.register(doc.context.stream("BT /F1 20 Tf 0 1 -1 0 300 100 Tm 3 Tc 80 Tz (keep SECRET keep) Tj ET", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 800, 800], Matrix: [1, 0, 0, 1, 5, 5] })) },
     }));
-    const boxes = glyphMatches(await glyphsOf(source), { kind: "text", text: "secret" });
+    const boxes = glyphMatches(await glyphsOf(source), { kind: "text", text: "secret" }).map((found) => found.box);
     expect(boxes).toHaveLength(1);
     const { report, bytes } = await redacted(source, boxes);
     expect(report.glyphs).toBe(6);

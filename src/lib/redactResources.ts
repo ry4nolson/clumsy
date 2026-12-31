@@ -1,4 +1,4 @@
-import { PDFBool, PDFDict, PDFDocument, PDFName, PDFNull, PDFNumber, PDFObject, PDFRawStream } from "@cantoo/pdf-lib";
+import { PDFBool, PDFDict, PDFDocument, PDFName, PDFNull, PDFNumber, PDFObject, PDFRawStream, PDFRef } from "@cantoo/pdf-lib";
 import { IDENTITY, type Matrix } from "./contentPlacements";
 import type { InlineImage, Operand, Operation } from "./contentTokens";
 import { UnreadableError, numbersIn } from "./redactFonts";
@@ -66,6 +66,27 @@ export class OwnResources {
   private category(name: string) {
     const entries = this.dict.lookup(key(name));
     return entries instanceof PDFDict ? entries : undefined;
+  }
+}
+
+const checksum = (bytes: Uint8Array) => bytes.reduce((sum, byte) => (Math.imul(sum, 31) + byte) | 0, 17);
+
+export class NewStreams {
+  private readonly known = new Map<string, Array<{ ref: PDFRef; contents: Uint8Array }>>();
+
+  constructor(private readonly doc: PDFDocument) {}
+
+  register(stream: PDFRawStream) {
+    const { contents } = stream;
+    const name = `${stream.dict} ${contents.length} ${checksum(contents)}`;
+    const alike = this.known.get(name) ?? [];
+    const same = alike.find((each) => each.contents.every((byte, index) => byte === contents[index]));
+    if (same) {
+      return same.ref;
+    }
+    const ref = this.doc.context.register(stream);
+    this.known.set(name, [...alike, { ref, contents }]);
+    return ref;
   }
 }
 

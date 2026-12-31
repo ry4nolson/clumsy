@@ -167,6 +167,8 @@ export function wipeSamples({ data, width, height, components, bits }: Omit<Samp
   }
 }
 
+const isPlainGray = (space: unknown) => space === undefined || space === key("DeviceGray") || (space instanceof PDFArray && [key("CalGray"), key("ICCBased")].includes(space.lookup(0) as PDFName));
+
 async function wiped(doc: PDFDocument, stream: PDFStream, areas: Point[][], tools: ImageTools, role: "picture" | "mask") {
   if (!(stream instanceof PDFRawStream)) {
     throw new UnreadableError(UNREADABLE);
@@ -199,17 +201,22 @@ async function wiped(doc: PDFDocument, stream: PDFStream, areas: Point[][], tool
       dict.set(key("ColorSpace"), key(components === 1 ? "DeviceGray" : "DeviceRGB"));
     }
   }
-  if (photo && components === 3 && role === "picture") {
+  const gray = components === 1 && !decode.length && isPlainGray(space) && !(stream.dict.lookup(key("Mask")) instanceof PDFArray);
+  if (photo && (components === 3 || gray) && role === "picture") {
     const rgba = new Uint8ClampedArray(width * height * 4);
-    for (let from = 0, to = 0; to < rgba.length; from += 3, to += 4) {
+    const [green, blue] = gray ? [0, 0] : [1, 2];
+    for (let from = 0, to = 0; to < rgba.length; from += components, to += 4) {
       rgba[to] = samples.data[from];
-      rgba[to + 1] = samples.data[from + 1];
-      rgba[to + 2] = samples.data[from + 2];
+      rgba[to + 1] = samples.data[from + green];
+      rgba[to + 2] = samples.data[from + blue];
       rgba[to + 3] = 255;
     }
     const jpeg = await tools.encode({ kind: "pixels", rgba, width, height }, { width, height }, JPEG_QUALITY).catch(() => null);
     if (jpeg) {
       dict.set(key("Filter"), key("DCTDecode"));
+      if (gray) {
+        dict.set(key("ColorSpace"), key("DeviceRGB"));
+      }
       return PDFRawStream.of(dict, jpeg);
     }
   }
