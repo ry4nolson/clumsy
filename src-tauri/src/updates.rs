@@ -50,6 +50,15 @@ pub fn is_translocated(exe: &Path) -> bool {
     exe.to_string_lossy().contains("/AppTranslocation/")
 }
 
+fn is_store_path(exe: &Path) -> bool {
+    exe.to_string_lossy().to_lowercase().contains("\\windowsapps\\")
+}
+
+#[tauri::command]
+pub fn updates_from_store() -> bool {
+    cfg!(windows) && std::env::current_exe().is_ok_and(|exe| is_store_path(&exe))
+}
+
 fn install_blocker() -> Option<&'static str> {
     if !is_installed_bundle() {
         return Some("Updates can only be installed into an installed copy of Clumsy");
@@ -63,7 +72,7 @@ fn install_blocker() -> Option<&'static str> {
 #[cfg(mobile)]
 #[tauri::command]
 pub async fn install_update(_app: AppHandle, _progress: Channel<UpdateProgress>) -> Result<Option<String>, String> {
-    Err("Updates come from the app store on this device".into())
+    Err("Updates can't be installed from the app on this device".into())
 }
 
 #[cfg(desktop)]
@@ -102,12 +111,18 @@ pub async fn install_update(app: AppHandle, progress: Channel<UpdateProgress>) -
 mod tests {
     use std::path::Path;
 
-    use super::{Updates, is_translocated};
+    use super::{Updates, is_store_path, is_translocated};
 
     #[test]
     fn spots_translocated_apps() {
         assert!(is_translocated(Path::new("/private/var/folders/ab/T/AppTranslocation/1234/d/Clumsy.app/Contents/MacOS/clumsy")));
         assert!(!is_translocated(Path::new("/Applications/Clumsy.app/Contents/MacOS/clumsy")));
+    }
+
+    #[test]
+    fn spots_store_installs() {
+        assert!(is_store_path(Path::new(r"C:\Program Files\WindowsApps\Clumsy_1.35.0.0_x64__abc\clumsy.exe")));
+        assert!(!is_store_path(Path::new(r"C:\Users\me\AppData\Local\Clumsy\clumsy.exe")));
     }
 
     #[test]

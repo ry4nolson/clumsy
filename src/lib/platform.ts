@@ -42,9 +42,9 @@ export const NOT_WRITABLE = "not-writable";
 
 export const isDesktop = isTauri();
 
-export const device = deviceFrom(navigator.userAgent, navigator.maxTouchPoints);
+export const device = deviceFrom(navigator.userAgent);
 
-export const isMobile = device === "android" || device === "ios";
+export const isMobile = device === "android";
 
 const picksInBrowser = !isDesktop;
 
@@ -316,21 +316,23 @@ export async function openExternal(url: string) {
 
 export const isMac = device === "mac";
 
-export const usesMacKeys = isMac || device === "ios";
-
 export const hasAppMenu = isDesktop && !isMobile;
 
 export const hasOverlayTitlebar = isDesktop && isMac;
 
 export const isLinux = isDesktop && device === "other";
 
-export const canPrint = isDesktop && (isMac || isLinux || device === "android" || device === "ios" || device === "windows");
+export const canPrint = isDesktop && (isMac || isLinux || device === "android" || device === "windows");
 
 export const canSignDigitally = isDesktop && isMac;
 
 export const canSetDefaultApp = isDesktop && (isMac || isLinux);
 
 export const canInstallUpdates = isDesktop && isMac;
+
+export async function updatesFromStore(): Promise<boolean> {
+  return isDesktop && device === "windows" ? invoke<boolean>("updates_from_store") : false;
+}
 
 export { isTimestampFailure } from "./signatureEnvelope";
 

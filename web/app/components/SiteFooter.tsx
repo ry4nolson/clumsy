@@ -49,6 +49,7 @@ export default function SiteFooter() {
             <a href={GITHUB}>GitHub</a>
             <a href={ISSUES}>Report a bug</a>
             <a href={LICENSE}>License</a>
+            <Link to="/privacy">Privacy</Link>
             <a href={SPONSOR}>Texas Beard Co.</a>
             <a href={FSG}>FSG</a>
           </nav>

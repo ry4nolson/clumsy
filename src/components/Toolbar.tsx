@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Code, Ellipsis, EllipsisVertical, FolderOpen, Minus, Moon, PanelLeft, Play, Plus, Printer, Redo2, RotateCw, Save, Search, Sun, Undo2 } from "lucide-react";
 import { shortcutFor, type CommandId } from "../lib/commands";
 import { hasCustomLabels, pageFromInput, pageLabelOf } from "../lib/pageLabels";
-import { usesMacKeys } from "../lib/platform";
+import { isMac } from "../lib/platform";
 import type { MarkdownMode } from "../lib/tabs";
 import { usePersistentState } from "../lib/preferences";
 import type { ThemeChoice } from "../lib/themes";
@@ -60,7 +60,7 @@ type ToolbarProps = {
 };
 
 const withShortcut = (label: string, id: CommandId) => {
-  const shortcut = shortcutFor(id, usesMacKeys);
+  const shortcut = shortcutFor(id, isMac);
   return shortcut ? `${label} (${shortcut})` : label;
 };
 
