@@ -98,7 +98,7 @@ Most of this needs Ryan's accounts and can't be done from the repo.
 - An App Store listing in App Store Connect (the TestFlight app record already exists).
 - Screenshots for iPhone and iPad sizes.
 - Privacy labels: no data collected.
-- Export compliance: Clumsy encrypts PDFs with AES-256 in its own code (pdf-lib) when a user sets a password, so the answer is "standard encryption algorithms instead of, or in addition to, Apple's". `ITSAppUsesNonExemptEncryption` is `true` in `src-tauri/Info.ios.plist` (PR #56). App Store Connect may still ask about France; add `ITSEncryptionExportComplianceCode` if Apple issues a code.
+- Export compliance: Clumsy encrypts PDFs with AES-256 in its own code (pdf-lib) when a user sets a password, so the answer is "standard encryption algorithms instead of, or in addition to, Apple's". That needs no documentation outside France, so `ITSAppUsesNonExemptEncryption` is `false` in `src-tauri/Info.ios.plist`. Distributing in France means filing its encryption declaration first, then setting the key to `true` with the `ITSEncryptionExportComplianceCode` Apple issues.
 - App Review. Things likely to come up: the app must work without a sign-in (it does), and it can't point people to outside payment for digital goods (the website's optional support checkout isn't in the app; keep it that way).
 
 Updates come from the stores, so neither app needs its own updater. Sideloaded APK users still have no update path; a later, optional step is to let the existing GitHub releases check (`src/lib/updates.ts`) run on Android and offer the download page, the way Windows and Linux do.
