@@ -25,12 +25,12 @@ Written 2026-12-31. Built in one go: drawing boxes, search with presets, black b
 - An embedded font keeps the shapes of letters used only under a box, though not where or in what order.
 - A JPEG scan keeps faint compression noise right outside a box. Cover a little past the ink.
 - Undo works until the redacted document is saved, so the original stays in memory until then. Saving drops it, along with every older version, so Undo and another Save can't put the content back into the redacted file.
-- Search only sees page text. Comments and form values are covered by the leftover report. Scans need Recognize Text first, and a word it misread isn't found.
+- Search only sees page text. Comments and form values are covered by the leftover report. Scans need Recognize Text first, and a word it misread isn't found. A search that meets a scanned page says so under the bar and again in the report.
 - A page turned into a picture loses its text, links, and fields.
 - A picture used in several places is only wiped where a box covers it; the report says so.
 
 ## Not checked yet
 
-A real scan, and in a built app the presets, Redact Selected Text, undo, and search boxes that follow the ink on a scan. A built Mac app has run drawn boxes and text search on made-up files, both looks, and a 55-sheet set.
+A real scan, a large set where every sheet is different (the 55-sheet set repeats 11 sheets), and phones. A built Mac app has run drawn boxes, text search, Redact Selected Text, undo, both looks, and that set; the presets ran in the browser version.
 
 A made-up set of 55 large sheets (36 MB, the same title block picture on each, one box per sheet) went from a 5.9 GB peak to 1.5 GB in Chromium, and its redacted copy from 47 MB to 36 MB. WebKit counts memory its own way, so the Mac app needs its own measurement.

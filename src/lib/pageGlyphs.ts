@@ -1,6 +1,6 @@
 import { AnnotationMode, OPS, type PDFPageProxy } from "pdfjs-dist";
 import { IDENTITY, multiply, type Matrix } from "./contentPlacements";
-import { applyTo, boundsOf, boxPoints, type Box, type Point } from "./redactGeometry";
+import { applyTo, boundsOf, boxPoints, intersection, type Box, type Point } from "./redactGeometry";
 
 type FontInfo = { fontMatrix?: number[]; vertical?: boolean };
 type ShownGlyph = { unicode?: string; width: number; isSpace?: boolean; vmetric?: number[] };
@@ -14,6 +14,7 @@ const BOTTOM = -0.21;
 const SCAN_TOP = 1;
 const SCAN_BOTTOM = -0.25;
 const SCAN_SHARE = 0.1;
+const SCANNED_PAGE = 0.5;
 const HIDDEN_MODES = [3, 7];
 const CORE_TOP = 0.7;
 const CORE_BOTTOM = -0.15;
@@ -36,12 +37,16 @@ async function fontsOf(page: PDFPageProxy, fnArray: number[], argsArray: unknown
   return new Map(await Promise.all([...names].map(async (name) => [name, await objectNamed(page, name)] as const)));
 }
 
-export async function pageGlyphs(page: PDFPageProxy): Promise<PageGlyph[]> {
+export const pageGlyphs = async (page: PDFPageProxy) => (await readGlyphs(page)).glyphs;
+
+export async function readGlyphs(page: PDFPageProxy): Promise<{ glyphs: PageGlyph[]; scanned: boolean }> {
   const { fnArray, argsArray } = (await page.getOperatorList({ annotationMode: AnnotationMode.DISABLE })) as { fnArray: number[]; argsArray: unknown[][] };
   const fonts = await fontsOf(page, fnArray, argsArray);
   const found: Array<PageGlyph & { asScan: { box: Box; scan: number } }> = [];
   const [viewLeft, viewBottom, viewRight, viewTop] = page.view;
-  const smallestScan = (viewRight - viewLeft) * (viewTop - viewBottom) * SCAN_SHARE;
+  const view = { left: viewLeft, bottom: viewBottom, right: viewRight, top: viewTop };
+  const pageArea = (viewRight - viewLeft) * (viewTop - viewBottom);
+  let pictured = 0;
   const stack: State[] = [];
   let state: State = { ctm: IDENTITY, font: null, size: 0, charSpace: 0, wordSpace: 0, stretch: 1, rise: 0, leading: 0, hidden: false };
   let text: Matrix = IDENTITY;
@@ -100,9 +105,16 @@ export async function pageGlyphs(page: PDFPageProxy): Promise<PageGlyph[]> {
     text = multiply(vertical ? [1, 0, 0, 1, 0, at] : [1, 0, 0, 1, at, 0], text);
   };
 
-  const coverWithImage = () => {
+  const placedImage = () => {
     const image = boundsOf(boxPoints({ left: 0, bottom: 0, right: 1, top: 1 }).map((corner) => applyTo(state.ctm, corner)));
-    if ((image.right - image.left) * (image.top - image.bottom) < smallestScan) {
+    const { left, bottom, right, top } = intersection(image, view);
+    pictured += Math.max(0, right - left) * Math.max(0, top - bottom);
+    return image;
+  };
+
+  const coverWithImage = () => {
+    const image = placedImage();
+    if ((image.right - image.left) * (image.top - image.bottom) < pageArea * SCAN_SHARE) {
       return;
     }
     for (const glyph of found) {
@@ -166,6 +178,9 @@ export async function pageGlyphs(page: PDFPageProxy): Promise<PageGlyph[]> {
       case OPS.paintInlineImageXObject:
         coverWithImage();
         break;
+      case OPS.paintImageMaskXObject:
+        placedImage();
+        break;
       case OPS.beginText:
         text = line = IDENTITY;
         break;
@@ -187,5 +202,5 @@ export async function pageGlyphs(page: PDFPageProxy): Promise<PageGlyph[]> {
         break;
     }
   });
-  return found.map(({ asScan: _, ...glyph }) => glyph);
+  return { glyphs: found.map(({ asScan: _, ...glyph }) => glyph), scanned: pictured >= pageArea * SCANNED_PAGE };
 }

@@ -91,6 +91,25 @@
   color: var(--bone);
 }
 
+.redact-warning {
+  position: absolute;
+  inset: 34px 0 auto;
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 10px;
+  border-bottom: 1px solid var(--ink-line);
+  border-left: 3px solid var(--ember-text);
+  background: var(--ink-elevated);
+  color: var(--bone);
+  font-size: 12px;
+}
+
+.redact-warning > span {
+  flex: 1;
+}
+
 .redact-summary {
   width: min(460px, calc(100vw - 32px));
 }

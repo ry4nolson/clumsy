@@ -38,6 +38,8 @@ export function useRedaction(viewer: PdfViewerApi, tabId: string, edits: Redacti
   const layer = useRef<ReturnType<typeof attachRedactLayer> | null>(null);
   const latest = useRef({ marks, pdfDocument });
   latest.current = { marks, pdfDocument };
+  const [searchedScans, setSearchedScans] = useState(false);
+  const [warned, setWarned] = useState(false);
   const search = useRef<AbortController | null>(null);
   const applying = useRef(false);
 
@@ -60,6 +62,8 @@ export function useRedaction(viewer: PdfViewerApi, tabId: string, edits: Redacti
         setNotice("The document changed, so the boxes were cleared.");
       }
       setMarks([]);
+      setSearchedScans(false);
+      setWarned(false);
     }
     shownFor.current = pdfDocument;
   }, [pdfDocument]);
@@ -138,10 +142,11 @@ export function useRedaction(viewer: PdfViewerApi, tabId: string, edits: Redacti
     search.current = stopping;
     setNotice("");
     try {
-      const found = await findToRedact(doc, query, stopping.signal, (page) => setWorking(`Searching page ${page + 1} of ${doc.numPages}…`));
+      const { marks: found, scans } = await findToRedact(doc, query, stopping.signal, (page) => setWorking(`Searching page ${page + 1} of ${doc.numPages}…`));
       if (!stopping.signal.aborted) {
         const added = add(found);
-        setNotice(added ? `Boxed ${added.toLocaleString("en-US")} for ${describe(query)}. Check them before you redact.` : found.length ? `Everything matching ${describe(query)} already has a box.` : `No ${query.kind === "text" ? "text matching " : ""}${describe(query)} found. Text inside a scan only counts after Recognize Text (OCR).`);
+        setSearchedScans(scans);
+        setNotice(added ? `Boxed ${added.toLocaleString("en-US")} for ${describe(query)}. Check them before you redact.` : found.length ? `Everything matching ${describe(query)} already has a box.` : `No ${query.kind === "text" ? "text matching " : ""}${describe(query)} found.${scans ? " Text inside a scan only counts after Recognize Text (OCR)." : ""}`);
       }
     } catch (error) {
       if (!stopping.signal.aborted) {
@@ -182,7 +187,7 @@ export function useRedaction(viewer: PdfViewerApi, tabId: string, edits: Redacti
       if (await edits.replaceCaptured(tabId, captured, outcome.bytes, SIGNATURE_ACTION, true)) {
         setMarks([]);
         setOpen(false);
-        setSummary(redactSummary(outcome, nameOf));
+        setSummary(redactSummary(outcome, nameOf, searchedScans));
       }
     } catch (error) {
       await showError(`Could not redact this PDF.\n\n${error instanceof Error ? error.message : String(error)}`);
@@ -216,6 +221,8 @@ export function useRedaction(viewer: PdfViewerApi, tabId: string, edits: Redacti
           pages: pages.length,
           working,
           notice: notice || (drawing || working ? "" : "Pick the Select tool to draw boxes."),
+          scanWarning: searchedScans && !warned,
+          onDismissWarning: () => setWarned(true),
           onLook: (next: RedactLook) => {
             localStorage.setItem(LOOK_KEY, next);
             setLook(next);

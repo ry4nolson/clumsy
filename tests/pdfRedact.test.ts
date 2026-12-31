@@ -164,6 +164,21 @@ describe("pictures", () => {
     expect(picture.dict.get(key("ColorSpace"))).toBe(key("DeviceRGB"));
   });
 
+  it("keeps repeated pages sharing one copy of their content", async () => {
+    const source = await pageWith("BT /F1 12 Tf 20 300 Td (Jane Doe and the rest) Tj ET");
+    const [first] = source.getPages();
+    for (let copy = 0; copy < 2; copy++) {
+      const page = source.addPage([first.getWidth(), first.getHeight()]);
+      page.node.set(key("Contents"), first.node.get(key("Contents"))!);
+      page.node.set(key("Resources"), first.node.get(key("Resources"))!);
+    }
+    const covered = box(18, 296, 66, 312);
+    const { bytes } = await redacted(source, [0, 1, 2].map((page) => ({ page, box: covered })));
+    const pages = (await PDFDocument.load(bytes)).getPages();
+    expect(new Set(pages.map((page) => String(page.node.get(key("Contents"))))).size).toBe(1);
+    expect(await everythingIn(bytes)).not.toContain("Jane");
+  });
+
   it("makes one copy of a picture that every page draws under the same box", async () => {
     const source = await pageWith(draw, image({ ColorSpace: "DeviceRGB", Filter: "DCTDecode" }, bytesOf(JPEG)));
     const second = source.addPage([400, 400]);

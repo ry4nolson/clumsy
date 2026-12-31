@@ -99,7 +99,7 @@ export async function redactDocument(doc: PDFDocument, marks: RedactMark[], pict
       const { content, touched } = await redactContent(doc, pageContent(page), resources, startingAt(IDENTITY), removal);
       if (touched) {
         page.set(key("Resources"), resources.dict);
-        page.set(key("Contents"), doc.context.register(doc.context.flateStream(joined([encoder.encode("q"), content, encoder.encode("Q")]))));
+        page.set(key("Contents"), streams.register(doc.context.flateStream(joined([encoder.encode("q"), content, encoder.encode("Q")]))));
         spoken.set(refs[index], removal.marked);
       }
     } catch (error) {

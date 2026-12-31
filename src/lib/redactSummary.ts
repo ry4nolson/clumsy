@@ -12,6 +12,8 @@ const places: Record<LeftoverPlace, string> = {
   other: "Hidden data",
 };
 
+export const SCAN_WARNING = "Some of these pages are scans. A search only finds the words text recognition read correctly, so it can miss some. Look every page over yourself before you share this.";
+
 const counted = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
 
 const listed = (parts: string[]) => (parts.length < 2 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
@@ -22,7 +24,7 @@ const pageList = (pages: number[], nameOf: (page: number) => string) => {
   return `${names.length === 1 ? "page" : "pages"} ${listed(names.length > shown.length ? [...shown, `${names.length - shown.length} more`] : shown)}`;
 };
 
-export function redactSummary({ report, pictured, alsoOn }: Pick<RedactOutcome, "report" | "pictured" | "alsoOn">, nameOf: (page: number) => string): RedactSummary {
+export function redactSummary({ report, pictured, alsoOn }: Pick<RedactOutcome, "report" | "pictured" | "alsoOn">, nameOf: (page: number) => string, searchedScans = false): RedactSummary {
   const parts = [
     report.glyphs && counted(report.glyphs, "character"),
     report.pictures && `parts of ${counted(report.pictures, "picture")}`,
@@ -31,6 +33,7 @@ export function redactSummary({ report, pictured, alsoOn }: Pick<RedactOutcome, 
     report.fields && counted(report.fields, "form field"),
   ].filter((part): part is string => !!part);
   const notes = [
+    searchedScans && SCAN_WARNING,
     pictured.length && `Turned ${pageList(pictured, nameOf)} into a picture, so its text can't be selected or searched now. Recognize Text (OCR) can read it again.`,
     alsoOn.length && `The same words still show on ${pageList(alsoOn, nameOf)}. Search for them if they should go too.`,
     report.shared && "A picture under a box is used in more than one place. The other places keep the full picture.",

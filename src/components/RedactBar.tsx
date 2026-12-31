@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Redaction } from "../hooks/useRedaction";
 import type { RedactLook } from "../lib/redactPlan";
 import { redactPatterns, type RedactPattern } from "../lib/redactSearch";
+import { SCAN_WARNING } from "../lib/redactSummary";
 import "./Signatures.css";
 import "./Redact.css";
 
@@ -13,77 +14,87 @@ const looks: Array<{ id: RedactLook; label: string }> = [
 
 const plural = (count: number, word: string) => `${count.toLocaleString("en-US")} ${word}${count === 1 ? "" : word === "box" ? "es" : "s"}`;
 
-export function RedactBar({ look, count, pages, working, notice, onLook, onFind, onStop, onStep, onClear, onApply, onClose }: NonNullable<Redaction["bar"]>) {
+export function RedactBar({ look, count, pages, working, notice, scanWarning, onDismissWarning, onLook, onFind, onStop, onStep, onClear, onApply, onClose }: NonNullable<Redaction["bar"]>) {
   const [text, setText] = useState("");
   const searching = !!working?.startsWith("Searching");
   return (
-    <div className="signature-bar redact-bar" role="toolbar" aria-label="Redact">
-      <div className="segmented" role="radiogroup" aria-label="What the redacted parts look like">
-        {looks.map(({ id, label }) => (
-          <button key={id} type="button" role="radio" aria-checked={look === id} disabled={!!working} onClick={() => onLook(id)}>
-            {label}
+    <>
+      <div className="signature-bar redact-bar" role="toolbar" aria-label="Redact">
+        <div className="segmented" role="radiogroup" aria-label="What the redacted parts look like">
+          {looks.map(({ id, label }) => (
+            <button key={id} type="button" role="radio" aria-checked={look === id} disabled={!!working} onClick={() => onLook(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <form
+          className="redact-search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (text.trim()) {
+              onFind({ kind: "text", text });
+            }
+          }}
+        >
+          <input type="search" className="text-input" value={text} placeholder="Box every…" aria-label="Text to box on every page" spellCheck={false} disabled={!!working} onChange={(event) => setText(event.target.value)} />
+          <button type="submit" className="button compact" disabled={!text.trim() || !!working}>
+            Find
           </button>
-        ))}
-      </div>
-      <form
-        className="redact-search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (text.trim()) {
-            onFind({ kind: "text", text });
-          }
-        }}
-      >
-        <input type="search" className="text-input" value={text} placeholder="Box every…" aria-label="Text to box on every page" spellCheck={false} disabled={!!working} onChange={(event) => setText(event.target.value)} />
-        <button type="submit" className="button compact" disabled={!text.trim() || !!working}>
-          Find
-        </button>
-      </form>
-      <select
-        value=""
-        aria-label="Box a kind of information on every page"
-        disabled={!!working}
-        onChange={(event) => onFind({ kind: "pattern", pattern: event.target.value as RedactPattern })}
-      >
-        <option value="" disabled>
-          Find a kind…
-        </option>
-        {redactPatterns.map(({ id, label }) => (
-          <option key={id} value={id}>
-            {label}
+        </form>
+        <select
+          value=""
+          aria-label="Box a kind of information on every page"
+          disabled={!!working}
+          onChange={(event) => onFind({ kind: "pattern", pattern: event.target.value as RedactPattern })}
+        >
+          <option value="" disabled>
+            Find a kind…
           </option>
-        ))}
-      </select>
-      <span className="signature-bar-text" role="status" aria-live="polite" title={working ?? notice}>
-        {working ?? (notice || (count ? `${plural(count, "box")} on ${plural(pages, "page")}` : "Drag a box over what should go."))}
-      </span>
-      {searching && (
-        <button type="button" className="button compact" onClick={onStop}>
-          Stop
-        </button>
-      )}
-      {pages > 1 && (
-        <>
-          <button type="button" className="icon-button" aria-label="Previous page with a box" title="Previous page with a box" onClick={() => onStep(-1)}>
-            <ChevronUp size={14} aria-hidden="true" />
+          {redactPatterns.map(({ id, label }) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <span className="signature-bar-text" role="status" aria-live="polite" title={working ?? notice}>
+          {working ?? (notice || (count ? `${plural(count, "box")} on ${plural(pages, "page")}` : "Drag a box over what should go."))}
+        </span>
+        {searching && (
+          <button type="button" className="button compact" onClick={onStop}>
+            Stop
           </button>
-          <button type="button" className="icon-button" aria-label="Next page with a box" title="Next page with a box" onClick={() => onStep(1)}>
-            <ChevronDown size={14} aria-hidden="true" />
+        )}
+        {pages > 1 && (
+          <>
+            <button type="button" className="icon-button" aria-label="Previous page with a box" title="Previous page with a box" onClick={() => onStep(-1)}>
+              <ChevronUp size={14} aria-hidden="true" />
+            </button>
+            <button type="button" className="icon-button" aria-label="Next page with a box" title="Next page with a box" onClick={() => onStep(1)}>
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+          </>
+        )}
+        {count > 0 && (
+          <button type="button" className="button compact" disabled={!!working} onClick={onClear}>
+            Clear
           </button>
-        </>
-      )}
-      {count > 0 && (
-        <button type="button" className="button compact" disabled={!!working} onClick={onClear}>
-          Clear
+        )}
+        <button type="button" className="button compact primary" disabled={!count || !!working} onClick={onApply}>
+          {count ? `Redact ${count.toLocaleString("en-US")}` : "Redact"}
         </button>
+        <button type="button" className="icon-button" aria-label="Stop redacting" title="Stop redacting" disabled={!!working && !searching} onClick={onClose}>
+          <X size={14} aria-hidden="true" />
+        </button>
+      </div>
+      {scanWarning && (
+        <div className="redact-warning" role="alert">
+          <span>{SCAN_WARNING}</span>
+          <button type="button" className="icon-button" aria-label="Dismiss" title="Dismiss" onClick={onDismissWarning}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
       )}
-      <button type="button" className="button compact primary" disabled={!count || !!working} onClick={onApply}>
-        {count ? `Redact ${count.toLocaleString("en-US")}` : "Redact"}
-      </button>
-      <button type="button" className="icon-button" aria-label="Stop redacting" title="Stop redacting" disabled={!!working && !searching} onClick={onClose}>
-        <X size={14} aria-hidden="true" />
-      </button>
-    </div>
+    </>
   );
 }
 

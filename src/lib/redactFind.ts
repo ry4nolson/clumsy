@@ -1,6 +1,6 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { PageText } from "./diffTokens";
-import { pageGlyphs } from "./pageGlyphs";
+import { readGlyphs } from "./pageGlyphs";
 import { findPageText } from "./pdfText";
 import type { Box } from "./redactGeometry";
 import { fittedToScan } from "./redactInk";
@@ -30,21 +30,34 @@ function itemBoxes({ items }: PageText, query: RedactQuery): Box[] {
   );
 }
 
+const scansIn = new WeakMap<PDFDocumentProxy, boolean>();
+
 export async function findToRedact(doc: PDFDocumentProxy, query: RedactQuery, signal: AbortSignal, onPage: (page: number) => void) {
   const marks: RedactMark[] = [];
+  let scans = scansIn.get(doc);
+  const known = scans !== undefined;
   for (let page = 0; page < doc.numPages && !signal.aborted; page++) {
     onPage(page);
     const text = await findPageText(doc, page);
-    if (!mayMatch(text.items.map(({ str }) => str).join(" "), query)) {
+    const worthReading = mayMatch(text.items.map(({ str }) => str).join(" "), query);
+    if (!worthReading && (known || scans)) {
       continue;
     }
     const proxy = await doc.getPage(page + 1);
-    const glyphs = await pageGlyphs(proxy);
+    const { glyphs, scanned } = await readGlyphs(proxy);
+    scans ||= scanned;
+    if (!worthReading) {
+      proxy.cleanup();
+      continue;
+    }
     const exact = glyphMatches(glyphs, query);
     const scan = glyphs.reduce((tallest, glyph) => Math.max(tallest, glyph.scan), 0);
     const found = exact.length ? exact : itemBoxes(text, query).map((box) => ({ box, scan: Math.min(scan, box.top - box.bottom, box.right - box.left) }));
     marks.push(...(await fittedToScan(proxy, found)).map((box) => ({ page, box })));
     proxy.cleanup();
   }
-  return marks;
+  if (!signal.aborted) {
+    scansIn.set(doc, !!scans);
+  }
+  return { marks, scans: !!scans };
 }

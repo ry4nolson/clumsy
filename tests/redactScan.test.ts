@@ -90,7 +90,9 @@ async function savedAfter(bytes: Uint8Array, marks: RedactMark[]) {
   return { image: await savedImage(result.bytes), text };
 }
 
-const find = async (bytes: Uint8Array, query: RedactQuery) => findToRedact((await openPdf(bytes)) as unknown as PDFDocumentProxy, query, new AbortController().signal, () => undefined);
+const search = async (bytes: Uint8Array, query: RedactQuery) => findToRedact((await openPdf(bytes)) as unknown as PDFDocumentProxy, query, new AbortController().signal, () => undefined);
+
+const find = async (bytes: Uint8Array, query: RedactQuery) => (await search(bytes, query)).marks;
 
 const layers: Record<string, Layer> = {
   "that fits": { size: 13, lift: 0 },
@@ -138,6 +140,23 @@ describe("boxes found by search on a scan", () => {
       const { image } = await savedAfter(bytes, await find(bytes, { kind: "pattern", pattern: "phone" }));
       expect(inkLeft(image, words[3])).toBe(0);
     }
+  });
+
+  it("come with word that the pages are scans, found or not", async () => {
+    const bytes = await scan(layers["that fits"]);
+    expect(await search(bytes, { kind: "text", text: "marigold" })).toMatchObject({ scans: true });
+    expect(await search(bytes, { kind: "text", text: "misread" })).toEqual({ marks: [], scans: true });
+
+    const typed = await PDFDocument.create();
+    const page = typed.addPage([300, 200]);
+    page.drawText("Marigold", { x: 20, y: 150, size: 12 });
+    const logo = typed.context.register(typed.context.flateStream(new Uint8Array(4), { Type: "XObject", Subtype: "Image", Width: 2, Height: 2, ColorSpace: "DeviceGray", BitsPerComponent: 8 }));
+    page.node.addContentStream(typed.context.register(typed.context.flateStream(`q 60 0 0 60 200 20 cm ${page.node.newXObject("Logo", logo)} Do Q`)));
+    expect(await search(await typed.save(), { kind: "text", text: "misread" })).toEqual({ marks: [], scans: false });
+
+    const mixed = await PDFDocument.load(await typed.save());
+    mixed.addPage((await mixed.copyPages(await PDFDocument.load(bytes), [0]))[0]);
+    expect((await search(await mixed.save(), { kind: "text", text: "nowhere" })).scans).toBe(true);
   });
 
   it("cover Clumsy's own recognized words, whose boxes stop at the ink", async () => {

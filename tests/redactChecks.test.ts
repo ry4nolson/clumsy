@@ -3,7 +3,7 @@ import { coverPdf, redactPdf } from "../src/lib/pageEdits";
 import { hasSharpEdges, ringColors, type Pixels } from "../src/lib/redactPixels";
 import { pictureQuestion } from "../src/lib/redactPrompts";
 import { mayMatch } from "../src/lib/redactSearch";
-import { redactSummary } from "../src/lib/redactSummary";
+import { SCAN_WARNING, redactSummary } from "../src/lib/redactSummary";
 import { everythingIn, tools } from "./redactFixtures";
 import { PDFDocument, StandardFonts } from "@cantoo/pdf-lib";
 
@@ -88,6 +88,11 @@ describe("the report", () => {
     expect(summary.notes[0]).toContain("pages 1 and 3");
     expect(summary.notes[1]).toContain("page 5");
     expect(summary.leftovers).toEqual([{ place: "Bookmark", text: "Marigold" }]);
+  });
+
+  it("says a search on scans can miss words", () => {
+    expect(redactSummary({ report, pictured: [], alsoOn: [] }, nameOf, true).notes).toEqual([SCAN_WARNING]);
+    expect(redactSummary({ report, pictured: [], alsoOn: [] }, nameOf).notes).toEqual([]);
   });
 
   it("asks about each page once", () => {
