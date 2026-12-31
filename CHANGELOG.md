@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.35.1] - 2026-12-31
+
 ### Removed
 
 - **iPhone and iPad.** We need to talk. It's not you, it's the paperwork. The iPhone and iPad version spent its whole life in TestFlight, never set foot in the App Store, and build after build got stopped at the door for questioning about encryption. So we're seeing other platforms. There won't be any more test builds. Android is still one APK on the releases page: no store, no interview. Mac, Windows, and Linux never made it weird, and they're staying right where they are
