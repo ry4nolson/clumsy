@@ -201,7 +201,7 @@ save(ref: string, content: BytesHandle, version: string): Promise<{ version: str
 
 - Plugins > Manage Plugins… opens a sheet: each plugin with its version, publisher, permissions, hosts, sign-in state, on/off switch, log, and Remove.
 - **Safe start.** Holding Shift at launch, or `--no-plugins`, starts with every plugin off. If the last launch with plugins on never finished starting, the next one starts with them off and says so.
-- Off on Android in version 1 (`needsDesktop`).
+- Off on Android and iOS in version 1 (`needsDesktop`). iOS store rules on downloaded code need reading before that changes.
 
 ### Versioning
 

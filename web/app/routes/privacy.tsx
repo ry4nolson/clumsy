@@ -14,7 +14,7 @@ export default function Privacy() {
     <main className="section changelog">
       <div className="section__inner changelog__inner">
         <div className="section__header">
-          <p className="section__label">Last updated December 30, 2026</p>
+          <p className="section__label">Last updated December 31, 2026</p>
           <h1 className="section__title">Privacy</h1>
           <p className="section__body">
             Clumsy has no account, no ads, and no tracking. Your files stay on
@@ -46,7 +46,7 @@ export default function Privacy() {
             <li>
               <strong>Updates.</strong> It asks GitHub whether there&apos;s a new
               version. The Microsoft Store copy skips this, since the Store
-              handles its updates.
+              handles its updates, and so do the phone and tablet versions.
             </li>
             <li>
               <strong>Text recognition.</strong> The first time you use a

@@ -72,7 +72,7 @@ fn install_blocker() -> Option<&'static str> {
 #[cfg(mobile)]
 #[tauri::command]
 pub async fn install_update(_app: AppHandle, _progress: Channel<UpdateProgress>) -> Result<Option<String>, String> {
-    Err("Updates can't be installed from the app on this device".into())
+    Err("Updates come from the app store on this device".into())
 }
 
 #[cfg(desktop)]

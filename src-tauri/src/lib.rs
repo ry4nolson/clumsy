@@ -5,6 +5,8 @@ mod files;
 mod form_question;
 mod attachments;
 mod images;
+#[cfg(target_os = "ios")]
+mod launch_urls;
 mod navigation;
 mod plugin_auth;
 mod plugin_blobs;
@@ -451,7 +453,7 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_deep_link::init());
     let loaded = navigation::Loaded::default();
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     let builder = builder.manage(loaded.clone()).on_web_content_process_terminate(navigation::reload_after_crash);
     let app = builder
         .manage(PendingFiles::default())
@@ -594,8 +596,11 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
+    #[cfg(target_os = "ios")]
+    launch_urls::install();
+
     app.run(|_app, _event| {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
         if let tauri::RunEvent::Opened { urls } = _event {
             let paths = urls.into_iter().filter(|url| url.scheme() == "file").filter_map(|url| url.to_file_path().ok()).collect();
             queue_files(_app, paths);

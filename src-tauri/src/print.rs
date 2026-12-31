@@ -4,7 +4,7 @@ use tauri::{Manager, Webview, Window};
 
 const NAME_LIMIT: usize = 200;
 const FALLBACK_NAME: &str = "Document";
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", target_os = "ios"))]
 const SHEET_POLL: std::time::Duration = std::time::Duration::from_secs(1);
 
 fn job_name(encoded: Option<&str>) -> String {
@@ -85,7 +85,7 @@ pub async fn print_webview(webview: Webview, name: String) -> Result<String, Str
     show_webview_print_panel(webview, clean_job_name(&name)).await
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", target_os = "ios"))]
 async fn show_webview_print_panel(webview: Webview, name: String) -> Result<String, String> {
     let (sender, receiver) = std::sync::mpsc::channel();
     let (finished, done) = std::sync::mpsc::channel();
@@ -95,6 +95,8 @@ async fn show_webview_print_panel(webview: Webview, name: String) -> Result<Stri
             let outcome = macos::print_webview(platform.inner(), &name, finished);
             #[cfg(target_os = "linux")]
             let outcome = linux::print_webview(&platform.inner(), &name, finished);
+            #[cfg(target_os = "ios")]
+            let outcome = ios::print_webview(platform.inner(), &name, finished);
             let _ = sender.send(outcome);
         })
         .map_err(|err| err.to_string())?;
@@ -123,7 +125,7 @@ async fn show_webview_print_panel(webview: Webview, name: String) -> Result<Stri
     tauri::async_runtime::spawn_blocking(move || android::print_webview(&app, &name)).await.map_err(|err| err.to_string())?
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "android", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "android", target_os = "linux", target_os = "ios")))]
 async fn show_webview_print_panel(_webview: Webview, _name: String) -> Result<String, String> {
     Err("Printing isn't available on this platform yet".into())
 }
@@ -170,7 +172,21 @@ async fn show_print_panel(window: Window, bytes: Vec<u8>, name: String, page: Op
         .map_err(|_| "The print dialog didn't open".to_string())?
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "android", target_os = "linux")))]
+#[cfg(target_os = "ios")]
+async fn show_print_panel(window: Window, bytes: Vec<u8>, name: String, page: Option<(f64, f64)>) -> Result<String, String> {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    window
+        .run_on_main_thread(move || {
+            let _ = sender.send(ios::print(bytes, &name, page));
+        })
+        .map_err(|err| err.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || receiver.recv())
+        .await
+        .map_err(|err| err.to_string())?
+        .map_err(|_| "The print panel didn't open".to_string())?
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "android", target_os = "linux", target_os = "ios")))]
 async fn show_print_panel(_window: Window, _bytes: Vec<u8>, _name: String, _page: Option<(f64, f64)>) -> Result<String, String> {
     Err("Printing isn't available on this platform yet".into())
 }
@@ -212,6 +228,9 @@ mod android;
 
 #[cfg(target_os = "macos")]
 mod macos;
+
+#[cfg(target_os = "ios")]
+mod ios;
 
 #[cfg(test)]
 mod tests {

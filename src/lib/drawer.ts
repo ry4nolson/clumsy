@@ -8,7 +8,7 @@ export const sidebarFits = (width = window.innerWidth) => width >= WIDE_ENOUGH;
 
 export const COMPACT_QUERY = `(max-width: ${WIDE_ENOUGH - 1}px)`;
 
-export const isTouchDevice = typeof navigator !== "undefined" && deviceFrom(navigator.userAgent) === "android";
+export const isTouchDevice = typeof navigator !== "undefined" && ["android", "ios"].includes(deviceFrom(navigator.userAgent, navigator.maxTouchPoints));
 
 export const startsCompact = isTouchDevice && typeof window !== "undefined" && !sidebarFits();
 

@@ -119,7 +119,7 @@ The idea: give away the PDF features other apps put behind a paid subscription. 
 - **v0.17.0 Android, experimental (PR #29):** `Clumsy-Android.apk`. Open, mark up, fill in, save (through the system document picker), and print PDFs and Markdown files, with a phone layout, pinch to zoom, touch editing, and a selection bar for highlighting. Files open from other apps. No in-app updates.
 - **v0.18.0 Linux (PR #30):** x64 AppImage, `.deb`, and `.rpm`, built in Docker by `scripts/build-linux.sh` locally and in CI. Default PDF and Markdown app when installed from a package. On Windows and Linux, opening a file adds a tab to the running copy (`tauri-plugin-single-instance`) instead of a second process, and updates offer Download right away. The website gained feature guides with a Mac/Windows chooser.
 - **v0.18.1 speed (PR #34):** toolbar clicks no longer restyle every thumbnail and Document Map page; a large Markdown file shows its tab with "Rendering…" and fills in its minimap afterwards. iOS App Store build jobs (CI compile check, TestFlight release) landed in the same PR.
-- **v0.19.0 iPad and iPhone, experimental (PRs #34, #36):** builds with Xcode 26 and ships through TestFlight, with the Android touch layout; opens files from the Files app. Never reached the App Store; dropped after v0.35.0.
+- **v0.19.0 iPad and iPhone, experimental (PRs #34, #36):** builds with Xcode 26 and ships through TestFlight, with the Android touch layout; opens files from the Files app. Not on the App Store yet.
 - **v0.20.0 measurement and the Markups list (PR #31, with #35 merged into it; plans in `docs/measurement-plan.md` and `docs/markup-list-plan.md`):**
   - Measure tool: Length, Path, and Area with live readings and captions. Pages > Set Scale… with architectural, engineering, and metric presets or calibration from a known dimension, written as the page's `/VP` (a page edit, undoable). Measuring on a page with no scale asks first. Drag vertices; Option/Alt-click adds or removes one. Saved as standard `/Line`, `/PolyLine`, and `/Polygon` measurement annotations with `/IT` and `/Measure`. A Measure guide on the website.
   - Markups tab (View > Markups, ⇧⌘M): every markup, including other apps', grouped by subject with a count and total length and area per subject, so stamping a symbol on every fixture is a takeoff. Filters (type, subject, author, status, pages), search, and sort. Review status on one or several markups, through the spec's `/StateModel /Review` replies. Copy or export the list or a per-subject summary as CSV. Opt-in author name written as `/T` on new markup.
@@ -172,7 +172,7 @@ Order reset 2026-12-28: two bug-fix plans go ahead of new features. Slideshow (v
 2. **Other apps' markup** (`docs/other-apps-markup-plan.md`). Stop losing grouped markup and measurement comments on edit, count grouped and locked measurements in the totals, and keep detail scales, see-through fills, and hidden captions as they were. Three real Bluebeam takeoffs checked 2026-12-28: page edits fail on all of them (small fix, prototyped, ships first), 681 counted items show as 113 rows, and none of the 41 lengths are totaled. Phase 1 is built. Phase 2 can start now; parts of phase 3 still need a Revu test page with callouts, angles, volumes, and detail scales.
 3. **Measurement snapping.** Angle, Volume, and Dynamic Fill shipped in v0.28.0. Still to do: snapping to drawing geometry, from the measurement plan's phase 2, which gets its own plan. Counts already work through subjects in the Markups tab and saved tools in the Tool Chest.
 4. **Real redaction.** Has to remove what's under the box. On a scan that means the pixels and, since 0.24.0, the OCR text layer over them; the OCR word boxes also give search and pattern presets something to match in scans. Start from `pdfStructure.ts` / `pdfStructTree.ts`. Checklist borrowed from KillerPDF's design: remove the content, verify the result before saving, report leftover matches in bookmarks, scripts, and metadata, always strip metadata and embedded thumbnails, ask before falling back to a rasterized page, and offer pattern presets (email, phone, SSN, card numbers with checksum) alongside search and manual boxes.
-5. **Android out of experimental** (`docs/mobile-release-plan.md`): the four features hidden on phones (markup CSV exports, tool chest import and export, Export Pages as Images, OCR), a required Android release job, a real-device checklist, the Play Store, and the site and guides. The Android 15 floor is done. iOS was dropped after v0.35.0.
+5. **Mobile out of experimental** (`docs/mobile-release-plan.md`): the four features hidden on phones (markup CSV exports, tool chest import and export, Export Pages as Images, OCR), required mobile release jobs, a real-device checklist, the Play Store and App Store, and the site and guides. The Android 15 floor and the App Store encryption declaration are done.
 6. **XFA.** Phase 2 of `docs/document-info-plan.md`, waiting on test files (`enableXfa` is still false). Not small: pdf.js lays dynamic forms out as HTML pages with no editors, a different page count, and blank canvases, so tools, page edits, thumbnails, and printing all need XFA paths.
 
 Cleanup, whenever: prune the merged remote branches (`android-print-paper`, `claude/ios-printing-6f85b5`, and older ones), and the local `ocr-spike` and `overlay` branches and their `.claude/worktrees/` worktrees.
@@ -229,7 +229,7 @@ From `docs/slideshow-plan.md`. Not scheduled against the list above.
 Shipped in 0.24.0 as searchable text only. Not scheduled against the list above.
 
 - **Try it where it hasn't been tried:** a real, messy scan (accuracy was only measured on clean pages, 99.9%), a long scan for memory and time, a language other than English, and the Windows and Linux builds.
-- **Phones:** the command is hidden on Android (`needsDesktop`). It should work in the webview; check memory on a long scan before turning it on.
+- **Phones:** the command is hidden on Android and iOS (`needsDesktop`). It should work in both webviews; check memory on a long scan before turning it on.
 - **Right-to-left scripts:** Arabic and Hebrew need the words laid out right to left in the text layer, the way Tesseract's own PDF output does it.
 - **Sideways and skewed scans:** detect the orientation (`getOrientation` in tesseract-wasm) and read the page turned, or offer to rotate it.
 - **Copy text from a region:** drag a box on a scan and copy what's in it, without changing the file.
@@ -257,7 +257,7 @@ From `docs/pdf-diffing-plan.md`. Not scheduled against the list above.
 
 ## Known gaps
 
-- OCR: Arabic and Hebrew aren't offered, pages scanned sideways need rotating first, handwriting mostly doesn't work, and it's hidden on Android until tried there. Only tried in English and on clean scans so far. Scans stored as several strips per page stay light in dark pages.
+- OCR: Arabic and Hebrew aren't offered, pages scanned sideways need rotating first, handwriting mostly doesn't work, and it's hidden on Android and iOS until tried there. Only tried in English and on clean scans so far. Scans stored as several strips per page stay light in dark pages.
 
 - Compress leaves CMYK, indexed, 1-bit, JBIG2, CCITT, and JPEG 2000 images, inline images, and images under 16 KB as they are, and doesn't subset fonts or recompress page content. A gray image comes out as an RGB JPEG.
 
@@ -279,6 +279,7 @@ From `docs/pdf-diffing-plan.md`. Not scheduled against the list above.
 - Unsaved shapes, stamps, and sticky notes don't appear in thumbnails or the Document Map until saved.
 - Digital signing is macOS-only, and encrypted files can't be signed.
 - Quick page edits on a 1,200-page file log "Transport destroyed" for pages pdf.js hadn't set up yet. pdf.js's own logging; the new version loads fine.
-- Clumsy requires macOS 15.4 or later, or Android 15 or later.
+- Clumsy requires macOS 15.4 or later, Android 15 or later, and iOS 18.4 or later.
 - Windows and Linux don't update themselves.
-- Android is experimental: no in-app updates, and four features are hidden on phones. What it takes to change that is in `docs/mobile-release-plan.md`.
+- iOS printing has only been tried in the simulator, and picking 4 × 6 paper on a real AirPrint printer hasn't been tried.
+- Android and iOS are experimental: no in-app updates, iOS ships only through TestFlight, and four features are hidden on phones. What it takes to change that is in `docs/mobile-release-plan.md`.
