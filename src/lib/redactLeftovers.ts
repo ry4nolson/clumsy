@@ -1,11 +1,10 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFStream, PDFString, type PDFObject } from "@cantoo/pdf-lib";
 import { readStream } from "./pdfResources";
 import type { LeftoverPlace, RedactReport } from "./redactPlan";
+import { foldedText } from "./textFold";
 
 const key = PDFName.of;
 const LONGEST_SNIPPET = 80;
-
-export const foldedText = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 
 const textOf = (value: PDFObject | undefined) => {
   try {

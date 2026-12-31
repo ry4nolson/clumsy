@@ -15,6 +15,7 @@ import {
   writePdf,
 } from "../lib/platform";
 import { encryptPdfOffThread, signaturesRemovedBy } from "../lib/pageEditWorker";
+import { confirmSaveUnredacted } from "../lib/redactPrompts";
 import { ANNOTATIONS_REWRITE_ACTION } from "../lib/signatureBytes";
 import { confirmSignatureRemoval } from "../lib/signatureWarning";
 import { remoteSaver } from "../lib/plugins/remoteSave";
@@ -149,6 +150,10 @@ export function useSaveDocument({ workspaceRef, handles, markdownHandles, update
     (document.activeElement as HTMLElement | null)?.blur();
     savingRef.current.add(target.id);
     try {
+      const pending = handles.current.get(target.id)?.redaction.pending();
+      if (pending && !(await confirmSaveUnredacted(pending))) {
+        return;
+      }
       await settled(target.id);
       const tab = workspaceRef.current.tabs[target.id];
       const handle = handles.current.get(target.id);

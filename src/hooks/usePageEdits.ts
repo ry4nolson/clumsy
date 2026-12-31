@@ -430,6 +430,8 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
         pageLabels: () => handle.editPageLabels(explicit?.length ? explicit : undefined),
         setScale: () => handle.editScale(pages),
         cropPages: () => handle.editCrop(pages),
+        redact: () => handle.redaction.start(),
+        redactSelection: () => void handle.redaction.redactSelection(),
         insertPages: () => insertFiles(tab.id, pickImages(true), Math.max(...pages) + 1),
         extractPages: () =>
           enqueue(tab.id, async () => {

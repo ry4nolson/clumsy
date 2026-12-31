@@ -98,6 +98,8 @@ export type CommandId =
   | "underlineSelection"
   | "strikeoutSelection"
   | "commentSelection"
+  | "redact"
+  | "redactSelection"
   | "shapeRectangle"
   | "shapeEllipse"
   | "shapeCloud"
@@ -315,6 +317,8 @@ export const commands: Command[] = [
   { id: "underlineSelection", label: "Underline Selected Text", menu: "Tools", combos: [], needsDocument: true },
   { id: "strikeoutSelection", label: "Strike Through Selected Text", menu: "Tools", combos: [], needsDocument: true },
   { id: "commentSelection", label: "Comment on Selected Text", menu: "Tools", combos: ["alt+mod+m"], needsDocument: true },
+  { id: "redact", label: "Redact…", menu: "Tools", combos: [], needsDocument: true },
+  { id: "redactSelection", label: "Redact Selected Text", menu: "Tools", combos: [], needsDocument: true },
   { id: "shapeRectangle", label: "Rectangle", menu: "Tools", combos: [], needsDocument: true },
   { id: "shapeEllipse", label: "Ellipse", menu: "Tools", combos: [], needsDocument: true },
   { id: "shapeCloud", label: "Cloud", menu: "Tools", combos: [], needsDocument: true },

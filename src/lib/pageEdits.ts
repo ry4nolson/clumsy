@@ -18,11 +18,15 @@ import { compressImages } from "./pdfCompress";
 import { cropPages } from "./pdfCrop";
 import { flattenForPrint } from "./pdfFlatten";
 import { flattenForm } from "./pdfForm";
+import { coverDocument, redactDocument } from "./pdfRedact";
 import { trimResources } from "./pdfResources";
 import { scanSignatures } from "./pdfSignatures";
 import { titledPdf } from "./pdfTitle";
 import { buildPoster } from "./posterPdf";
 import type { PosterOptions } from "./posterPlan";
+import { imageTools } from "./imageDecoders";
+import type { ImageTools } from "./redactImages";
+import type { PagePicture, RedactCover, RedactMark } from "./redactPlan";
 import { appendDss, prepareDocTimestamp, prepareSignature } from "./pdfSignWrite";
 import { collectGarbage, flattenPageTree, importPageRefs, pageLeafRefs, removePageRefs, setPageRefs, userUnitOf } from "./pdfStructure";
 
@@ -138,6 +142,18 @@ export async function compressPdf(bytes: Uint8Array, settings: CompressSettings,
   return save(doc);
 }
 
+export async function redactPdf(bytes: Uint8Array, marks: RedactMark[], pictures: PagePicture[], phrases: string[], tools: ImageTools, password?: string) {
+  const doc = await load(bytes, password);
+  const redaction = await redactDocument(doc, marks, pictures, phrases, tools);
+  return { bytes: redaction.unreadable.length ? new Uint8Array() : await save(doc), redaction };
+}
+
+export async function coverPdf(bytes: Uint8Array, covers: RedactCover[]) {
+  const doc = await load(bytes);
+  coverDocument(doc, covers);
+  return save(doc);
+}
+
 export async function textLayerPdf(bytes: Uint8Array, pages: OcrPage[], password?: string) {
   const doc = await load(bytes, password);
   flattenPageTree(doc);
@@ -233,6 +249,10 @@ export async function runPageEditJob(job: PageEditJob, onProgress?: (progress: C
       return { bytes: await compressPdf(job.bytes, job.settings, job.password, onProgress) };
     case "textLayer":
       return { bytes: await textLayerPdf(job.bytes, job.pages, job.password) };
+    case "redact":
+      return redactPdf(job.bytes, job.marks, job.pictures, job.phrases, imageTools(job.wasmUrl), job.password);
+    case "cover":
+      return { bytes: await coverPdf(job.bytes, job.covers) };
     case "decrypt":
       return { bytes: await decryptPdf(job.bytes, job.password) };
     case "flatten":

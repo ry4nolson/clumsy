@@ -74,7 +74,10 @@ function jpegSize(jpeg: Uint8Array) {
 export async function redactDocument(doc: PDFDocument, marks: RedactMark[], pictures: PagePicture[], phrases: string[], tools: ImageTools): Promise<RedactReport> {
   const refs = flattenPageTree(doc);
   const boxesByPage = new Map<number, Box[]>();
-  marks.filter(({ page }) => refs[page]).forEach(({ page, box }) => boxesByPage.set(page, [...(boxesByPage.get(page) ?? []), box]));
+  if (marks.some(({ page, box }) => !refs[page] || ![box.right - box.left, box.top - box.bottom].every((size) => size > 0 && size < Infinity))) {
+    throw new Error("One of the redaction boxes doesn't fit its page.");
+  }
+  marks.forEach(({ page, box }) => boxesByPage.set(page, [...(boxesByPage.get(page) ?? []), box]));
   const tally = { glyphs: 0, pictures: 0, shapes: 0 };
   const replaced = new Set<PDFRef>();
   const spoken = new Map<PDFRef, Set<number> | "all">();

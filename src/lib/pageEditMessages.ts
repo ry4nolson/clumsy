@@ -9,6 +9,7 @@ import type { OverlayOptions } from "./overlayPlan";
 import { PageEditError, type PageEdit } from "./pageEditPlan";
 import type { PasswordRole } from "./pdfDecrypt";
 import type { PosterOptions } from "./posterPlan";
+import type { PagePicture, RedactCover, RedactMark, RedactReport } from "./redactPlan";
 import type { PrepareSignatureOptions, SignaturePlaceholder, SignatureScan, ValidationMaterial } from "./signatureTypes";
 
 export type PageEditJob =
@@ -27,6 +28,8 @@ export type PageEditJob =
   | { op: "overlay"; previous: Uint8Array; current: Uint8Array; options: OverlayOptions; previousPassword?: string; currentPassword?: string }
   | { op: "compress"; bytes: Uint8Array; settings: CompressSettings; password?: string }
   | { op: "textLayer"; bytes: Uint8Array; pages: OcrPage[]; password?: string }
+  | { op: "redact"; bytes: Uint8Array; marks: RedactMark[]; pictures: PagePicture[]; phrases: string[]; wasmUrl: string; password?: string }
+  | { op: "cover"; bytes: Uint8Array; covers: RedactCover[] }
   | { op: "scanSignatures"; bytes: Uint8Array; password?: string }
   | { op: "prepareSignature"; bytes: Uint8Array; options: PrepareSignatureOptions }
   | { op: "appendDss"; bytes: Uint8Array; material: ValidationMaterial }
@@ -50,6 +53,7 @@ export type PageEditResult = {
   fieldName?: string;
   removedSignatures?: number;
   leftoverImages?: boolean;
+  redaction?: RedactReport;
 };
 
 export type PageEditFailure = { message: string; pageEdit: boolean };
@@ -67,6 +71,8 @@ export function jobBuffers(job: PageEditJob) {
     case "extract":
     case "compress":
     case "textLayer":
+    case "redact":
+    case "cover":
     case "decrypt":
     case "flatten":
     case "poster":

@@ -5,6 +5,8 @@ import { useEditorUi } from "../hooks/useEditorUi";
 import { useMapMarks } from "../hooks/useMapMarks";
 import { usePdfViewer, type EditorParams, type FindQuery, type FindType, type PdfViewerApi } from "../hooks/usePdfViewer";
 import { useScrolling } from "../hooks/useScrolling";
+import { useOutsideLinks } from "../hooks/useOutsideLinks";
+import { useRedaction, type Redaction, type RedactionEdits } from "../hooks/useRedaction";
 import { useScanHint } from "../hooks/useScanHint";
 import { useTabSignatures } from "../hooks/useTabSignatures";
 import type { CommandId } from "../lib/commands";
@@ -19,7 +21,6 @@ import type { PageScales } from "../lib/measurePdf";
 import { passwordRoleOffThread, readScalesOffThread } from "../lib/pageEditWorker";
 import { physicalScales } from "../lib/scaleChoice";
 import { emptySelection, followCurrentPage, selectPage, targetPages, type PageSelection } from "../lib/pageSelection";
-import { isExternalUrl } from "../lib/markdownLinks";
 import { readPdfFromPath, type DocumentSource, type PdfSource } from "../lib/platform";
 import type { Protection } from "../lib/protection";
 import { pageLabelOf, runEnd, type LabelNumbering } from "../lib/pageLabels";
@@ -35,6 +36,7 @@ import { FindBar } from "./FindBar";
 import { usePageSheets } from "./PageSheets";
 import { MarkupList } from "./MarkupList";
 import { Sidebar, type SidebarTab } from "./Sidebar";
+import { RedactBar, RedactSummaryDialog } from "./RedactBar";
 import { ScanBar } from "./ScanBar";
 import { SignatureBar } from "./SignatureBar";
 import { SignatureDetailsDialog } from "./SignatureDetailsDialog";
@@ -88,6 +90,7 @@ export type DocumentHandle = {
   editPassword: () => void;
   editScale: (pages: number[]) => void;
   editCrop: (pages: number[]) => void;
+  redaction: Redaction["handle"];
 };
 
 export type DocumentTabProps = {
@@ -120,6 +123,7 @@ export type DocumentTabProps = {
   onUndoRemoval: (id: string) => void;
   onOpenSource: (source: DocumentSource) => void;
   compare: CompareView | null;
+  edits: RedactionEdits;
   toolChest?: (viewer: PdfViewerApi) => ReactNode;
 };
 
@@ -154,6 +158,7 @@ export const DocumentTab = forwardRef<DocumentHandle, DocumentTabProps>(function
     onUndoRemoval,
     onOpenSource,
     compare,
+    edits,
     toolChest,
   },
   ref,
@@ -162,7 +167,8 @@ export const DocumentTab = forwardRef<DocumentHandle, DocumentTabProps>(function
   const scrolling = useScrolling(viewer.containerRef);
   const editorState = useEditorUi(viewer.editorUi);
   const signatures = useTabSignatures(viewer, source.name, active, onOpenSource);
-  const scanHint = useScanHint(viewer.pdfDocument, active, viewer.containerRef, !!compare || !!signatures.bar, (pages) => onMenuCommand("recognizeText", pages));
+  const redaction = useRedaction(viewer, id, edits);
+  const scanHint = useScanHint(viewer.pdfDocument, active, viewer.containerRef, !!compare || !!signatures.bar || !!redaction.bar, (pages) => onMenuCommand("recognizeText", pages));
   const sheetOpen = !!(editorState.altText || editorState.signature || editorState.description || editorState.comment);
   const [findOpen, setFindOpen] = useState(false);
   const [findFocusToken, setFindFocusToken] = useState(0);
@@ -366,6 +372,7 @@ export const DocumentTab = forwardRef<DocumentHandle, DocumentTabProps>(function
       },
       editPassword: () => pageSheets.editPassword({ changing: !!callbacks.current.protection }),
       editCrop: (pages) => pageSheets.editCrop(pages),
+      redaction: redaction.handle,
       editScale: (pages) => {
         const doc = viewer.pdfDocument;
         if (!doc || !pages.length) {
@@ -382,35 +389,10 @@ export const DocumentTab = forwardRef<DocumentHandle, DocumentTabProps>(function
           });
       },
     }),
-    [viewer, closeFind, runFind],
+    [viewer, closeFind, runFind, redaction.handle],
   );
 
-  useEffect(() => {
-    const container = viewer.containerRef.current;
-    if (!container) {
-      return;
-    }
-    const outsideHref = (event: MouseEvent) => {
-      const href = (event.target as HTMLElement).closest("a[href]")?.getAttribute("href");
-      return href && !href.startsWith("#") ? href : null;
-    };
-    const onClick = (event: MouseEvent) => {
-      const href = outsideHref(event);
-      if (href) {
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.type === "click" && isExternalUrl(href)) {
-          onOpenUrl(href);
-        }
-      }
-    };
-    container.addEventListener("click", onClick, true);
-    container.addEventListener("auxclick", onClick, true);
-    return () => {
-      container.removeEventListener("click", onClick, true);
-      container.removeEventListener("auxclick", onClick, true);
-    };
-  }, [viewer.containerRef, onOpenUrl]);
+  useOutsideLinks(viewer.containerRef, onOpenUrl);
 
   return (
     <div className={`document-tab${active ? "" : " inactive"}`} inert={!active} data-pane-id={paneId} data-tab-id={id} style={{ gridColumn: column }}>
@@ -457,8 +439,8 @@ export const DocumentTab = forwardRef<DocumentHandle, DocumentTabProps>(function
           layers={info.layersPanel}
         />
       )}
-      <main className={`viewer-area${compare ? " comparing" : signatures.bar || scanHint.bar ? " signed" : ""}`}>
-        {compare ? <CompareBar view={pdfCompareBar(compare)} /> : <SignatureBar signatures={signatures} />}
+      <main className={`viewer-area${redaction.bar ? " signed" : compare ? " comparing" : signatures.bar || scanHint.bar ? " signed" : ""}`}>
+        {redaction.bar ? <RedactBar {...redaction.bar} /> : compare ? <CompareBar view={pdfCompareBar(compare)} /> : <SignatureBar signatures={signatures} />}
         {scanHint.bar && <ScanBar onRecognize={scanHint.recognize} onDismiss={scanHint.dismiss} />}
         {findOpen && (
           <FindBar
@@ -495,6 +477,7 @@ export const DocumentTab = forwardRef<DocumentHandle, DocumentTabProps>(function
       <EditorSheets editorUi={viewer.editorUi} state={editorState} />
       <SignatureDetailsDialog signatures={signatures} />
       {pageSheets.sheets}
+      <RedactSummaryDialog summary={redaction.summary} onClose={redaction.closeSummary} />
     </div>
   );
 });
