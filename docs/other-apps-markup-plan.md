@@ -88,7 +88,7 @@ Sticky notes delete through the same function, so test both.
 
 ## Phase 2: count all of it
 
-**Built 2026-12-31.** Checked with small generated PDFs, not yet with the real takeoffs. Notes from building it:
+**Built 2026-12-31.** Checked the same day against the three real takeoffs: 205, 141, and 335 counts, 41 lengths, and 2 polylengths, with every total and all 43 written values matching. The numbers were the same after saving a sticky note, rotating a page, and moving a page. Opening a saved copy in Bluebeam is still to do. Notes from building it:
 
 - A count's text is its name and then the group's total, so neither is shown as a comment. Anything else written there is.
 - A group member with no author or date of its own shows the lead's. A missing comment or color stays missing.
