@@ -38,8 +38,9 @@ export default function Privacy() {
           <h2>When Clumsy goes online</h2>
           <p>
             Whoever runs the server on the other end sees your IP address, the
-            same as when you visit a website. Clumsy doesn&apos;t send your
-            documents in any of these, except through a plugin you use.
+            same as when you visit a website. Clumsy never sends your documents
+            anywhere on its own. It doesn&apos;t come with any plugins, but if you
+            install one, that plugin might.
           </p>
           <ul>
             <li>
