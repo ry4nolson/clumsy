@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Compare highlights line up with the words.** In a comparison and on the Document Map's find marks, highlights could sit about half a letter off
+- **Tooltips show the right keys.** On Windows and Linux, the zoom and find buttons showed Mac shortcuts
+- **One kind of slash.** On Windows, the folder shown for a recent file mixed forward and back slashes
+
 ## [0.36.0] - 2026-12-31
 
 ### Added

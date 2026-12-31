@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { Code, Ellipsis, EllipsisVertical, FolderOpen, Minus, Moon, PanelLeft, Play, Plus, Printer, Redo2, RotateCw, Save, Search, Sun, Undo2 } from "lucide-react";
-import { shortcutFor, type CommandId } from "../lib/commands";
 import { hasCustomLabels, pageFromInput, pageLabelOf } from "../lib/pageLabels";
-import { usesMacKeys } from "../lib/platform";
+import { withShortcut } from "../lib/shortcutTitle";
 import type { MarkdownMode } from "../lib/tabs";
 import { usePersistentState } from "../lib/preferences";
 import type { ThemeChoice } from "../lib/themes";
@@ -59,11 +58,6 @@ type ToolbarProps = {
   onToggleSource: () => void;
 };
 
-const withShortcut = (label: string, id: CommandId) => {
-  const shortcut = shortcutFor(id, usesMacKeys);
-  return shortcut ? `${label} (${shortcut})` : label;
-};
-
 export function Toolbar(props: ToolbarProps) {
   const { hasDocument, markdownMode, pageNumber, pagesCount, pageLabels, scale, scaleValue } = props;
   const hasFile = hasDocument || !!markdownMode;
@@ -87,7 +81,7 @@ export function Toolbar(props: ToolbarProps) {
 
   const zoomControls = (
     <>
-      <IconButton title="Zoom out (⌘−)" onClick={() => props.onZoom(-1)}>
+      <IconButton title={withShortcut("Zoom out", "zoomOut")} onClick={() => props.onZoom(-1)}>
         <Minus size={16} />
       </IconButton>
       <select aria-label="Zoom" value={isPreset ? scaleValue : "custom"} onChange={(event) => props.onZoomValue(event.target.value)}>
@@ -98,7 +92,7 @@ export function Toolbar(props: ToolbarProps) {
           </option>
         ))}
       </select>
-      <IconButton title="Zoom in (⌘+)" onClick={() => props.onZoom(1)}>
+      <IconButton title={withShortcut("Zoom in", "zoomIn")} onClick={() => props.onZoom(1)}>
         <Plus size={16} />
       </IconButton>
       <IconButton title="Rotate Pages Right" onClick={props.onRotate}>

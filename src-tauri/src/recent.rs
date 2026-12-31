@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Path, PathBuf, MAIN_SEPARATOR};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -37,7 +37,7 @@ pub fn display_location(path: &Path, home: Option<&Path>) -> String {
     let dir = path.parent().unwrap_or(path);
     match home.and_then(|home| dir.strip_prefix(home).ok()) {
         Some(relative) if relative.as_os_str().is_empty() => "~".into(),
-        Some(relative) => format!("~/{}", relative.display()),
+        Some(relative) => format!("~{MAIN_SEPARATOR}{}", relative.display()),
         None => dir.display().to_string(),
     }
 }
@@ -178,7 +178,7 @@ mod tests {
     #[test]
     fn shortens_locations_under_home() {
         let home = Path::new("/Users/me");
-        assert_eq!(display_location(Path::new("/Users/me/Documents/x.pdf"), Some(home)), "~/Documents");
+        assert_eq!(display_location(Path::new("/Users/me/Documents/x.pdf"), Some(home)), format!("~{MAIN_SEPARATOR}Documents"));
         assert_eq!(display_location(Path::new("/Users/me/x.pdf"), Some(home)), "~");
         assert_eq!(display_location(Path::new("/Volumes/NAS/x.pdf"), Some(home)), "/Volumes/NAS");
         assert_eq!(display_location(Path::new("/Users/meow/x.pdf"), Some(home)), "/Users/meow");
