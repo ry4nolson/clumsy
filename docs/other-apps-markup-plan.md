@@ -88,6 +88,13 @@ Sticky notes delete through the same function, so test both.
 
 ## Phase 2: count all of it
 
+**Built 2026-12-31.** Checked with small generated PDFs, not yet with the real takeoffs. Notes from building it:
+
+- A count's text is its name and then the group's total, so neither is shown as a comment. Anything else written there is.
+- A group member with no author or date of its own shows the lead's. A missing comment or color stays missing.
+- Rows Clumsy totals but can't edit show a small lock (decision 2). Count rows don't, since there can be hundreds.
+- A viewport whose unlabeled scale works out to full size still counts as no scale. CAD exports write those, and taking one would skip the "no scale yet" question.
+
 **Read values for markup Clumsy won't edit (5, 6).** The refusal to edit is right. The missing value isn't.
 
 - `readMarkup` keeps returning only what Clumsy can edit. Add a second result, `measured`: read-only values for grouped, locked, read-only, and leadered measurements, by annotation id. Hidden and NoView annotations stay out.

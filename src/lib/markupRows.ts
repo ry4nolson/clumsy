@@ -28,6 +28,7 @@ export type AnnotationEntry = {
   id: string;
   pageIndex: number;
   annotationType: number;
+  type?: string;
   rect: number[];
   color: number[] | null;
   author: string;
@@ -93,7 +94,7 @@ export function rowFromMarkup(markup: Markup, pageLabels: string[] | null, extra
 }
 
 export function rowFromAnnotation(entry: AnnotationEntry, pageLabels: string[] | null, status: ReviewStatus | null, measurement?: Markup): MarkupRow {
-  const type = measurement ? typeOfMarkup(measurement) : (annotationTypeNames[entry.annotationType] ?? "Markup");
+  const type = measurement ? typeOfMarkup(measurement) : (entry.type ?? annotationTypeNames[entry.annotationType] ?? "Markup");
   return {
     id: entry.id,
     pageIndex: entry.pageIndex,

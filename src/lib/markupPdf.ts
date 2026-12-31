@@ -1,12 +1,13 @@
 import { PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString, type PDFContext, type PDFDocument, type PDFObject } from "@cantoo/pdf-lib";
 import { STAMP_NAME_PREFIX, isLineKind, isMeasureKind, isOpenKind, isTextKind, isVertexKind, kindLabels, pointsBox, quadsBox, type Markup, type MarkupKind, type MeasureSettings } from "./markup";
 import { STAMP_IMAGE_KEY, setStampKeys } from "./customStampPdf";
-import { removeAnnotation } from "./annotationRemoval";
+import { isGroupMember, removeAnnotation } from "./annotationRemoval";
+import { ownDetailsOf, rgbOf, subjectOf, type OwnDetails } from "./annotationDetails";
 import { addAppearance, fontDict, winAnsiSafe, type AppearanceFonts } from "./markupAppearance";
 import { defaultFormat, fullSize } from "./measure";
 import { captionText, measurePoints, settingsOf } from "./measureMarkup";
 import { commentIn } from "./measureComment";
-import { measureIntents, measurementFromDict, setMeasureKeys, viewportAt, viewportsOf, type Viewport } from "./measurePdf";
+import { measureIntents, measurementFromDict, numbersOf, setMeasureKeys, viewportAt, viewportsOf, type Viewport } from "./measurePdf";
 import { boxFromRect, orientedQuads, outerRect, outsetOf, shapeRect } from "./markupShapes";
 import { pageLeafRefs } from "./pdfStructure";
 import { stampDesign, stampLabel } from "./stampSymbols";
@@ -153,11 +154,6 @@ function rectOf(dict: PDFDict | undefined, key = "Rect") {
   return [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)];
 }
 
-function numbersOf(array: PDFArray | undefined) {
-  const values = array?.asArray().map((_, index) => array.lookupMaybe(index, PDFNumber)?.asNumber());
-  return values && !values.some((value) => value === undefined) ? (values as number[]) : null;
-}
-
 function movePopup(context: PDFContext, dict: PDFDict, before: number[] | null, after: number[]) {
   const popup = dict.lookupMaybe(name("Popup"), PDFDict);
   const popupRect = rectOf(popup);
@@ -219,21 +215,6 @@ export function applyMarkup(doc: PDFDocument, markup: Markup[], pages = pageLeaf
   }
 }
 
-function rgbOf(array: PDFArray | undefined) {
-  const values = numbersOf(array);
-  if (!values?.length) {
-    return null;
-  }
-  if (values.length === 1) {
-    return [values[0], values[0], values[0]];
-  }
-  if (values.length === 4) {
-    const [c, m, y, k] = values;
-    return [(1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k)];
-  }
-  return values.slice(0, 3);
-}
-
 function borderOf(dict: PDFDict) {
   const style = dict.lookupMaybe(name("BS"), PDFDict);
   const border = dict.lookupMaybe(name("Border"), PDFArray);
@@ -248,7 +229,7 @@ function borderOf(dict: PDFDict) {
 function kindOf(dict: PDFDict, readOnly: boolean): MarkupKind | null {
   const measurement = measurementFromDict(dict);
   if (measurement) {
-    return measurement.leadered || (measurement.segmented && !readOnly) ? null : measurement.kind;
+    return (measurement.leadered || measurement.segmented) && !readOnly ? null : measurement.kind;
   }
   const subtype = dict.lookupMaybe(name("Subtype"), PDFName)?.decodeText();
   switch (subtype) {
@@ -296,7 +277,7 @@ export function markupFromDict(dict: PDFDict, id: string, pageIndex: number, { a
   const kind = kindOf(dict, readOnly);
   const rect = rectOf(dict);
   const flags = dict.lookupMaybe(name("F"), PDFNumber)?.asNumber() ?? 0;
-  if (!kind || !rect || dict.has(name("IRT")) || (!anyFlags && flags & SKIPPED_FLAGS) || (isLineKind(kind) && !isMeasureKind(kind) && isMeasurement(dict))) {
+  if (!kind || !rect || (dict.has(name("IRT")) && !(readOnly && isGroupMember(dict))) || (!anyFlags && flags & SKIPPED_FLAGS) || (isLineKind(kind) && !isMeasureKind(kind) && isMeasurement(dict))) {
     return null;
   }
   const { width, dash } = borderOf(dict);
@@ -383,7 +364,7 @@ function eachAnnotation(doc: PDFDocument, read: (dict: PDFDict, id: string, page
 export function readSubjects(doc: PDFDocument): Record<string, string> {
   const subjects: Record<string, string> = {};
   eachAnnotation(doc, (dict, id) => {
-    const subject = textOf(dict.get(name("Subj")));
+    const subject = subjectOf(dict);
     if (subject) {
       subjects[id] = subject;
     }
@@ -391,10 +372,10 @@ export function readSubjects(doc: PDFDocument): Record<string, string> {
   return subjects;
 }
 
-export type FileAnnotations = { markup: Markup[]; measured: Markup[]; drawnTextBoxes: string[] };
+export type FileAnnotations = { markup: Markup[]; measured: Markup[]; own: Record<string, OwnDetails>; drawnTextBoxes: string[] };
 
 export function readAnnotations(doc: PDFDocument): FileAnnotations {
-  const found: FileAnnotations = { markup: [], measured: [], drawnTextBoxes: [] };
+  const found: FileAnnotations = { markup: [], measured: [], own: {}, drawnTextBoxes: [] };
   const pages = new Map<PDFDict, { pageRotation: number; viewports: () => Viewport[] }>();
   const pageOptions = (page: PDFDict) => {
     let known = pages.get(page);
@@ -406,6 +387,10 @@ export function readAnnotations(doc: PDFDocument): FileAnnotations {
     return known;
   };
   eachAnnotation(doc, (dict, id, pageIndex, page) => {
+    const own = ownDetailsOf(dict);
+    if (own) {
+      found.own[id] = own;
+    }
     if (hasDrawnTextBox(dict)) {
       found.drawnTextBoxes.push(id);
       return;
@@ -416,7 +401,7 @@ export function readAnnotations(doc: PDFDocument): FileAnnotations {
       found.markup.push(markup);
       return;
     }
-    if (measurementFromDict(dict)?.segmented && !((dict.lookupMaybe(name("F"), PDFNumber)?.asNumber() ?? 0) & UNSEEN_FLAGS)) {
+    if (measurementFromDict(dict) && !((dict.lookupMaybe(name("F"), PDFNumber)?.asNumber() ?? 0) & UNSEEN_FLAGS)) {
       const measured = markupFromDict(dict, id, pageIndex, { ...options, anyFlags: true, readOnly: true });
       if (measured) {
         found.measured.push(measured);

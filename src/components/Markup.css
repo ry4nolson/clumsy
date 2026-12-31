@@ -371,8 +371,9 @@
   white-space: nowrap;
 }
 
-.markup-type {
-  white-space: nowrap;
+.markup-lock {
+  display: inline-flex;
+  color: var(--ash);
 }
 
 .markup-facts {
@@ -489,6 +490,7 @@
 
 .markup-type {
   color: var(--ash);
+  white-space: nowrap;
   font-size: 11px;
 }
 

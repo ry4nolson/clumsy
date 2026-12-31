@@ -1,3 +1,4 @@
+import type { OwnDetails } from "./annotationDetails";
 import { isMeasureKind, type Markup } from "./markup";
 import { listedAnnotationTypes, rowFromAnnotation, rowFromMarkup, type AnnotationEntry, type MarkupRow } from "./markupRows";
 import { isStickyNote, noteFromAnnotation, visibleNotes, type StickyNote } from "./notes";
@@ -16,6 +17,7 @@ export type AnnotationRecord = {
   modificationDate?: string | null;
   creationDate?: string | null;
   inReplyTo?: string | null;
+  replyType?: string;
   stateModel?: string | { name?: string } | null;
   state?: string | { name?: string } | null;
   it?: string;
@@ -39,6 +41,7 @@ export type RowSources = {
   clumsy: Markup[];
   clumsyFileIds: Set<string>;
   measured: Markup[];
+  own: Record<string, OwnDetails>;
   noteChanges: StickyNote[];
   editors: EditorRecord[];
   pageLabels: string[] | null;
@@ -51,12 +54,27 @@ const NO_VIEW = 32;
 const SIGNATURE_EDITOR = 101;
 const STAMP = 13;
 const FREETEXT = 3;
+const COUNT_INTENT = "PolygonCount";
 
 const rgb = (color: ArrayLike<number> | null | undefined) => (color && color.length >= 3 ? Array.from(color, (value) => value / 255) : null);
 const textOf = (record: AnnotationRecord) => record.contentsObj?.str || record.richText?.str || "";
+const isReply = (record: AnnotationRecord) => !!record.inReplyTo && (record.replyType !== "Group" || isStateReply(record));
+
+function commentOf(record: AnnotationRecord, own: OwnDetails | undefined, editor: EditorRecord | undefined, measurement: Markup | undefined) {
+  if (measurement) {
+    return measurement.comment ?? "";
+  }
+  if (editor?.popup) {
+    return editor.popup.deleted ? "" : (editor.popup.contents ?? "");
+  }
+  if (editor?.annotationType === FREETEXT) {
+    return editor.value ?? "";
+  }
+  return own ? (own.comment ?? record.richText?.str ?? "") : textOf(record);
+}
 
 export function assembleRows(sources: RowSources): MarkupRow[] {
-  const { annotations, subjects, clumsy, clumsyFileIds, measured, noteChanges, editors, pageLabels, author, time } = sources;
+  const { annotations, subjects, clumsy, clumsyFileIds, measured, own, noteChanges, editors, pageLabels, author, time } = sources;
   const byId = new Map(annotations.map((record) => [record.id, record]));
   const statusParent = (record: AnnotationRecord) => {
     const seen = new Set<string>();
@@ -111,7 +129,7 @@ export function assembleRows(sources: RowSources): MarkupRow[] {
     const editor = edited.get(record.id);
     if (
       !listedAnnotationTypes.has(record.annotationType) ||
-      record.inReplyTo ||
+      isReply(record) ||
       isStickyNote(record) ||
       clumsyFileIds.has(record.id) ||
       flags & (HIDDEN | NO_VIEW) ||
@@ -120,16 +138,18 @@ export function assembleRows(sources: RowSources): MarkupRow[] {
       continue;
     }
     const measurement = measuredById.get(record.id);
+    const details = own[record.id] as OwnDetails | undefined;
     const entry: AnnotationEntry = {
       id: record.id,
       pageIndex: record.pageIndex,
       annotationType: record.annotationType,
+      type: record.it === COUNT_INTENT ? "Count" : undefined,
       rect: Array.from(editor?.rect ?? record.rect),
-      color: rgb(editor?.color ?? record.color),
-      author: record.titleObj?.str || "",
+      color: details && !editor?.color ? details.color : rgb(editor?.color ?? record.color),
+      author: details?.author || record.titleObj?.str || "",
       subject: subjects[record.id] ?? "",
-      comment: measurement ? (measurement.comment ?? "") : editor?.popup ? (editor.popup.deleted ? "" : (editor.popup.contents ?? "")) : editor?.annotationType === FREETEXT ? (editor.value ?? "") : textOf(record),
-      date: time(record.modificationDate || record.creationDate),
+      comment: commentOf(record, details, editor, measurement),
+      date: time(details?.date || record.modificationDate || record.creationDate),
       source: editor ? "editor" : "file",
       target: "annotation",
     };

@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Takeoffs from other apps are counted in full.** A set of count markups used to show as one row per group in the Markups tab. Now every count is listed under its subject, and Clumsy counts the marks themselves instead of trusting the number written on them. Grouped shapes and measurements are listed too, each with its own author, color, and comment
+- **Lengths with leader lines, and locked or grouped measurements, are in the totals.** They used to be left out without a word. Clumsy still won't change them, and a small lock on the row says so
+- **Drawing scales with no name are used.** Some apps save a scale without writing out what it's called, and Clumsy ignored it and measured at the wrong size. It now reads the scale and names it itself
+
 ## [0.36.0] - 2026-12-31
 
 ### Added

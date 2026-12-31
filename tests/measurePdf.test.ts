@@ -10,6 +10,7 @@ import {
   measureKindOf,
   measurementFromDict,
   pageBoxOf,
+  pageScaleOf,
   scaleFromMeasure,
   setMeasureKeys,
   setPageScale,
@@ -125,13 +126,38 @@ describe("measure dictionaries", () => {
     const { context } = doc;
     const cad = foreignMeasure(doc, { R: PDFString.of(" "), X: [context.obj({ U: PDFString.of(" "), C: 0.35278 })] });
     const blankUnit = foreignMeasure(doc, { R: PDFString.of("1:100"), X: [context.obj({ U: PDFString.of(" "), C: 0.35278 })] });
-    const blankRatio = foreignMeasure(doc, { R: PDFString.of(""), X: [context.obj({ U: PDFString.of("mm"), C: 0.35278 })] });
     const geo = foreignMeasure(doc, { Subtype: "GEO", R: PDFString.of("1:100"), X: [context.obj({ U: PDFString.of("mm"), C: 1 })] });
     const odd = foreignMeasure(doc, { R: PDFString.of("1:100"), X: [context.obj({ U: PDFString.of("furlong"), C: 1 })] });
     const zero = foreignMeasure(doc, { R: PDFString.of("1:100"), X: [context.obj({ U: PDFString.of("mm"), C: 0 })] });
-    for (const measure of [cad, blankUnit, blankRatio, geo, odd, zero, undefined]) {
+    for (const measure of [cad, blankUnit, geo, odd, zero, undefined]) {
       expect(scaleFromMeasure(measure)).toBeNull();
     }
+  });
+});
+
+describe("a scale with no label", () => {
+  const unlabeled = (doc: PDFDocument, unit: string, factor: number, fields = {}) => foreignMeasure(doc, { X: [doc.context.obj({ U: PDFString.of(unit), C: factor })], ...fields });
+
+  it("gets one built from its factor", async () => {
+    const doc = await PDFDocument.create();
+    const label = (unit: string, factor: number, fields = {}) => scaleFromMeasure(unlabeled(doc, unit, factor, fields))?.label;
+    expect(label("ft", 0.1111)).toBe(`1/8" = 1'-0"`);
+    expect(label("ft", 0.1111, { R: PDFString.of(" ") })).toBe(`1/8" = 1'-0"`);
+    expect(label("mm", 35.2778)).toBe("1:100");
+    expect(label("ft", 7 / 72)).toBe(`1" = 7.00 ft`);
+    expect(label("mm", 0.35278)).toBe("Full size (1:1)");
+    expect(scaleFromMeasure(unlabeled(doc, "ft", 0.1111))!.inchesPerPoint).toBeCloseTo(1.3332, 9);
+  });
+
+  it("counts for a viewport unless it only says full size", async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([612, 792]);
+    const page = pageDict(doc);
+    const over = (measure: PDFDict) => page.set(name("VP"), doc.context.obj([{ BBox: [0, 0, 612, 792], Measure: measure }] as never));
+    over(unlabeled(doc, "ft", 1 / 9));
+    expect(pageScaleOf(page)?.scale.label).toBe(`1/8" = 1'-0"`);
+    over(unlabeled(doc, "mm", 0.35278));
+    expect(pageScaleOf(page)).toBeNull();
   });
 });
 

@@ -8,7 +8,7 @@ const name = (value: string) => PDFName.of(value);
 
 const textOf = (value: PDFObject | undefined) => (value instanceof PDFString || value instanceof PDFHexString || value instanceof PDFName ? value.decodeText() : null);
 
-const isGroupMember = (dict: PDFDict) => dict.get(name("IRT")) instanceof PDFRef && dict.lookup(name("RT")) === name("Group");
+export const isGroupMember = (dict: PDFDict) => dict.get(name("IRT")) instanceof PDFRef && dict.lookup(name("RT")) === name("Group");
 
 const inheritedKeys = ["T", "Contents", "C", "M", "CreationDate"];
 

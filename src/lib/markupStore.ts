@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
+import type { OwnDetails } from "./annotationDetails";
 import type { UndoableCommand } from "./commentManager";
 import { hideAnnotations } from "./hiddenAnnotations";
 import { forgetImageCoordinates } from "./imageRegions";
@@ -14,7 +15,7 @@ const KEEP_LAYERS = { keepAnnotationLayer: true, keepAnnotationEditorLayer: true
 
 type StorePageView = { reset(options: Record<string, boolean>): void; imageCoordinates: unknown; pdfPage?: { imageCoordinates: unknown } | null };
 
-export type FileMarkup = { markup: Markup[]; measured: Markup[]; drawnTextBoxes: string[]; subjects: Record<string, string> };
+export type FileMarkup = { markup: Markup[]; measured: Markup[]; own: Record<string, OwnDetails>; drawnTextBoxes: string[]; subjects: Record<string, string> };
 
 export type MarkupEntry = { id: string; pageIndex: number; after: Markup | null };
 
@@ -51,6 +52,7 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
   let file: Promise<Markup[]> | null = null;
   let subjects: Record<string, string> = {};
   let measured: Markup[] = [];
+  let own: Record<string, OwnDetails> = {};
   let drawnTextBoxes: string[] = [];
   let fileByPage = new Map<number, Markup[]>();
   let hiddenIds = new Set<string>();
@@ -76,10 +78,10 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     }
     file ??= hooks
       .readFile(owner)
-      .catch(() => ({ markup: [], measured: [], drawnTextBoxes: [], subjects: {} }))
+      .catch(() => ({ markup: [], measured: [], own: {}, drawnTextBoxes: [], subjects: {} }))
       .then(({ markup: list, ...found }) => {
         if (doc === owner) {
-          ({ subjects, measured, drawnTextBoxes } = found);
+          ({ subjects, measured, own, drawnTextBoxes } = found);
           fileByPage = groupByPage(list);
           known = null;
           syncHidden();
@@ -114,6 +116,7 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     file = null;
     subjects = {};
     measured = [];
+    own = {};
     drawnTextBoxes = [];
     scales = null;
     scaleList = [];
@@ -210,7 +213,7 @@ export function createMarkupStore(viewer: PDFViewer, hooks: StoreHooks) {
     loadFile,
     async listAll() {
       const list = await loadFile();
-      return { markup: all(), fileIds: new Set(list.map((markup) => markup.id)), measured, drawnTextBoxes, subjects };
+      return { markup: all(), fileIds: new Set(list.map((markup) => markup.id)), measured, own, drawnTextBoxes, subjects };
     },
     loaded: () => !!file,
     loadScales,
