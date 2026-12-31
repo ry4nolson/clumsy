@@ -131,7 +131,7 @@ pdf.js ignores both of these, and decks exported from Keynote and Beamer often c
 
 ## Later, maybe
 
-- **Phones and tablets.** Android's `Presentation` class for a second display. The same two-surface model, different plumbing. After Android is out of experimental.
+- **Phones and tablets.** An iPad presenting to a projector over HDMI or AirPlay (UIKit's external `UIScene`), and Android's `Presentation` class for a second display. The same two-surface model, different plumbing. After mobile is out of experimental.
 - **A phone as the clicker.** Clumsy on a phone driving a show on the Mac over the local network, showing the presenter view. Fun, and a lot of pairing and network work.
 - **Markdown as slides.** Split a Markdown file on `---` (the Marp and reveal.js convention) and present it. For now, Print > Save as PDF and present that.
 - **Video in slides.** pdf.js doesn't play `/RichMedia` or `/Screen` annotations, so an embedded video shows its poster frame or nothing. Known gap; a link to a video file still opens it.

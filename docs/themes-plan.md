@@ -132,6 +132,6 @@ If Clumsy uses the same encoding, a theme string copies between the two apps. On
 ## Done when
 
 - `styles.css` is split, no file over 500 lines, and no chrome color is hard-coded.
-- All nine choices work on macOS, Windows, Linux, and Android, with native menus matching the base.
+- All nine choices work on macOS, Windows, Linux, Android, and iOS, with native menus matching the base.
 - Pages, markup, compare, find, and signature colors look identical in every theme.
 - No flash on launch, and the theme survives restart and update.

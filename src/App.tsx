@@ -70,7 +70,7 @@ import {
   clearRecentFiles,
   closeWindow,
   hasOverlayTitlebar,
-  isMac,
+  usesMacKeys,
   isMobile,
   onCloseRequested,
   onFileDrop,
@@ -249,7 +249,7 @@ export default function App() {
     desktopShell: !isMobile,
     canSetDefaultApp,
     documentMapAvailable: viewMenuState.documentMapAvailable,
-    isMac,
+    isMac: usesMacKeys,
     tabs: documentTabs.map((tab) => ({ id: tab.id, name: tab.name, path: tab.path })),
     recent: recentFiles ?? [],
     pages: hasDocument && activeSnapshot ? { labels: activeSnapshot.pageLabels, count: activeSnapshot.pagesCount } : null,
@@ -448,7 +448,7 @@ export default function App() {
     { groups: menuGroups(plugins.commands), kind: activeTab.kind, sources: plugins.sources.list.map(({ id, label }) => ({ id, label })) },
   );
 
-  useKeyboardShortcuts(isMac, (id) => runCommandRef.current(id), (typing) => {
+  useKeyboardShortcuts(usesMacKeys, (id) => runCommandRef.current(id), (typing) => {
     if (markdownSnapshot?.findOpen) {
       activeMarkdown()?.closeFind();
     } else if (activeSnapshot?.findOpen) {
@@ -475,7 +475,7 @@ export default function App() {
         panes={workspace.panes}
         focusedPaneId={workspace.focusedPaneId}
         tabItems={tabItems}
-        newTabShortcut={shortcutFor("newTab", isMac) ?? ""}
+        newTabShortcut={shortcutFor("newTab", usesMacKeys) ?? ""}
         toolbar={
             <Toolbar
               titlebarInset={hasOverlayTitlebar && !fullscreen}
@@ -524,7 +524,7 @@ export default function App() {
         <TabContents
           workspace={workspace}
           welcome={{
-            shortcut: shortcutFor("open", isMac) ?? "",
+            shortcut: shortcutFor("open", usesMacKeys) ?? "",
             recent: recentFiles,
             onOpen: () => openSource(pickDocument()),
             onOpenRecent: openRecent,
@@ -591,7 +591,7 @@ export default function App() {
         onRestart={() => quitApp(true)}
         onClose={() => setInfoSheet(null)}
       />
-      <ShortcutsDialog open={infoSheet?.kind === "shortcuts"} isMac={isMac} onClose={() => setInfoSheet(null)} />
+      <ShortcutsDialog open={infoSheet?.kind === "shortcuts"} isMac={usesMacKeys} onClose={() => setInfoSheet(null)} />
       <StampPicker {...markupControls.picker} />
       <ToolSheet {...markupControls.chest.sheet} />
       <PluginSheets plugins={plugins} />
