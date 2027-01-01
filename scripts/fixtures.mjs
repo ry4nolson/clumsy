@@ -18,6 +18,7 @@ import {
   StandardFonts,
   rgb,
 } from "@cantoo/pdf-lib";
+import { drawingSet } from "./drawing-fixtures.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(process.argv[2] ?? join(homedir(), "Documents", "clumsy-fixtures"));
@@ -442,6 +443,9 @@ async function main() {
   await save(await calcDocument('this.getField("opened").value = "ready";'), "form-calc.pdf");
   await save(await calcDocument("while (true) {}"), "hostile/script-loop.pdf");
   await save(await calcDocument("app.setInterval(\"app.alert('Again')\", 20);"), "hostile/script-alerts.pdf");
+
+  await save(await drawingSet(55, random), "drawings-55.pdf");
+  await save(await drawingSet(1, random, { counts: 335 }), "takeoff-335.pdf");
 
   const dense = await textDocument(20, 5);
   dense.getPages().forEach((page) => {

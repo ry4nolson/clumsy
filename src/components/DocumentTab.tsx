@@ -4,7 +4,6 @@ import { useDocumentMenu } from "../hooks/useDocumentMenu";
 import { useEditorUi } from "../hooks/useEditorUi";
 import { useMapMarks } from "../hooks/useMapMarks";
 import { usePdfViewer, type EditorParams, type FindQuery, type FindType, type PdfViewerApi } from "../hooks/usePdfViewer";
-import { useScrolling } from "../hooks/useScrolling";
 import { useScanHint } from "../hooks/useScanHint";
 import { useTabSignatures } from "../hooks/useTabSignatures";
 import type { CommandId } from "../lib/commands";
@@ -159,7 +158,6 @@ export const DocumentTab = forwardRef<DocumentHandle, DocumentTabProps>(function
   ref,
 ) {
   const viewer = usePdfViewer();
-  const scrolling = useScrolling(viewer.containerRef);
   const editorState = useEditorUi(viewer.editorUi);
   const signatures = useTabSignatures(viewer, source.name, active, onOpenSource);
   const scanHint = useScanHint(viewer.pdfDocument, active, viewer.containerRef, !!compare || !!signatures.bar, (pages) => onMenuCommand("recognizeText", pages));
@@ -420,7 +418,7 @@ export const DocumentTab = forwardRef<DocumentHandle, DocumentTabProps>(function
           onTab={onSidebarTab}
           pdfDocument={viewer.pdfDocument}
           previewLayers={info.previewLayers}
-          paused={!active || scrolling}
+          paused={!active || viewer.busy}
           restoreImages={darkPages && keepImages}
           currentPage={viewer.pageNumber}
           pageLabels={viewer.pageLabels}
@@ -483,7 +481,7 @@ export const DocumentTab = forwardRef<DocumentHandle, DocumentTabProps>(function
           pdfDocument={viewer.pdfDocument}
           layers={info.previewLayers}
           containerRef={viewer.containerRef}
-          paused={!active || scrolling}
+          paused={!active || viewer.busy}
           restoreImages={darkPages && keepImages}
           currentPage={viewer.pageNumber}
           rotation={viewer.pagesRotation}

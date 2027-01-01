@@ -3,11 +3,10 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { MapMark, MapMarks } from "../hooks/useMapMarks";
 import { usePreviewImages } from "../hooks/usePreviewImages";
 import { mergeMarks, rotateRect } from "../lib/diffRects";
-import { previewRender, type PreviewLayers } from "../lib/imageRestore";
-import { copyRenderedPage } from "../lib/pageCanvases";
+import type { PreviewLayers } from "../lib/imageRestore";
+import { focusPreviews, requestPreview } from "../lib/pagePreviews";
 import { startsCompact } from "../lib/drawer";
 import { MAP_MAX_WIDTH, MAP_PADDING, layoutMap, scrollForSlider, sliderFor, visibleRange, type MapArea, type MapRect, type PageBox, type ViewerScroll } from "../lib/documentMap";
-import { createRenderQueue, type RenderQueue } from "../lib/renderQueue";
 
 const MIN_SLIDER_HEIGHT = 4;
 const KEEP_RENDERED = 10;
@@ -53,10 +52,9 @@ type MapPageProps = {
   restoreImages: boolean;
   selected: boolean;
   marks: MapMark[] | undefined;
-  queue: RenderQueue;
 };
 
-const MapPage = memo(function MapPage({ pdfDocument, layers, index, rotation, rect, renderWidth, visible, paused, restoreImages, selected, marks, queue }: MapPageProps) {
+const MapPage = memo(function MapPage({ pdfDocument, layers, index, rotation, rect, renderWidth, visible, paused, restoreImages, selected, marks }: MapPageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawn = useRef(false);
   const { overlayRef, show } = usePreviewImages(restoreImages);
@@ -75,47 +73,21 @@ const MapPage = memo(function MapPage({ pdfDocument, layers, index, rotation, re
     if (!visible || paused || !canvas || !renderWidth || drawn.current) {
       return;
     }
-    let cancelled = false;
-    let renderTask: ReturnType<Awaited<ReturnType<PDFDocumentProxy["getPage"]>>["render"]> | null = null;
-    const remove = queue(index, async () => {
-      if (cancelled) {
-        return;
-      }
-      const page = await pdfDocument.getPage(index + 1);
-      if (cancelled) {
-        return;
-      }
-      show(null);
-      const width = renderWidth * window.devicePixelRatio;
-      const turn = (page.rotate + rotation) % 360;
-      if (await copyRenderedPage(pdfDocument, page, rotation, canvas, width, () => cancelled)) {
-        drawn.current = !cancelled;
-        if (!cancelled) {
-          show({ page, canvas, rotation: turn });
-        }
-        return;
-      }
-      if (cancelled) {
-        return;
-      }
-      const base = page.getViewport({ scale: 1, rotation: turn });
-      renderTask = previewRender(page, canvas, page.getViewport({ scale: width / base.width, rotation: turn }), layers);
-      try {
-        await renderTask.promise;
-        drawn.current = !cancelled;
-        if (!cancelled) {
-          show({ page, canvas, rotation: turn });
-        }
-      } finally {
-        page.cleanup();
-      }
+    return requestPreview({
+      pdfDocument,
+      layers,
+      index,
+      rotation,
+      canvas,
+      width: renderWidth,
+      priority: 1,
+      onStart: () => show(null),
+      onDrawn: (page) => {
+        drawn.current = true;
+        show({ page, canvas, rotation: (page.rotate + rotation) % 360 });
+      },
     });
-    return () => {
-      cancelled = true;
-      remove();
-      renderTask?.cancel();
-    };
-  }, [visible, paused, pdfDocument, index, rotation, renderWidth, queue, show, layers]);
+  }, [visible, paused, pdfDocument, index, rotation, renderWidth, show, layers]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -168,9 +140,7 @@ export function DocumentMap({ pdfDocument, layers, containerRef, paused, restore
   const [geometry, setGeometry] = useState<Geometry>({ boxes: [], height: 0 });
   const [range, setRange] = useState({ first: 0, last: -1 });
   const [dragging, setDragging] = useState(false);
-  const focus = useRef(currentPage - 1);
-  focus.current = currentPage - 1;
-  const queue = useMemo(() => pdfDocument && createRenderQueue(() => focus.current), [pdfDocument]);
+  focusPreviews(pdfDocument, currentPage - 1);
   const layout = useMemo(() => layoutMap(geometry.boxes, geometry.height, area), [geometry, area]);
   const current = useRef({ layout, area });
   current.current = { layout, area };
@@ -309,7 +279,6 @@ export function DocumentMap({ pdfDocument, layers, containerRef, paused, restore
             restoreImages={restoreImages}
             selected={selected.has(index)}
             marks={marks.get(index)}
-            queue={queue}
           />
         ))}
       </div>
