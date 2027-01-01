@@ -25,6 +25,7 @@
         "Reorder by dragging thumbnails. Rotate, delete, or extract.",
         "Insert pages from other PDFs or images, combine files, or make a new PDF from photos.",
         "Recognize the text in scans (OCR) so you can search and copy it. Nothing is uploaded.",
+        "Redact with a black box or a blur. What's underneath is taken out of the file, not just covered.",
         "Set a password, change it, or remove it.",
         "Every page change can be undone."
       ]

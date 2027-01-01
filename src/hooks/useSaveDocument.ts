@@ -15,6 +15,7 @@ import {
   writePdf,
 } from "../lib/platform";
 import { encryptPdfOffThread, signaturesRemovedBy } from "../lib/pageEditWorker";
+import { confirmSaveUnredacted } from "../lib/redactPrompts";
 import { ANNOTATIONS_REWRITE_ACTION } from "../lib/signatureBytes";
 import { confirmSignatureRemoval } from "../lib/signatureWarning";
 import { remoteSaver } from "../lib/plugins/remoteSave";
@@ -87,7 +88,7 @@ export function useWriteAndReload({ workspaceRef, viewStateOf, update }: Workspa
   );
 }
 
-export function useSaveDocument({ workspaceRef, handles, markdownHandles, update }: WorkspaceApi, settled: (tabId: string) => Promise<void>) {
+export function useSaveDocument({ workspaceRef, handles, markdownHandles, update }: WorkspaceApi, settled: (tabId: string) => Promise<void>, unredactedVersions: (tabId: string) => () => void) {
   const savingRef = useRef(new Set<string>());
 
   const saveMarkdown = async (tab: MarkdownDocTab, saveAs: boolean) => {
@@ -149,6 +150,10 @@ export function useSaveDocument({ workspaceRef, handles, markdownHandles, update
     (document.activeElement as HTMLElement | null)?.blur();
     savingRef.current.add(target.id);
     try {
+      const pending = handles.current.get(target.id)?.redaction.pending();
+      if (pending && !(await confirmSaveUnredacted(pending))) {
+        return;
+      }
       await settled(target.id);
       const tab = workspaceRef.current.tabs[target.id];
       const handle = handles.current.get(target.id);
@@ -156,6 +161,7 @@ export function useSaveDocument({ workspaceRef, handles, markdownHandles, update
         return;
       }
       await handle.viewer.editorUi?.scripting.runAction("WillSave");
+      const forgetUnredacted = unredactedVersions(tab.id);
       const saved = await handle.viewer.save();
       if (!saved) {
         return;
@@ -178,6 +184,7 @@ export function useSaveDocument({ workspaceRef, handles, markdownHandles, update
       if (!isDesktop) {
         downloadPdf(tab.name, bytes);
         handle.viewer.markSaved(saved);
+        forgetUnredacted();
         return;
       }
       const remote = await saveToSource(tab, saveAs, () => bytes);
@@ -188,6 +195,7 @@ export function useSaveDocument({ workspaceRef, handles, markdownHandles, update
       if (remote !== "saved" && !written) {
         return;
       }
+      forgetUnredacted();
       const latestTab = workspaceRef.current.tabs[tab.id];
       const unchanged = latestTab?.kind === "document" && latestTab.source === tab.source;
       if (unchanged) {
@@ -210,7 +218,7 @@ export function useSaveDocument({ workspaceRef, handles, markdownHandles, update
     } finally {
       savingRef.current.delete(target.id);
     }
-  }, [handles, markdownHandles, settled, update, workspaceRef]);
+  }, [handles, markdownHandles, settled, unredactedVersions, update, workspaceRef]);
 }
 
 export function useSaveAll({ workspaceRef, hasUnsavedChanges, selectTab }: WorkspaceApi, save: (saveAs: boolean, tabId?: string) => Promise<void>) {

@@ -13,6 +13,8 @@
   --page-faint: #9ca3af;
   --find-mark: rgb(234 179 8);
   --find-mark-current: rgb(249 115 22);
+  --redact-mark: rgb(200 30 30);
+  --redact-mark-fill: rgb(220 38 38 / 0.18);
 
   --danger: #dc2626;
   --diff-removed: #dc2626;

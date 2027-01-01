@@ -1,0 +1,125 @@
+.redact-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.redact-drawing .redact-layer {
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.redact-mark {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid var(--redact-mark);
+  background: var(--redact-mark-fill);
+}
+
+.redact-mark.draft {
+  border-style: dashed;
+}
+
+.redact-mark-remove {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--redact-mark);
+  color: white;
+  font: 13px/18px system-ui, sans-serif;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.redact-drawing .redact-mark-remove {
+  pointer-events: auto;
+}
+
+.redact-mark:hover > .redact-mark-remove,
+.redact-mark-remove:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .redact-mark-remove {
+    opacity: 1;
+  }
+}
+
+.redact-bar {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.redact-bar > * {
+  flex-shrink: 0;
+}
+
+.redact-bar .signature-bar-text {
+  flex: 1 1 0;
+  min-width: 140px;
+}
+
+.redact-bar .segmented button {
+  height: 20px;
+}
+
+.redact-search {
+  display: flex;
+  gap: 4px;
+}
+
+.redact-bar input,
+.redact-bar select {
+  width: 130px;
+  height: 24px;
+  font-size: 12px;
+}
+
+.redact-bar select {
+  border: 1px solid var(--ink-line);
+  border-radius: 6px;
+  background: var(--ink-elevated);
+  color: var(--bone);
+}
+
+.redact-warning {
+  position: absolute;
+  inset: 34px 0 auto;
+  z-index: 21;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 10px;
+  border-bottom: 1px solid var(--ink-line);
+  border-left: 3px solid var(--ember-text);
+  background: var(--ink-elevated);
+  color: var(--bone);
+  font-size: 12px;
+}
+
+.redact-warning > span {
+  flex: 1;
+}
+
+.redact-summary {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.redact-leftovers {
+  max-height: 180px;
+  margin: 0;
+  padding: 0 0 0 18px;
+  overflow: auto;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

@@ -5,10 +5,11 @@ import { dropTargetAt } from "../lib/dropTarget";
 import { changesDocument, countAfterEdit, keepsOffset, pageAfterEdit, pageRanges, selectionAfterEdit, staysInPlace, type PageEdit } from "../lib/pageEditPlan";
 import { openedFiles, pickImages, type OpenedFile } from "../lib/imageFiles";
 import { imagesIn, imagesToSource, markdownIn, pagesFrom, pdfsIn } from "../lib/imageImport";
+import { warnOfLeftovers } from "../lib/leftoverImages";
 import { remapStops } from "../lib/navHistory";
-import { shareBudget, trimHistory, type Version } from "../lib/pageHistory";
-import { applyPageEditOffThread, combinePdfsOffThread, extractPagesOffThread, hasLeftoverImages } from "../lib/pageEditWorker";
-import { pickPdfs, showError, showMessage, type DropPoint, type DroppedFile, type PdfSource } from "../lib/platform";
+import { beforeRedaction, shareBudget, trimHistory, type Version } from "../lib/pageHistory";
+import { applyPageEditOffThread, combinePdfsOffThread, extractPagesOffThread } from "../lib/pageEditWorker";
+import { pickPdfs, showError, type DropPoint, type DroppedFile, type PdfSource } from "../lib/platform";
 import type { Protection } from "../lib/protection";
 import { rewriteAction } from "../lib/signatureBytes";
 import { confirmSignatureRemoval, signaturesAtRisk } from "../lib/signatureWarning";
@@ -39,14 +40,6 @@ const protectionAfter = (edit: PageEdit, before: Protection | undefined) =>
   edit.kind === "protect" ? (edit.password ? { password: edit.password } : undefined) : before;
 
 const baseName = (name: string) => name.replace(/\.pdf$/i, "");
-
-const LEFTOVER_IMAGES = "Some images from the removed pages may still be in this file. Clumsy couldn't read part of a page that stayed.";
-
-const warnOfLeftovers = (bytes: Uint8Array) => {
-  if (hasLeftoverImages(bytes)) {
-    showMessage(LEFTOVER_IMAGES, "Images may remain");
-  }
-};
 
 const report = (error: unknown) => {
   if (!(error instanceof StaleEditError)) {
@@ -150,7 +143,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
       rotation: previous?.rotation ?? 0,
     };
     const source = { ...tab.source, data: version.bytes };
-    edits.pending = { ...version, bytes: version.bytes.slice(), inPlace: undefined };
+    edits.pending = { ...version, bytes: version.bytes.slice(), inPlace: undefined, redacted: undefined };
     edits.source = source;
     edits.generation += 1;
     edits.numbering += keepPlace ? 0 : 1;
@@ -234,7 +227,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
   );
 
   const replaceCaptured = useCallback(
-    async (tabId: string, { version, generation, source }: CapturedVersion, bytes: Uint8Array, action: string) => {
+    async (tabId: string, { version, generation, source }: CapturedVersion, bytes: Uint8Array, action: string, redacted = false) => {
       let replaced = false;
       await enqueue(tabId, async () => {
         const edits = editsFor(tabId);
@@ -246,7 +239,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
           return;
         }
         show(tabId, { ...version, bytes }, [], source, { keepPlace: true });
-        edits.undo = trimHistory([...edits.undo, version]);
+        edits.undo = trimHistory([...edits.undo, { ...version, redacted }]);
         edits.redo = [];
         trimWindow();
         replaced = true;
@@ -348,13 +341,21 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
         }
         show(tab.id, target, [], baseline, { inPlace: target.inPlace });
         edits[direction].pop();
-        edits[direction === "undo" ? "redo" : "undo"].push({ ...current, inPlace: target.inPlace });
+        edits[direction === "undo" ? "redo" : "undo"].push({ ...current, inPlace: target.inPlace, redacted: target.redacted });
         trimWindow();
       });
       return true;
     },
     [enqueue],
   );
+
+  const unredactedVersions = useCallback((tabId: string) => {
+    const originals = new Set(beforeRedaction(editsFor(tabId).undo));
+    return () => {
+      const edits = editsFor(tabId);
+      edits.undo = edits.undo.filter((version) => !originals.has(version));
+    };
+  }, []);
 
   const undoIn = useCallback(
     (tabId: string) => {
@@ -430,6 +431,8 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
         pageLabels: () => handle.editPageLabels(explicit?.length ? explicit : undefined),
         setScale: () => handle.editScale(pages),
         cropPages: () => handle.editCrop(pages),
+        redact: () => handle.redaction.start(),
+        redactSelection: () => void handle.redaction.redactSelection(),
         insertPages: () => insertFiles(tab.id, pickImages(true), Math.max(...pages) + 1),
         extractPages: () =>
           enqueue(tab.id, async () => {
@@ -489,7 +492,7 @@ export function usePageEdits({ workspaceRef, snapshotsRef, handles, update, open
     [insertFiles, openSource],
   );
 
-  return { runPageCommand, pageAction, stepHistory, undoIn, documentLoaded, ownerPasswordUsed, documentFailed, dropFiles, settled, capture, replaceCaptured };
+  return { runPageCommand, pageAction, stepHistory, undoIn, documentLoaded, ownerPasswordUsed, documentFailed, dropFiles, settled, unredactedVersions, capture, replaceCaptured };
 }
 
 export type PageEditsApi = ReturnType<typeof usePageEdits>;

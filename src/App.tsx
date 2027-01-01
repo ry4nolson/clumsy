@@ -122,7 +122,7 @@ export default function App() {
   const { moveTabToWindow, tearOffTab } = useTabTransfer(workspaceApi, pageEdits.settled);
   useRestartSession(workspaceApi, pageEdits.settled);
   useExternalChanges(workspaceApi);
-  const save = useSaveDocument(workspaceApi, pageEdits.settled);
+  const save = useSaveDocument(workspaceApi, pageEdits.settled, pageEdits.unredactedVersions);
   const imageExport = useImageExport(workspaceApi, pageEdits.settled);
   const compress = useCompress(workspaceApi, pageEdits);
   const overlay = useOverlay(workspaceApi, pageEdits);
@@ -557,6 +557,7 @@ export default function App() {
             onMenuCommand: (id, pages) => runCommandRef.current(id, { pages }),
             onUndoRemoval: pageEdits.undoIn,
             onOpenSource: (source) => openSource(source),
+            edits: pageEdits,
             toolChest: (viewer) => <ToolChestList chest={markupControls.chest.panel} viewer={viewer} />,
           }}
           markdownProps={{ sidebarOpen, documentMap, onSnapshot: handleMarkdownSnapshot, onLoaded: handleLoaded, onOpenUrl: openExternal, onOpenFile: markdown.openLinked }}

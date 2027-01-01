@@ -139,6 +139,7 @@ export function documentMenu(context: MenuContext): { spec: DocumentMenuSpec; pa
         item("strikeoutSelection", "Strike Through Selected Text"),
         item("commentSelection", "Comment on Selected Text"),
         item("useSelectionForFind", "Use Selection for Find"),
+        item("redactSelection", "Redact Selected Text"),
       ],
     });
   }

@@ -8,6 +8,7 @@ import type { OcrPage } from "./ocrPdf";
 import type { OverlayOptions } from "./overlayPlan";
 import type { PageEdit } from "./pageEditPlan";
 import type { PosterOptions } from "./posterPlan";
+import type { PagePicture, RedactCover, RedactMark } from "./redactPlan";
 import type { PrepareSignatureOptions, PreparedSignature, SignatureScan, ValidationMaterial } from "./signatureTypes";
 
 const STOPPED = "The page edit stopped unexpectedly.";
@@ -108,6 +109,16 @@ export const compressPdfOffThread = async (bytes: Uint8Array, settings: Compress
 
 export const textLayerPdfOffThread = async (bytes: Uint8Array, pages: OcrPage[], password?: string) =>
   (await runInWorker(spawn, { op: "textLayer", bytes, pages, password })).bytes;
+
+export async function redactPdfOffThread(bytes: Uint8Array, marks: RedactMark[], pictures: PagePicture[], phrases: string[], wasmUrl: string, password?: string) {
+  const { bytes: redacted, redaction } = await runInWorker(spawn, { op: "redact", bytes, marks, pictures, phrases, wasmUrl, password });
+  if (!redaction) {
+    throw new Error(STOPPED);
+  }
+  return { bytes: redacted, report: redaction };
+}
+
+export const coverPdfOffThread = async (bytes: Uint8Array, covers: RedactCover[]) => (await runInWorker(spawn, { op: "cover", bytes, covers })).bytes;
 
 export const combinePdfsOffThread = async (files: Uint8Array[]) => (await runInWorker(spawn, { op: "combine", files })).bytes;
 

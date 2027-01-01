@@ -118,6 +118,11 @@
           "summary": "Recognize the text in scanned pages so you can search, select, and copy it. It all happens on your computer."
         },
         {
+          "slug": "redact",
+          "title": "Redacting and blurring",
+          "summary": "Black out or blur names and numbers. What's underneath is removed from the file, not just covered."
+        },
+        {
           "slug": "passwords",
           "title": "Passwords",
           "summary": "Set, change, or remove the password a PDF needs to open."
