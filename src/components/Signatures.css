@@ -1,9 +1,9 @@
 .viewer-area.signed .viewer-container {
-  top: 34px;
+  top: calc(34px + var(--redact-warning, 0px));
 }
 
 .viewer-area.signed .findbar {
-  top: 44px;
+  top: calc(44px + var(--redact-warning, 0px));
 }
 
 .signature-bar {

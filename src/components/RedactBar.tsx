@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Redaction } from "../hooks/useRedaction";
 import type { RedactLook } from "../lib/redactPlan";
 import { redactPatterns, type RedactPattern } from "../lib/redactSearch";
@@ -13,6 +13,33 @@ const looks: Array<{ id: RedactLook; label: string }> = [
 ];
 
 const plural = (count: number, word: string) => `${count.toLocaleString("en-US")} ${word}${count === 1 ? "" : word === "box" ? "es" : "s"}`;
+
+function ScanWarning({ onDismiss }: { onDismiss: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const strip = ref.current;
+    const area = strip?.parentElement;
+    if (!strip || !area) {
+      return;
+    }
+    const makeRoom = () => area.style.setProperty("--redact-warning", `${strip.offsetHeight}px`);
+    makeRoom();
+    const observer = new ResizeObserver(makeRoom);
+    observer.observe(strip);
+    return () => {
+      observer.disconnect();
+      area.style.removeProperty("--redact-warning");
+    };
+  }, []);
+  return (
+    <div ref={ref} className="redact-warning" role="alert">
+      <span>{SCAN_WARNING}</span>
+      <button type="button" className="icon-button" aria-label="Dismiss" title="Dismiss" onClick={onDismiss}>
+        <X size={14} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
 
 export function RedactBar({ look, count, pages, working, notice, scanWarning, onDismissWarning, onLook, onFind, onStop, onStep, onClear, onApply, onClose }: NonNullable<Redaction["bar"]>) {
   const [text, setText] = useState("");
@@ -86,14 +113,7 @@ export function RedactBar({ look, count, pages, working, notice, scanWarning, on
           <X size={14} aria-hidden="true" />
         </button>
       </div>
-      {scanWarning && (
-        <div className="redact-warning" role="alert">
-          <span>{SCAN_WARNING}</span>
-          <button type="button" className="icon-button" aria-label="Dismiss" title="Dismiss" onClick={onDismissWarning}>
-            <X size={14} aria-hidden="true" />
-          </button>
-        </div>
-      )}
+      {scanWarning && <ScanWarning onDismiss={onDismissWarning} />}
     </>
   );
 }

@@ -95,6 +95,7 @@
   position: absolute;
   inset: 34px 0 auto;
   z-index: 21;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 8px;
