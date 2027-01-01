@@ -1,6 +1,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import { RenderingStates, type EventBus, type PDFPageView, type PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { releaseDrawingData } from "../lib/drawingData";
+import { drawOneWhileScrolling } from "../lib/scrollRendering";
 
 const SETTLE_MS = 150;
 const FIRST_PAGE_MS = 3000;
@@ -12,12 +13,14 @@ export function useViewerBusy(partsRef: RefObject<BusyParts | null>, containerRe
 
   useEffect(() => {
     const container = containerRef.current;
-    const eventBus = partsRef.current?.eventBus;
-    if (!container || !eventBus) {
+    const parts = partsRef.current;
+    if (!container || !parts) {
       return;
     }
+    const { eventBus, viewer } = parts;
     const controller = new AbortController();
     const { signal } = controller;
+    drawOneWhileScrolling(container, viewer, signal);
     const drawing = new Set<PDFPageView>();
     let timer = 0;
     let firstPageBy = 0;

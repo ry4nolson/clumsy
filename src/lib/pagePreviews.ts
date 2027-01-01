@@ -4,6 +4,8 @@ import { canvasGeneration, copyRenderedPage, drawScaled, hasPageCanvas, keepPrev
 import { createRenderQueue, type RenderQueue } from "./renderQueue";
 
 export const PREVIEW_WIDTH = 120;
+const QUICK_RENDER_MS = 100;
+const LONGEST_REST_MS = 1000;
 
 type Previews = { queue: RenderQueue; focus: number };
 
@@ -18,6 +20,10 @@ export type PreviewRequest = {
   onStart: () => void;
   onDrawn: (page: PDFPageProxy) => void;
 };
+
+export function restAfter(renderMs: number) {
+  return renderMs < QUICK_RENDER_MS ? 0 : Math.min(renderMs, LONGEST_REST_MS);
+}
 
 const previews = new WeakMap<object, Previews>();
 
@@ -67,9 +73,11 @@ export function requestPreview({ pdfDocument, layers, index, rotation, canvas, w
       return;
     }
     onStart();
+    const started = performance.now();
     const drawn = (await copyRenderedPage(pdfDocument, page, rotation, canvas, width, () => cancelled)) || (!cancelled && (await render(page)));
     if (drawn && !cancelled) {
       onDrawn(page);
+      await new Promise((resolve) => setTimeout(resolve, restAfter(performance.now() - started)));
     }
   });
 

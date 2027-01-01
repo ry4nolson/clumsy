@@ -19,6 +19,12 @@ describe("releaseDrawingData", () => {
     expect(far.destroy).toHaveBeenCalledOnce();
   });
 
+  it("stops a page far from the view that is still drawing", () => {
+    const far = viewAt(4000, 1);
+    release([far]);
+    expect(far.destroy).toHaveBeenCalledOnce();
+  });
+
   it("keeps a finished page's canvas but frees its drawing data", () => {
     const far = viewAt(-4000, 3);
     release([far]);

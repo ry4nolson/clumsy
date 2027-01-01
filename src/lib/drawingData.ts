@@ -19,8 +19,10 @@ export function releaseDrawingData(pdfViewer: PDFViewer, container: { getBoundin
     if (isNear(view.div.getBoundingClientRect(), area)) {
       continue;
     }
-    if (view.renderingState === RenderingStates.PAUSED && !editing) {
-      view.destroy();
+    if (view.renderingState === RenderingStates.PAUSED || view.renderingState === RenderingStates.RUNNING) {
+      if (!editing) {
+        view.destroy();
+      }
     } else if (view.renderingState === RenderingStates.FINISHED) {
       view.pdfPage?.cleanup();
     }
