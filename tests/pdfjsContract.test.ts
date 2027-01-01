@@ -201,7 +201,9 @@ describe("viewer internals", () => {
 
   it("announce a page's draw and say which annotations go outside its canvas", () => {
     expect([...dispatchedEvents(viewer)]).toEqual(expect.arrayContaining(["pagerender", "pagerendered", "pagesinit", "pagesdestroy"]));
-    expectIn(viewer, /RenderingStates = \{\s*INITIAL: 0,\s*RUNNING: 1/);
+    expectIn(viewer, /RenderingStates = \{\s*INITIAL: 0,\s*RUNNING: 1,\s*PAUSED: 2,\s*FINISHED: 3/);
+    expect(classMembers(viewer, "PDFViewer")).toContain("getCachedPageViews");
+    expectIn(methodSource(viewer, "PDFPageView", "destroy"), /this\.reset\(\);\s*this\.pdfPage\?\.cleanup\(\);/);
     expectIn(worker, "noRotate: !!(this.flags & AnnotationFlag.NOROTATE)");
     expectIn(worker, "this.data.hasOwnCanvas = this.data.noRotate;");
     expectIn(display, /WIDGET: 20/);

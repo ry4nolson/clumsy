@@ -1,10 +1,11 @@
 import { useEffect, useState, type RefObject } from "react";
-import { RenderingStates, type EventBus, type PDFPageView } from "pdfjs-dist/web/pdf_viewer.mjs";
+import { RenderingStates, type EventBus, type PDFPageView, type PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
+import { releaseDrawingData } from "../lib/drawingData";
 
 const SETTLE_MS = 150;
 const FIRST_PAGE_MS = 3000;
 
-type BusyParts = { eventBus: EventBus };
+type BusyParts = { eventBus: EventBus; viewer: PDFViewer };
 
 export function useViewerBusy(partsRef: RefObject<BusyParts | null>, containerRef: RefObject<HTMLElement | null>) {
   const [busy, setBusy] = useState(true);
@@ -32,6 +33,9 @@ export function useViewerBusy(partsRef: RefObject<BusyParts | null>, containerRe
         return;
       }
       drawing.clear();
+      if (partsRef.current) {
+        releaseDrawingData(partsRef.current.viewer, container);
+      }
       setBusy(false);
     };
     const wait = () => {

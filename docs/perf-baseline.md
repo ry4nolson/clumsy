@@ -247,11 +247,13 @@ Measured in Chromium (headless, 1440×900 at 2×) on a 4-core Linux container wi
 | drawings-55: peak memory, first 20–25 s | 5.6 GB | 1.8 GB | 0.8 GB |
 | drawings-55: scroll past 18 sheets in 2 s, then until the sheets in view finish | 13.4 s | 3.9 s | not run |
 | drawings-55: sheets prepared during that | 85 times for 28 sheets, one 5 times | 21 times for 21 sheets | not run |
+| drawings-55: scroll past about 50 sheets in 6 s right after the first one shows, peak over the next 40 s | 6.2 GB | 2.3 GB | not run |
 | takeoff-335: first sheet finished | 1.5 s | 0.8 s | 1.0 s |
 | takeoff-335: times prepared | 2 | 1 | 1 |
 
 - **Competing work.** Every thumbnail near view started rendering at once, and the map alongside them, before the first sheet was done. They now share one queue that waits until the viewer has nothing left to draw.
 - **Memory.** Each thumbnail's and map page's effect kept its finished `RenderTask`, which holds the page's operator list and paths. Letting go of it took the queue version from 2.8 GB with 21 sheets drawn to 1.3 GB with 34.
+- **Scrolled-past sheets.** That scroll left up to ten half-drawn sheets paused in pdf.js, each holding its operator list, and a page with a paused render refuses `cleanup()`, so previews of them kept a second copy: 19 lists held and a 3.7 GB peak before `releaseDrawingData`, 5 lists and 2.3 GB with it.
 - **Pages with markup** are copied from the viewer now. Before, any annotation at all meant drawing the page again.
 - **Still slow:** a sheet has to be drawn before it shows, so a fast scroll still passes blank pages, and the map fills in one sheet at a time.
-- **Not measured:** WebKit, where the lag was reported.
+- **WebKit (built Mac app, a real 55-sheet set, before `releaseDrawingData`):** first sheet 3.4 s to 0.5 s. Peak memory was 19 GB against 3.9 GB when the map was left to finish first, but 18–23 GB when scrolling right after opening. Not yet measured again with the fix.
